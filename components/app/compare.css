@@ -75,6 +75,8 @@
 .qp-props > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--cline); font-size: 14px; }
 .qp-props dt { color: var(--muted); min-width: 0; }
 .qp-props dd { margin: 0; text-align: right; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+/* 금액 칸은 숫자 중간에서 줄이 바뀌지 않게 (예: "5,59 / 0만") */
+.qp-props dd.tnum { flex: none; white-space: nowrap; overflow-wrap: normal; }
 .qp-props small { display: block; font-size: 12px; color: var(--muted); }
 .qp-list { margin: 0; padding: 0; list-style: none; }
 .qp-list li { padding: 8px 0; border-top: 1px solid var(--cline); font-size: 14px; color: var(--ink); }
@@ -107,6 +109,8 @@
   .qp { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-modal); max-height: 78dvh; border-radius: 16px 16px 0 0; border-bottom: 0; box-shadow: 0 -8px 28px rgba(27, 27, 25, 0.12); }
   .qp-f > * { flex: 1; justify-content: center; }
   .qd-doc { height: 60dvh; min-height: 320px; }
+  /* 견적서 PDF를 여는 동안 바닥 시트를 내려, 본문에 열린 PDF가 보이게 한다. 뒤로 가면 시트가 다시 뜬다 */
+  .cmp-split.is-doc .qp, .cmp-split.is-doc .qp-scrim { display: none; }
 }
 
 @media print {

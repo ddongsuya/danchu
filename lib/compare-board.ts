@@ -3,7 +3,7 @@
  * 브라우저·서버 양쪽에서 부르는 순수 함수만 둔다. 단추는 순위를 매기지 않으므로 기본 순서는 회신 도착 순이다.
  */
 import { INCL_KEYS } from "./cro-data";
-import { comma, md, payTerms, won } from "./format";
+import { comma, md, payTerms } from "./format";
 import { quoteKindLabel } from "./concierge";
 import { compareIncl, oddOnes } from "./compare-incl";
 import type { DetailReplyItem, DetailStatus } from "./detail-quote";
@@ -87,8 +87,8 @@ export function writeBoardUrl(search: string, u: BoardUrl): string {
 }
 export const sortLabel = (k: SortKey) => SORTS.find(([s]) => s === k)?.[1] ?? SORTS[0][1];
 
-/** 표 칸에 쓰는 짧은 금액. 만 원 단위로 떨어지면 "2억 700만", 아니면 원 단위 그대로 */
-export const short = (n: number | null | undefined) => (n == null ? "미입력" : n % 10000 === 0 && n > 0 ? won(n).replace(/만 원$/, "만").trim() : comma(n));
+/** 비교 보고서 금액 표기: 원 단위 전체 (2026-11-27 승인 시안 A안. "6,830만" 같은 줄임 표기는 쓰지 않는다) */
+export const short = (n: number | null | undefined) => (n == null ? "미입력" : comma(n));
 /** 최종보고서 순 정렬 값: 일정이 있으면 최종 주, 예전 견적은 가장 긴 항목 기간, 둘 다 없으면 맨 뒤 */
 const finalOf = (c: CompareCol) => c.final ?? (c.weeks || Infinity);
 export const second = (c: CompareCol) => (c.detail?.status === "submitted" ? c.detail : null);

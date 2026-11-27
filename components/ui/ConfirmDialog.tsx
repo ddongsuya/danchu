@@ -22,6 +22,11 @@ export type ConfirmOptions = {
   pendingLabel?: string;
   /** 실패 뒤 버튼 글자. 기본 "다시 {confirmLabel}". 예: "다시 철회" */
   retryLabel?: string;
+  /**
+   * 취소 단추를 눌렀을 때만 이어서 할 일 (Esc·바깥 누르기에는 부르지 않는다).
+   * 예: 계약 내용 확인 창의 "달라요" → 다른 부분을 적는 창 (시안 r-confirm → r-dispute)
+   */
+  onCancelButton?: () => void;
 };
 
 type Props = ConfirmOptions & { open: boolean; onResult: (ok: boolean) => void };
@@ -41,7 +46,7 @@ function trackInput() {
  * 닫히면 브라우저가 연 버튼으로 포커스를 돌려준다. 넓은 화면은 가운데 창(0.24초), 휴대폰은 아래 시트(0.28초).
  * 보통은 useConfirm() 으로 쓰고, 직접 상태를 들고 싶을 때만 이 컴포넌트를 쓴다.
  */
-export function ConfirmDialog({ open, title, body, confirmLabel = "확인", cancelLabel = "취소", danger = false, action, pendingLabel, retryLabel, onResult }: Props) {
+export function ConfirmDialog({ open, title, body, confirmLabel = "확인", cancelLabel = "취소", danger = false, action, pendingLabel, retryLabel, onCancelButton, onResult }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -85,7 +90,14 @@ export function ConfirmDialog({ open, title, body, confirmLabel = "확인", canc
       <form
         method="dialog"
         className="ix-dialog__in"
-        onSubmit={(e) => { e.preventDefault(); answer((e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "ok"); }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          const ok = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "ok";
+          if (!ok && busy) return;
+          answer(ok);
+          // 창이 닫힌 다음 이어지는 창을 연다 (같은 창 하나를 셸이 다시 쓰므로 한 틱 뒤에)
+          if (!ok && onCancelButton) setTimeout(onCancelButton, 0);
+        }}
       >
         <h2 id="ix-dialog-title" className="ix-dialog__title">{title}</h2>
         {body && <div className="ix-dialog__body">{body}</div>}

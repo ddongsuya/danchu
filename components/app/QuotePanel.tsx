@@ -163,9 +163,14 @@ export function QuotePdf({ col, onBack }: { col: CompareCol; onBack: () => void 
       .catch(() => { if (live) setState({ err: true }); });
     return () => { live = false; if (url) URL.revokeObjectURL(url); };
   }, [col.id, attempt]);
+  // 휴대폰: 바닥 시트가 내려가고 본문 위쪽의 PDF로 화면을 옮긴다
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 959px)").matches) box.current?.scrollIntoView({ block: "start" });
+  }, []);
 
   return (
-    <div className="qd">
+    <div className="qd" ref={box}>
       <div className="qd-bar">
         <button type="button" className="qp-ib" aria-label="뒤로" onClick={onBack}><ArrowLeft size={16} /></button>
         <b>{col.name} 견적서 PDF</b>

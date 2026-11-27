@@ -179,7 +179,7 @@ export function CompareBoard({ no, cols, rows, canSelect }: { no: string; cols: 
         <button type="button" className="b2 bsm" onClick={copy}>링크 복사</button>
       </div>
 
-      <div className={cur ? "cmp-split" : undefined}>
+      <div className={cur ? `cmp-split${u.doc ? " is-doc" : ""}` : undefined}>
         <div className="cmp-split__main">
           {cur && u.doc ? <QuotePdf col={cur} onBack={() => go({ ...u, doc: false })} /> : table}
         </div>

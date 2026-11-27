@@ -20,7 +20,8 @@ export function OrgApproval({ id, name, status, managed = false }: { id: string;
   const call = (action: string, fallback: string, body?: Record<string, unknown>) => async () => {
     await adminPost(`/api/admin/cros/${id}`, { action, ...body }, fallback);
   };
-  const ask = async (opts: ConfirmOptions) => { if (await confirm(opts)) router.refresh(); };
+  // 확인 창이 떠 있는 동안 누른 버튼을 처리 중으로 보이지 않게 Promise 를 돌려주지 않는다 (처리 중은 창 안 "…하는 중")
+  const ask = (opts: ConfirmOptions): void => { void confirm(opts).then((ok) => { if (ok) router.refresh(); }); };
   const keep = "기관 상태는 바뀌지 않았어요.";
 
   return (

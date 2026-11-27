@@ -37,5 +37,5 @@ export function BillingClose({ month, label, closed, ended, orgs = 0, zero = 0, 
     if (ok) router.push(`/admin/invoices?month=${month}`);
   };
 
-  return <Button className="b1 b1--danger" onClick={go}>청구 마감</Button>;
+  return <Button className="b1 b1--danger" onClick={() => { void go(); }}>청구 마감</Button>;
 }

@@ -111,6 +111,11 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
     if (ok) go({ k: "done", mode });
   };
 
+  // 보낸 뒤(화면을 다시 불러오기 전)에도 미리보기의 2차 견적 칸이 비지 않게: 그대로 보냄은 1차 금액, 안 냄은 상태 이름
+  const sentShown = step.k === "done" && !view.reply
+    ? step.mode === "keep" ? won(view.first.total) : step.mode === "decline" ? DETAIL_STATUS_LABEL.declined : won(total)
+    : shownEdits.length || view.reply ? (view.reply && view.reply.total == null ? DETAIL_STATUS_LABEL[view.status] : won(total)) : <i className="cr-sk" aria-label="아직 없음" />;
+
   const condCard = (
     <div className="cr-card">
       <p className="cr-hd">{view.no} · {view.substance}</p>
@@ -326,7 +331,7 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
       </header>
       <dl className="cr-doc__meta">
         <div><dt>1차 견적</dt><dd className="cr-mono">{won(view.first.total)}</dd></div>
-        <div><dt>2차 견적</dt><dd className="cr-mono">{shownEdits.length || view.reply ? (view.reply && view.reply.total == null ? DETAIL_STATUS_LABEL[view.status] : won(total)) : <i className="cr-sk" aria-label="아직 없음" />}</dd></div>
+        <div><dt>2차 견적</dt><dd className="cr-mono">{sentShown}</dd></div>
         <div><dt>회신 기한</dt><dd>{md(view.replyBy)}</dd></div>
       </dl>
       <table className="cr-doc__tb">

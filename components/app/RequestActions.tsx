@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useRouter } from "next/navigation";
 
@@ -10,29 +10,16 @@ async function post(url: string, body?: unknown): Promise<void> {
 }
 
 /**
- * 기관이 보고한 계약 내용을 의뢰자가 확인한다 (시안 r-confirm · r-dispute). 이 카드가 확인창 역할이라 "맞아요"는 바로 확정하고,
- * "달라요"는 확인창에서 실제와 다른 부분을 받아 운영자에게 보낸다. 보고 7일 뒤 답이 없으면 자동 확정된다.
+ * 기관이 보고한 계약 내용을 의뢰자가 확인한다 (승인 시안 A안 r-confirm · r-dispute).
+ * 위 띠의 "계약 내용 확인"(#contract-confirm, 홈의 확인 필요 줄도 같은 주소)을 누르면 확인창이 뜬다.
+ * "맞아요"는 창 안에서 확정하고, "달라요"는 이어서 실제와 다른 부분을 받는 창을 띄운다. 보고 7일 뒤 답이 없으면 자동 확정된다.
  */
 export function ContractConfirm({ no, cro, date, amount, amountWon, gap }: { no: string; cro: string; date: string; amount: string; amountWon: string; autoOn?: string; gap?: string }) {
   const router = useRouter();
   const confirm = useConfirm();
   const note = useRef("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const ok = async () => {
-    if (busy) return;
-    setBusy(true);
-    setErr("");
-    try {
-      await post(`/api/rfq/${encodeURIComponent(no)}/contract`, { action: "confirm" });
-      router.refresh();
-    } catch {
-      setErr("계약을 확정하지 못했어요. 계약 상태는 바뀌지 않았어요.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  const dispute = async () => {
+
+  const dispute = useCallback(async () => {
     note.current = "";
     const sent = await confirm({
       title: "계약 내용이 다르다고 알릴까요?",
@@ -56,26 +43,55 @@ export function ContractConfirm({ no, cro, date, amount, amountWon, gap }: { no:
       },
     });
     if (sent) router.refresh();
-  };
-  return (
-    <div id="contract-confirm" className="card" style={{ padding: 18, scrollMarginTop: 88 }}>
-      <div className="sec-title" style={{ margin: "0 0 6px" }}>
-        <h2>계약 내용이 맞나요?</h2>
-      </div>
-      <p style={{ fontSize: 14, color: "var(--body)", marginBottom: 12 }}>맞아요를 누르면 계약금액 {amountWon}으로 계약이 확정되고, 확정한 뒤에는 고칠 수 없습니다.</p>
-      <div className="card--rows" style={{ marginBottom: 12 }}>
-        <div className="kv"><span className="kv__k">기관</span><span className="kv__v">{cro}</span></div>
-        <div className="kv"><span className="kv__k">계약금액 (VAT 별도)</span><span className="kv__v tnum">{amount}</span></div>
-        <div className="kv"><span className="kv__k">계약일</span><span className="kv__v tnum">{date}</span></div>
-        {gap && <div className="kv"><span className="kv__k">견적 대비</span><span className="kv__v tnum">{gap}</span></div>}
-      </div>
-      {err && <p className="note note--err" role="alert" style={{ marginBottom: 12 }}>{err}</p>}
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        <button type="button" className="b2" disabled={busy} onClick={() => void dispute()}>달라요</button>
-        <button type="button" className="b1" disabled={busy} aria-busy={busy || undefined} onClick={ok}>{busy ? "확정하는 중" : err ? "다시 확정" : "맞아요"}</button>
-      </div>
-    </div>
-  );
+  }, [confirm, no, router]);
+
+  const ask = useCallback(() => {
+    void confirm({
+      title: "계약 내용이 맞나요?",
+      body: (
+        <>
+          <p>맞아요를 누르면 계약금액 {amountWon}으로 계약이 확정되고, 확정한 뒤에는 고칠 수 없습니다.</p>
+          <div className="card--rows" style={{ marginTop: 12 }}>
+            <div className="kv"><span className="kv__k">기관</span><span className="kv__v">{cro}</span></div>
+            <div className="kv"><span className="kv__k">계약금액 (VAT 별도)</span><span className="kv__v tnum">{amount}</span></div>
+            <div className="kv"><span className="kv__k">계약일</span><span className="kv__v tnum">{date}</span></div>
+            {gap && <div className="kv"><span className="kv__k">견적 대비</span><span className="kv__v tnum">{gap}</span></div>}
+          </div>
+        </>
+      ),
+      confirmLabel: "맞아요",
+      cancelLabel: "달라요",
+      pendingLabel: "확정하는 중",
+      retryLabel: "다시 확정",
+      onCancelButton: () => { void dispute(); },
+      action: async () => {
+        await post(`/api/rfq/${encodeURIComponent(no)}/contract`, { action: "confirm" }).catch(() => {
+          throw new Error("계약을 확정하지 못했어요. 계약 상태는 바뀌지 않았어요.");
+        });
+      },
+    }).then((ok) => { if (ok) router.refresh(); });
+  }, [amount, amountWon, confirm, cro, date, dispute, gap, no, router]);
+
+  // 띠의 버튼과 홈에서 온 주소(#contract-confirm)로 창을 연다. 주소의 #는 바로 지워 다시 눌러도 열리게 한다
+  useEffect(() => {
+    const fromHash = () => {
+      if (window.location.hash !== "#contract-confirm") return;
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      ask();
+    };
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.('a[href="#contract-confirm"]');
+      if (!a) return;
+      e.preventDefault();
+      ask();
+    };
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    document.addEventListener("click", onClick);
+    return () => { window.removeEventListener("hashchange", fromHash); document.removeEventListener("click", onClick); };
+  }, [ask]);
+
+  return null;
 }
 
 type SponsorStatus = "signed" | "negotiating" | "not_signed";

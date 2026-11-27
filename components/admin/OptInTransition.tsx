@@ -52,7 +52,7 @@ export function OptInTransition({ rows }: { rows: TransitionRow[] }) {
         </ul>
       </details>
       <div className="optin-tr__actions">
-        <Button className="b1 bsm" onClick={run} pending={busy} disabled={rows.length === 0 || !!msg?.ok}>
+        <Button className="b1 bsm" onClick={() => { void run(); }} pending={busy} disabled={rows.length === 0 || !!msg?.ok}>
           {msg?.ok ? "전환함" : "전환 실행"}
         </Button>
         {msg && (

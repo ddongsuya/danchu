@@ -32,7 +32,7 @@ export function InvoiceIssue({ month, label, orgs, due }: { month: string; label
   };
   return (
     <>
-      <Button className="b1" onClick={go}>청구서 만들고 보내기</Button>
+      <Button className="b1" onClick={() => { void go(); }}>청구서 만들고 보내기</Button>
       {partial && <p className="note note--err" role="alert" style={{ flexBasis: "100%" }}>{partial}</p>}
     </>
   );

@@ -71,6 +71,8 @@ export default async function Compare({ params }: { params: Promise<{ no: string
 
   // 2차 상세 견적 (0042): 요청한 기관의 열에 1차와 나란히 보인다
   const detail = await loadDetail(rfq.id);
+  // 선정하면 2차 회신이 닫힌다 (기관 화면 lib/detail-data 의 closed 와 같은 조건). 답하지 않은 기관을 "회신 대기"로 두지 않는다
+  const detailClosed = !!rfq.selected_quote_id || ["selected", "contracting", "closed", "cancelled"].includes(rfq.status);
   // 기관 견적서 툴로 만든 견적서가 제출한 견적과 같은지 (패널의 "기관 견적서" 링크)
   const docs = await Promise.all(quotes.map((q) => submittedDoc(q).then((x) => !!x, () => false)));
   const cols: CompareCol[] = quotes.map((q, qi) => {
@@ -106,7 +108,7 @@ export default async function Compare({ params }: { params: Promise<{ no: string
       selected: rfq.selected_quote_id === q.id,
       auto: !!q.auto,
       operator: q.entry_source === "operator",
-      detail: dt ? { at: dt.respondedAt, status: dt.status, total: dt.total, weeks: dt.weeks, note: (rfq.selected_quote_id === q.id ? dt.note : maskedText(dt.note)) || null, items: dt.items.map((i) => ({ ...i, reason: rfq.selected_quote_id === q.id ? i.reason : maskedText(i.reason) })) } : null,
+      detail: dt ? { at: dt.respondedAt, status: detailClosed && dt.status === "sent" ? "declined" : dt.status, total: dt.total, weeks: dt.weeks, note: (rfq.selected_quote_id === q.id ? dt.note : maskedText(dt.note)) || null, items: dt.items.map((i) => ({ ...i, reason: rfq.selected_quote_id === q.id ? i.reason : maskedText(i.reason) })) } : null,
     };
   });
 
@@ -116,7 +118,7 @@ export default async function Compare({ params }: { params: Promise<{ no: string
       {!comparisonOpened(rfq) && (
         <p className="note note--warn" style={{ marginBottom: 16 }}>운영자 보기예요. 비교표가 열리기 전이라 의뢰자에게는 이 표가 보이지 않고, 기관은 아직 견적을 고칠 수 있어요.{open ? ` 참여했지만 아직 내지 않은 기관 ${pending}곳.` : ""}</p>
       )}
-      {detail && <p className="cmp-msg tnum">2차 회신 기한 {md(detail.replyBy)} · 답한 곳 {detail.targets.filter((t) => t.status !== "sent").length}/{detail.targets.length}</p>}
+      {detail && <p className="cmp-msg tnum">{detailClosed ? "2차 회신 마감" : `2차 회신 기한 ${md(detail.replyBy)}`} · 답한 곳 {detail.targets.filter((t) => t.status !== "sent").length}/{detail.targets.length}</p>}
       <CompareBoard no={rfq.rfq_no} cols={cols} rows={rows} canSelect={canSelect} />
     </>
   );
