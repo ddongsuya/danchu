@@ -37,17 +37,20 @@ function SelectBody({ col, onAgree }: { col: CompareCol; onAgree: (v: boolean) =
 }
 
 /**
- * 비교 보고서의 기관 상세 (2026-11-27 시안 r-quote). 넓은 화면은 표 옆 분할 패널, 휴대폰은 바닥 시트.
+ * 비교 보고서의 기관 상세 (2026-11-30 방향 A). 넓은 화면은 표 위에 겹쳐 열리는 오른쪽 드로어, 휴대폰은 끌어 내려 닫는 바닥 시트.
+ * 견적서 PDF를 보는 동안(modal=false)은 PDF 옆에 나란히 둔다.
  * 내용은 패널 안에서 스크롤하고 아래 행동 줄은 늘 보인다. 선정은 확인창에서 바로 실행하고, 이 패널이 보여 준 견적 판(revision)으로만 선정한다 (0022).
  */
-export function QuotePanel({ no, col, rows, canSelect, onClose, onPrev, onNext, onDoc }: {
-  no: string; col: CompareCol; rows: CompareRowDef[]; canSelect: boolean;
+export function QuotePanel({ no, col, rows, canSelect, modal, onClose, onPrev, onNext, onDoc }: {
+  no: string; col: CompareCol; rows: CompareRowDef[]; canSelect: boolean; modal: boolean;
   onClose: () => void; onPrev: () => void; onNext: () => void; onDoc: () => void;
 }) {
   const router = useRouter();
   const confirm = useConfirm();
   const title = useRef<HTMLHeadingElement>(null);
   const agree = useRef(false);
+  const box = useRef<HTMLElement>(null);
+  const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
   useEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
   const s2 = second(col);
   const pays = (payTerms(col.pay) || "").split(" · ").filter(Boolean);
@@ -78,10 +81,33 @@ export function QuotePanel({ no, col, rows, canSelect, onClose, onPrev, onNext, 
     router.refresh();
   };
 
+  // 드로어가 열린 동안 Tab 이 패널 밖으로 나가지 않게 한다
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") { e.stopPropagation(); onClose(); return; }
+    if (e.key !== "Tab" || !modal || !box.current) return;
+    const f = [...box.current.querySelectorAll<HTMLElement>("a[href],button:not([disabled]),[tabindex]:not([tabindex='-1'])")].filter((x) => x.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === title.current)) { last.focus(); e.preventDefault(); }
+    else if (!e.shiftKey && document.activeElement === last) { first.focus(); e.preventDefault(); }
+  };
+  // 휴대폰 바닥 시트: 손잡이를 110px 넘게 또는 빠르게 끌어 내리면 닫는다
+  const grab = {
+    onPointerDown: (e: React.PointerEvent) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, t: performance.now(), dy: 0 }; box.current?.classList.add("is-drag"); },
+    onPointerMove: (e: React.PointerEvent) => { const d = drag.current; if (!d) return; d.dy = Math.max(0, e.clientY - d.y); box.current?.style.setProperty("--drag", `${d.dy}px`); },
+    onPointerUp: () => {
+      const d = drag.current; drag.current = null;
+      box.current?.classList.remove("is-drag");
+      if (d && (d.dy > 110 || d.dy / Math.max(1, performance.now() - d.t) > 0.6)) onClose();
+      else box.current?.style.setProperty("--drag", "0px");
+    },
+  };
+
   return (
     <>
       <button type="button" className="qp-scrim" aria-label="닫기" tabIndex={-1} onClick={onClose} />
-      <aside className="qp" aria-labelledby="qp-title" onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
+      <aside ref={box} className="qp" role={modal ? "dialog" : "region"} aria-modal={modal || undefined} aria-labelledby="qp-title" onKeyDown={onKey}>
+        <div className="qp-grab" aria-hidden="true" {...grab} onPointerCancel={grab.onPointerUp}><i /></div>
         <header className="qp-h">
           <div className="qp-h__t">
             <h2 id="qp-title" ref={title} tabIndex={-1}>{col.name}</h2>

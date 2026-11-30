@@ -1,12 +1,12 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { md } from "@/lib/format";
 import { useToast } from "@/components/ui/Toast";
 import { DETAIL_STATUS_LABEL } from "@/lib/detail-quote";
 import {
-  SORTS, condRows, itemOf, readBoardUrl, second, short, sortCols, testDiffers, testIncludes, totalOf, weeksOf, writeBoardUrl,
+  SORTS, condRows, itemOf, pickCols, readBoardUrl, second, short, sortCols, togglePick, testDiffers, testIncludes, totalOf, weeksOf, writeBoardUrl,
   type BoardUrl, type CompareCol, type CompareRowDef, type SortKey,
 } from "@/lib/compare-board";
 import { QuotePanel, QuotePdf } from "@/components/app/QuotePanel";
@@ -14,7 +14,13 @@ import "@/components/app/compare.css";
 
 export type { CompareCol, CompareRowDef } from "@/lib/compare-board";
 
-const START: BoardUrl = { sort: "default", view: "all", quote: null, doc: false };
+const START: BoardUrl = { sort: "default", view: "all", quote: null, doc: false, pick: [] };
+const NARROW = "(max-width: 959px)";
+const subNarrow = (f: () => void) => { const m = window.matchMedia(NARROW); m.addEventListener("change", f); return () => m.removeEventListener("change", f); };
+/** 휴대폰 폭인지. 서버 렌더는 넓은 화면으로 그린다 */
+const useNarrow = () => useSyncExternalStore(subNarrow, () => window.matchMedia(NARROW).matches, () => false);
+/** 패널이 닫히는 시간 (compare.css 의 .qp.is-out 과 같게). 동작 줄이기면 바로 닫는다 */
+const leaveMs = () => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 120 : window.matchMedia(NARROW).matches ? 220 : 180);
 
 /** 열 머리 둘째 줄: "6월 28일 회신 · 2차 7월 8일" */
 function arrivedLine(c: CompareCol): string {
@@ -25,15 +31,20 @@ function arrivedLine(c: CompareCol): string {
 }
 
 /**
- * 비교견적표 (2026-11-27 시안 검토판 r-compare). 도구 줄(전체·차이 항목, 정렬, 링크 복사) → 기관이 열인 표.
- * 열 머리 "상세"는 표 옆 분할 패널(휴대폰은 바닥 시트)로 열고, 정렬·보기·열린 기관은 주소(?sort=&view=#q-)에 둔다.
- * 다수와 다른 값은 형광펜 대신 밑줄, 줄 이름 옆에 ≠. 휴대폰은 항목 이름 열을 고정하고 기관 열을 가로로 넘긴다.
+ * 비교견적표 (2026-11-30 방향 A "조용한 작업대"). 도구 줄(전체·차이 항목, 정렬, 링크 복사) → 기관이 열인 표.
+ * 열 머리 "상세"는 표 위에 겹쳐 열리는 오른쪽 드로어(휴대폰은 바닥 시트)로 열고, 닫으면 누른 "상세"로 포커스가 돌아온다.
+ * 정렬·보기·휴대폰에서 고른 2곳·열린 기관은 주소(?sort=&view=&pick=#q-)에 둬서 뒤로 가기에도 남는다.
+ * 다수와 다른 값은 형광펜 없이 점 + 굵게. 휴대폰은 기관 2곳을 골라 나란히 본다.
  */
 export function CompareBoard({ no, cols, rows, canSelect }: { no: string; cols: CompareCol[]; rows: CompareRowDef[]; canSelect: boolean }) {
   const toast = useToast();
   const [u, setU] = useState<BoardUrl>(START);
   const [openSame, setOpenSame] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const opener = useRef<string | null>(null);
+  const leaveT = useRef<number | undefined>(undefined);
+  const narrow = useNarrow();
+  useEffect(() => () => window.clearTimeout(leaveT.current), []);
 
   useEffect(() => {
     const read = () => setU(readBoardUrl(window.location.search, window.location.hash));
@@ -50,27 +61,35 @@ export function CompareBoard({ no, cols, rows, canSelect }: { no: string; cols: 
   }, []);
 
   const sorted = useMemo(() => sortCols(cols, u.sort), [cols, u.sort]);
-  const conds = useMemo(() => condRows(sorted), [sorted]);
+  // 휴대폰에서 3곳 이상이면 고른 2곳만 나란히. 차이도 그 2곳 사이에서 센다
+  const twoUp = narrow && sorted.length > 2;
+  const shown = useMemo(() => (twoUp ? pickCols(sorted, u.pick) : sorted), [twoUp, sorted, u.pick]);
+  const conds = useMemo(() => condRows(shown), [shown]);
   const diff = conds.filter((r) => !r.same);
   const same = conds.filter((r) => r.same);
   const many = sorted.length > 1;
-  const diffTests = rows.filter((r) => testDiffers(sorted, r.seq));
+  const diffTests = rows.filter((r) => testDiffers(shown, r.seq));
   const diffCount = many ? diff.length + diffTests.length : 0;
   const shownTests = u.view === "diff" ? diffTests : rows;
   const cur = u.quote ? sorted.find((c) => c.id === u.quote) ?? null : null;
-  const n = sorted.length;
+  const n = shown.length;
 
-  const open = (id: string) => { opener.current = id; go({ ...u, quote: id, doc: false }, !u.quote); };
+  const open = (id: string) => { window.clearTimeout(leaveT.current); setLeaving(false); opener.current = id; go({ ...u, quote: id, doc: false }, !u.quote); };
   const close = () => {
-    go({ ...u, quote: null, doc: false });
-    // 패널을 연 "상세" 단추로 포커스를 돌려준다
+    if (leaving) return;
+    // 닫히는 움직임이 끝난 뒤 패널을 빼고, 패널을 연 "상세" 단추로 포커스를 돌려준다
+    setLeaving(true);
     const id = opener.current ?? u.quote;
-    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-open-quote="${id}"]`)?.focus());
+    leaveT.current = window.setTimeout(() => {
+      setLeaving(false);
+      go({ ...u, quote: null, doc: false });
+      requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-open-quote="${id}"]`)?.focus());
+    }, leaveMs());
   };
   const step = (d: number) => {
     if (!cur) return;
     const i = sorted.findIndex((c) => c.id === cur.id);
-    go({ ...u, quote: sorted[(i + d + n) % n].id, doc: false });
+    go({ ...u, quote: sorted[(i + d + sorted.length) % sorted.length].id, doc: false });
   };
   const copy = async () => {
     try {
@@ -82,22 +101,24 @@ export function CompareBoard({ no, cols, rows, canSelect }: { no: string; cols: 
   };
 
   const mark = (v: string, odd: boolean) => (odd ? <span className="cmp-dif">{v}</span> : v);
-  const neq = <span className="cmp-neq" aria-label="차이">≠</span>;
+  // 줄 이름 뒤 화면 읽기용 표시. 보이는 표시는 값 앞 점 + 굵게 (형광펜·≠ 없음)
+  const neq = <span className="sr-only">, 차이 있음</span>;
   const cell = (c: CompareCol, node: React.ReactNode, cls = "") => <td key={c.id} className={`${c.id === cur?.id ? "is-cur" : ""} ${cls}`.trim() || undefined}>{node}</td>;
 
   const table = (
     <div className="cmp-wrap" tabIndex={0} role="region" aria-label="기관별 견적 비교표">
-      <table className="cmp-t" style={{ minWidth: 140 + n * 180 }}>
+      <table className="cmp-t" style={narrow ? undefined : { minWidth: 140 + n * 180 }}>
         <caption className="sr-only">기관별 견적 비교, 단위 원, VAT 별도</caption>
         <thead>
           <tr>
             <th scope="col" className="cmp-t__lab">항목</th>
-            {sorted.map((c) => (
+            {shown.map((c) => (
               <th scope="col" key={c.id} className={c.id === cur?.id ? "is-cur" : undefined}>
                 <span className="cmp-name">{c.name}{second(c) && <span className="cb-tag">2차</span>}{c.selected && <span className="pill pill--ok">선정</span>}</span>
                 <b className="cmp-amt tnum">{totalOf(c) ? short(totalOf(c)) : "미입력"}</b>
                 <small className="tnum">{arrivedLine(c)}</small>
                 <small>{c.hasPdf ? "견적서 PDF" : "견적서 PDF 없음"}</small>
+                {c.unavailable.length > 0 && <small className="tnum">{c.unavailable.length}건 제외 금액</small>}
                 <button type="button" className="cmp-open" data-open-quote={c.id} aria-expanded={c.id === cur?.id} onClick={() => (c.id === cur?.id ? close() : open(c.id))}>상세</button>
               </th>
             ))}
@@ -110,24 +131,24 @@ export function CompareBoard({ no, cols, rows, canSelect }: { no: string; cols: 
           {diff.map((r) => (
             <tr key={r.label}>
               <th scope="row">{r.label}{r.odd.some(Boolean) && neq}</th>
-              {r.vals.map((v, i) => cell(sorted[i], <>{mark(v, r.odd[i])}{r.subs[i] && <span className="cb-sub">{r.subs[i]}</span>}</>))}
+              {r.vals.map((v, i) => cell(shown[i], <>{mark(v, r.odd[i])}{r.subs[i] && <span className="cb-sub">{r.subs[i]}</span>}</>))}
             </tr>
           ))}
           <tr className="cmp-g"><th scope="colgroup" colSpan={n + 1}>시험별 금액 (원)<em className="tnum">{u.view === "diff" ? `차이 ${diffTests.length}` : `${rows.length}개`}</em></th></tr>
           {shownTests.map((r) => {
-            const inc = testIncludes(sorted, r.seq);
-            const cells = sorted.map((c) => itemOf(c, r.seq));
-            const odd = testDiffers(sorted, r.seq);
+            const inc = testIncludes(shown, r.seq);
+            const cells = shown.map((c) => itemOf(c, r.seq));
+            const odd = testDiffers(shown, r.seq);
             return (
               <Fragment key={r.seq}>
                 <tr>
                   <th scope="row">{r.name}{odd && neq}</th>
-                  {cells.map((x, i) => cell(sorted[i], <>{mark(x.main, odd && !x.num)}{x.sub && <span className="cb-sub">{x.sub}</span>}</>, "tnum"))}
+                  {cells.map((x, i) => cell(shown[i], <>{mark(x.main, odd && !x.num)}{x.sub && <span className="cb-sub">{x.sub}</span>}</>, "tnum"))}
                 </tr>
                 {(inc?.diff ?? []).map((d) => (
                   <tr key={`${r.seq}-${d.key}`} className="cmp-inc">
                     <th scope="row">{d.key}{d.odd.some(Boolean) && neq}</th>
-                    {d.vals.map((v, i) => cell(sorted[i], mark(v, d.odd[i])))}
+                    {d.vals.map((v, i) => cell(shown[i], mark(v, d.odd[i])))}
                   </tr>
                 ))}
                 {u.view === "all" && inc && inc.common.length > 0 && (
@@ -138,11 +159,11 @@ export function CompareBoard({ no, cols, rows, canSelect }: { no: string; cols: 
           })}
           <tr className="cmp-tot">
             <th scope="row">견적 총액 (VAT 별도)</th>
-            {sorted.map((c) => cell(c, totalOf(c) ? short(totalOf(c)) : "미입력", "tnum"))}
+            {shown.map((c) => cell(c, totalOf(c) ? short(totalOf(c)) : "미입력", "tnum"))}
           </tr>
           <tr>
             <th scope="row">소요 기간</th>
-            {sorted.map((c) => cell(c, weeksOf(c) ? `${weeksOf(c)}주` : "미입력", "tnum"))}
+            {shown.map((c) => cell(c, weeksOf(c) ? `${weeksOf(c)}주` : "미입력", "tnum"))}
           </tr>
           {u.view === "all" && same.length > 0 && (
             <>
@@ -179,7 +200,16 @@ export function CompareBoard({ no, cols, rows, canSelect }: { no: string; cols: 
         <button type="button" className="b2 bsm" onClick={copy}>링크 복사</button>
       </div>
 
-      <div className={cur ? `cmp-split${u.doc ? " is-doc" : ""}` : undefined}>
+      {twoUp && (
+        <div className="chips cmp-pick" role="group" aria-label="나란히 볼 기관 2곳">
+          {sorted.map((c) => {
+            const on = shown.includes(c);
+            return <button key={c.id} type="button" className="chip chip--sm" aria-pressed={on} onClick={() => go({ ...u, pick: togglePick(shown, c.id) })}>{c.name}</button>;
+          })}
+        </div>
+      )}
+
+      <div className={cur ? `cmp-split${u.doc ? " is-doc" : ""}${leaving ? " is-leaving" : ""}` : undefined}>
         <div className="cmp-split__main">
           {cur && u.doc ? <QuotePdf col={cur} onBack={() => go({ ...u, doc: false })} /> : table}
         </div>
@@ -190,6 +220,7 @@ export function CompareBoard({ no, cols, rows, canSelect }: { no: string; cols: 
             col={cur}
             rows={rows}
             canSelect={canSelect}
+            modal={!u.doc}
             onClose={close}
             onPrev={() => step(-1)}
             onNext={() => step(1)}
