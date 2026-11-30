@@ -21,6 +21,8 @@ export type KindInfo = {
   tag: string;
   name: string;
   lead: string;
+  /** /request/<갈래> 제목 아래에만 쓰는 짧은 안내. 없으면 lead */
+  hint?: string;
   cats: Cat[];
   /** 요청서로 들어가는 길. Tox만 둘(가이드라인에서 찾기 / 직접 고르기) */
   paths: { title: string; desc: string; ex: string; href: string }[];
@@ -34,9 +36,10 @@ export const KINDS: Record<Kind, KindInfo> = {
     tag: "Tox",
     name: "독성시험",
     lead: "시험물질을 투여했을 때 나타나는 독성을 확인해요. 알고 있는 조건만 입력하면 돼요.",
+    hint: "알고 있는 조건만 입력하세요.",
     cats: TOX_CATS,
     paths: [
-      { title: "필요한 시험 찾아보기", desc: "개발 상황을 고르면 해당하는 가이드라인 기준을 보여요.", ex: "개발 단계, 자료 제출처, 임상 투여경로와 기간", href: "/request/new?start=advisor" },
+      { title: "필요한 시험 찾아보기", desc: "개발 상황을 고르면 해당하는 가이드라인 기준을 보여 줘요.", ex: "개발 단계, 자료 제출처, 임상 투여경로와 기간", href: "/request/new?start=advisor" },
       { title: "시험 직접 고르기", desc: "필요한 시험을 알 때 바로 요청서를 써요.", ex: TOX_CATS.join(" · "), href: "/request/new?start=manual&kind=tox" },
     ],
     elsewhere: [

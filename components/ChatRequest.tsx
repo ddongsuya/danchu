@@ -430,7 +430,7 @@ export function ChatRequest({
         <div className="cr-card">
           <p className="cr-hd">요청 내용</p>
           {row(`시험 ${total}개`, changes.length ? <>조건 <mark className="cr-now">{changes.length}개</mark> 고침</> : "고친 조건 없음", { k: "pick" })}
-          {row("받을 견적", croCount === "전체" ? "분야가 맞는 모든 기관" : `최대 ${croCount}`, { k: "count" })}
+          {row("받을 견적", croCount === "전체" ? "참여한 기관 모두" : `최대 ${croCount}`, { k: "count" })}
           {row("회신 기한", <span className="cr-mono">{short(replyBy)}</span>, { k: "deadline" })}
           {row("공개 범위", CONFID.find(([v]) => v === confid)?.[1] ?? confid, { k: "confid" })}
         </div>
@@ -468,7 +468,7 @@ export function ChatRequest({
       </header>
       <dl className="cr-doc__meta">
         <div><dt>시험물질</dt><dd>{values.substance ? String(values.substance) : <i className="cr-sk" aria-label="아직 정하지 않음" />}</dd></div>
-        <div><dt>받을 견적</dt><dd>{croCount === "전체" ? "분야가 맞는 모든 기관" : `최대 ${croCount}`}</dd></div>
+        <div><dt>받을 견적</dt><dd>{croCount === "전체" ? "참여한 기관 모두" : `최대 ${croCount}`}</dd></div>
         <div><dt>회신 기한</dt><dd>{prog < 3 && !values.replyBy ? <i className="cr-sk" aria-label="아직 정하지 않음" /> : short(replyBy)}</dd></div>
         <div><dt>개발 분야</dt><dd>{values.devField ? String(values.devField) : <i className="cr-sk" aria-label="아직 정하지 않음" />}</dd></div>
         <div><dt>제출처</dt><dd>{arr(values.authority).join(", ") || <i className="cr-sk" aria-label="아직 정하지 않음" />}</dd></div>

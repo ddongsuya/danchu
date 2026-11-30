@@ -7,6 +7,7 @@
 - **Tailwind를 쓰지 않는다.** 스타일은 일반 CSS 파일이다: `app/globals.css`, `app/home.css`(랜딩), `components/shell/portal.css`(로그인 후 화면). 색과 간격은 이 파일들의 CSS 변수(`--brand`, `--ink`, `--muted` 등)를 쓴다.
 - 아래 디자인 규칙에 나오는 Tailwind 표기(`leading-relaxed`, `max-w-7xl`, `dark:` 등)는 **기준값으로 읽고 CSS로 옮겨 적용한다.** 예: `max-w-7xl` → `max-width: 80rem`, `text-balance` → `text-wrap: balance`, `min-h-[100dvh]` → `min-height: 100dvh`. Tailwind를 새로 설치하지 않는다.
 - 단추는 중립이다. 화면 문구에서 단추가 기준을 정하는 것처럼 쓰지 않는다. 기관마다 다른 부분은 기관의 설명을 나란히 보여 준다.
+- **화면 문구는 `docs/ux-writing.md`(단추 한국어 UX 라이팅 가이드)를 먼저 읽고 쓴다.** 새 UI를 만들거나 기존 문구(버튼·입력란·처리 중·토스트·오류·빈 상태·확인창·메일)를 고칠 때 매번 적용한다. 고쳐 쓰기 전에 그 문장이 필요한지부터 판단하고, 동사는 시스템이 실제로 끝낸 단계(임시 저장·접수·참여 안내·참여·견적서 제출·비교표 공개·선정)까지만 쓴다.
 - 운영 배포는 `main` 브랜치다. 커밋 전에 현재 브랜치를 확인한다.
 - 검사: `npm run typecheck`, `npm run lint`(오류 0이어야 한다. 경고는 `eslint.config.mjs` 의 BASELINE 설명 참고), `npx next build`.
 - **리디자인 범위 (2026-09-29 확인)**: 색을 포함한 시각 언어를 바꿀 때는 랜딩만이 아니라 로그인 후 화면(의뢰자 `/app`, 기관 `/cro`, 운영자 `/admin`, 토큰 회신 `/q`)까지 함께 바꾼다. 랜딩과 앱 화면의 색·글꼴·모서리 체계가 서로 다르면 안 된다. 브랜드 색은 바꿀 수 있다.
@@ -94,7 +95,7 @@
 - **브라우저 기본 표면도 디자인한다**: `::selection`, caret-color, 스크롤바, focus ring, `text-underline-offset`, 표 숫자는 `tabular-nums`. 이것이 "조립"이 아니라 "제작"된 페이지의 가장 싼 신호.
 - 아이콘: 라이브러리 하나로 고정(`@phosphor-icons/react` 우선, 프로젝트가 이미 lucide면 lucide 유지), `strokeWidth` 전역 통일. 손으로 SVG 패스 그리기 금지. 이모지를 아이콘 대용으로 쓰지 않는다.
 - 이미지: 실제 이미지 우선(이미지 생성 도구 → `https://picsum.photos/seed/<설명>/w/h` → 명시적 TODO 슬롯). `<div>`로 만든 가짜 스크린샷/가짜 대시보드 금지. 히어로는 텍스트+그라데이션 블롭만으로 끝내지 않는다.
-- 카피: 컨트롤은 동작을 이름으로(저장, 보내기). 에러는 문제+복구 방법. 필러 동사(혁신적인, 완벽한, 차세대) 금지. "John Doe", "Acme", `99.99%` 같은 가짜 데이터 금지. 출고 전 모든 문자열 재독.
+- 카피: `docs/ux-writing.md`가 기준이다(고정 용어, 상황별 문장, 종결어미, 점검 순서). 컨트롤은 동작을 이름으로(저장, 보내기). 에러는 문제+복구 방법. 필러 동사(혁신적인, 완벽한, 차세대) 금지. "John Doe", "Acme", `99.99%` 같은 가짜 데이터 금지. 출고 전 모든 문자열 재독.
 - 의존성: import 전에 `package.json` 확인, 없으면 설치 명령 먼저 출력.
 
 ## 6. 성능·접근성
@@ -132,6 +133,7 @@
 | 모션 관점 비교·점검 | `design-motion-principles` (Emil 쪽 가중, 결과는 Before/After/Why 표). 기준은 4절과 `emil-design-eng` |
 | UX 근거 찾기 (접근성·폼·내비게이션·차트·아이콘·Next.js 성능) | `ui-ux-pro-max` 조회: `python3 <ui-ux-pro-max 스킬 폴더>/scripts/search.py "<질의>" --domain ux` (`chart`·`icons`·`react`, `--stack nextjs`). 색·글꼴·디자인 시스템을 새로 정하는 데는 쓰지 않는다 |
 | 타이포·간격만 | `/impeccable typeset`, `/impeccable layout` |
+| 화면 문구 쓰기·고치기·검수 | `docs/ux-writing.md` 10절 점검 순서 → `danchu-copy-check`. 판정표는 화면·상태, 현재 문구, 제안 문구, 판단 이유 4열 |
 | 입력 화면 코드 점검 (요청서·회신·가입·로그인) | `web-design-guidelines`: 고정 규칙 `rules.md`로 `file:line` 점검. 한국어·Tailwind 미사용 예외는 스킬의 표 |
 | 시안 비교안 (코드 전 승인) | `frontend-design` 또는 `design-taste-frontend`. 고른 안은 DESIGN.md 토큰 안에서 구현 |
 | 다른 서비스 흐름 분석·시안과 구현 비교 | `/replica-recon`(화면·흐름·기능표), `python3 <replica-diff 스킬 폴더>/imgdiff.py <시안.png> <구현.png> --out <diff.png>`(배치 비교, 색 무시). 각 스킬 맨 위 "단추에서 쓸 때" 블록 우선 |

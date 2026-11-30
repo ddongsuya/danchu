@@ -189,7 +189,7 @@ export async function claimPending(token: string, user: { id: string; email: str
       if (again?.claimed_rfq_no) return { rfqNo: again.claimed_rfq_no, started: true };
       if (!again?.claimed_at) break;
     }
-    return { error: "접수를 마무리하는 중이에요. 잠시 후 요청 목록에서 확인해 주세요.", status: 409 };
+    return { error: "접수를 마무리하는 중이에요. 잠시 후 내 견적 요청에서 확인해 주세요.", status: 409 };
   }
 
   try {
