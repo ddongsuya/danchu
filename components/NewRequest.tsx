@@ -1,4 +1,5 @@
 "use client";
+import { eulReul } from "@/lib/josa";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -416,7 +417,7 @@ export function NewRequest({
       }
       if (failed.length)
         throw new Error(
-          `요청서 ${no}를 저장했어요. 올리지 못한 첨부: ${failed.join(", ")}. 다시 올리거나, 빠진 첨부 없이 참여 안내를 보낼 수 있어요.`,
+          `요청서 ${eulReul(no)} 접수했어요. 첨부 ${failed.length}개를 올리지 못했어요: ${failed.join(", ")}. 다시 올리거나 지금 있는 첨부로 참여 안내를 보낼 수 있어요.`,
         );
       await finish(no);
     } catch (e) {
@@ -639,9 +640,9 @@ export function NewRequest({
       </p>
       {pendingNo && (
         <div className="note note--tint">
-          요청서 {pendingNo}를 저장했어요. 첨부가 모두 올라가면 기관에
-          참여 안내를 보내요.{" "}
-          <Link href={`/app/r/${pendingNo}`}>저장된 요청 보기</Link>
+          요청서 {eulReul(pendingNo)} 접수했어요. 첨부가 모두 올라가면 참여 안내를
+          보내요.{" "}
+          <Link href={`/app/r/${pendingNo}`}>요청 보기</Link>
         </div>
       )}
       <fieldset disabled={busy || !!pendingNo} className="request__fieldset">
@@ -657,7 +658,7 @@ export function NewRequest({
                     className="btxt"
                     onClick={() => setPhase("advisor")}
                   >
-                    시험 선택 도움받기
+                    필요한 시험 찾아보기
                   </button>
                 )}
               </div>
@@ -732,7 +733,7 @@ export function NewRequest({
               </section>
             )}
             <section className="request__section">
-              <h2>{quick ? "의뢰 목적" : "물질과 의뢰 목적"}</h2>
+              <h2>{quick ? "의뢰 개요" : "물질과 의뢰 목적"}</h2>
               <div className="request__fields">
                 {baseFields(quick ? ["purpose", "devField", "authority"] : ["substance", "purpose", "intent", "devField", "authority"])}
               </div>
@@ -1013,7 +1014,7 @@ export function NewRequest({
         )}
         {quick ? (
           <button className="b1" disabled={busy} onClick={toChat}>
-            다음: 받을 곳과 기한
+            다음
           </button>
         ) : step < 3 ? (
           <button
