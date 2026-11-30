@@ -16,7 +16,7 @@ export default function Page() {
     <Site current="/for-cro" next={{ href: "/faq", label: "자주 묻는 질문" }}>
 <section className="ph vis" aria-labelledby="t">
 <div>
-<h1 id="t">분야에 맞는 요청서,<br /><span>같은 양식으로 회신</span></h1>
+<h1 id="t">비임상 CRO 분야별 요청서,<br /><span>같은 양식으로 회신</span></h1>
 </div>
 <figure className="hfilm"><CroHeroReel /></figure>
 </section>
