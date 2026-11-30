@@ -1,4 +1,4 @@
--- 선정 트리거 (0051): 견적서 PDF는 선택 첨부다. PDF 없는 정식 견적도 선정되고,
+-- 선정 트리거 (0052): 견적서 PDF는 선택 첨부다. PDF 없는 정식 견적도 선정되고,
 -- 예비 견적·착수일 없음·유효기간 지남은 그대로 막는다 (lib/quote-policy.ts quoteSelectable 과 같은 조건).
 
 create or replace function pg_temp.try(p_sql text) returns text
@@ -42,5 +42,5 @@ begin
   perform pg_temp.t_eq((res->>'ok')::boolean, true, 'PDF 없는 견적 선정');
   perform pg_temp.t_eq((select quote_id from public.rfq_awards where rfq_id = rq), qa, '선정 기록');
   perform pg_temp.t_eq((select status from public.rfq_requests where id = rq), 'selected', '요청 상태 selected');
-  perform pg_temp.t_eq(public.danchu_schema_version(), 51, '스키마 판 51');
+  perform pg_temp.t_eq(public.danchu_schema_version(), 52, '스키마 판 52');
 end $$;
