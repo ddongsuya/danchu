@@ -128,3 +128,10 @@
 /* 글자 버튼·아이콘 버튼: 알약·원 (시안 .b, .close) */
 :root .pt .tl__kinds button, :root .pt .qsty__sw button, :root .pt .cr-doc__toolbtn, :root .pt .qa-back { border-radius: var(--r-pill); }
 :root .pt .qp-ib, :root .pt .cr-x, :root .pt .td__x, :root .pt .pln-x, :root .pt .qf__x, :root .pt .paysch__x, :root .pt .crm-x, :root .pt .ix-toast__x, :root .pt .pt__baric, :root .pt .pt__menu, :root .pt .rq-srch__x, :root .pt .pt__toplib, :root .pt .cx-icon { border-radius: var(--r-pill); }
+
+/* ── 대화형 요청서·2차 요청(chat-request.css .cr-*): 답 버튼·칩·보내기 알약, 입력 10, 바뀐 값은 굵게 ── */
+:root .pt .cr-o, :root .pt .cr-ms button, :root .pt .cr-comp button, :root .pt .cr-docbtn, :root .pt .cr-fold, :root .pt .cr-x, :root .pt .cr-past button { border-radius: var(--r-pill); }
+:root .pt .cr-comp input { border-radius: var(--r-md); }
+:root .pt .cr-me { border-radius: 16px 16px 4px 16px; }
+:root .pt .cr-now { background: none; box-shadow: none; padding: 0; border-radius: 0; font-weight: 700; }
+:root .pt .cr-err { border-radius: var(--r-md); }
