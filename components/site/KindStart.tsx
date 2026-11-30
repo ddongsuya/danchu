@@ -23,7 +23,7 @@ export function KindStart({ kind }: { kind: Kind }) {
           <div>
             <a className="rqback" href="/request"><span aria-hidden="true">←</span> 다른 시험 고르기</a>
             <h1 id="t">{d.name} <span>{d.tag}</span></h1>
-            <p className="lead">{d.lead}</p>
+            <p className="lead">{d.hint ?? d.lead}</p>
           </div>
           <StudyMark kind={kind} className="txmark" />
         </div>
@@ -39,7 +39,7 @@ export function KindStart({ kind }: { kind: Kind }) {
           ))}
         </ul>
         <div className="txelse">
-          <p className="h">이런 요청은 다른 갈래로</p>
+          <p className="h">다른 시험 종류</p>
           <ul>
             {d.elsewhere.map(([what, k]) => (
               <li key={k}>

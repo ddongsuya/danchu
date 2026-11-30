@@ -14,11 +14,11 @@ export async function POST(req: Request) {
   const sb = getSupabaseAdmin();
   if (!sb) return NextResponse.json({ error: "지금은 보낼 수 없어요." }, { status: 503 });
   const { data: row } = await sb.from("rfq_pending").select("email, claimed_rfq_no, expires_at, verify_type").eq("token", token).maybeSingle();
-  if (!row) return NextResponse.json({ error: "맡겨 둔 요청서를 찾지 못했어요. 다시 보내 주세요." }, { status: 404 });
+  if (!row) return NextResponse.json({ error: "인증할 요청서를 찾지 못했어요. 요청서에서 다시 보내 주세요." }, { status: 404 });
   // 이메일마다도 센다 (임시 요청서를 새로 만들어 토큰별 제한을 피하지 못하게)
   if (await rateLimited("pending-resend:email", row.email, 6, 60 * 60)) return NextResponse.json({ error: TOO_MANY }, { status: 429 });
   if (row.claimed_rfq_no) return NextResponse.json({ ok: true, rfqNo: row.claimed_rfq_no });
-  if (new Date(row.expires_at).getTime() < Date.now()) return NextResponse.json({ error: "요청서를 맡긴 지 7일이 지나 보관 기간이 끝났어요. 같은 브라우저에서 열면 임시 저장된 내용으로 다시 보낼 수 있어요." }, { status: 410 });
+  if (new Date(row.expires_at).getTime() < Date.now()) return NextResponse.json({ error: "인증 기한(7일)이 지났어요. 이 브라우저에 임시 저장된 요청서로 다시 보내 주세요." }, { status: 410 });
   if (row.verify_type === BLOCKED_VERIFY_TYPE) {
     // 의뢰자로 쓸 수 없는 이메일: 응답은 같게, 메일은 안내로 (계정이 있는지 드러내지 않는다)
     await sendBlockedNotice(row.email);

@@ -148,7 +148,6 @@ export const WIZ: WizStep[] = [
   {
     eyebrow: "의뢰 개요",
     q: "의뢰 목적이 무엇인가요?",
-    sub: "자료 제출 목적과 제출처에 따라 필요한 시험 조건이 달라져요.",
     fields: [{ id: "purpose", type: "radio", required: true, options: ["허가자료 제출용", "자체 연구용", "기타"] }],
   },
   {
@@ -188,7 +187,7 @@ export const WIZ: WizStep[] = [
   {
     eyebrow: "의뢰 개요",
     q: "어디에 제출할 자료인가요?",
-    sub: "해당하는 곳을 모두 골라 주세요. 자체 연구용이면 건너뛰어도 돼요.",
+    sub: "복수 선택",
     fields: [
       {
         id: "authority",
@@ -269,7 +268,6 @@ export const WIZ: WizStep[] = [
   {
     eyebrow: "시험 항목",
     q: "필요한 시험 항목을 모두 선택해 주세요",
-    sub: "하나 이상 골라 주세요.",
     fields: [{ id: "categories", type: "chips", required: true, options: [...CATS] }],
   },
   {

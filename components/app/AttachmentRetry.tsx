@@ -120,9 +120,9 @@ export function AttachmentRetry({ no }: { no: string }) {
             try {
               if (!(await retryAttachment(no, file)))
                 throw new Error(
-                  "업로드하지 못했어요. 파일을 다시 선택해 주세요.",
+                  `첨부를 올리지 못했어요: ${file.name}. 다시 골라 주세요.`,
                 );
-              setMsg(`${file.name} 업로드 완료`);
+              setMsg(`첨부를 올렸어요: ${file.name}`);
               router.refresh();
             } catch (error) {
               setMsg(
@@ -136,9 +136,9 @@ export function AttachmentRetry({ no }: { no: string }) {
       </div>
       <p className="fld__help" role="status">
         {busy
-          ? "업로드 중…"
+          ? "올리는 중"
           : msg ||
-            "파일당 20MB 이하, 최대 10개. 같은 이름과 크기의 미완료 파일은 다시 업로드해요."}
+            "파일당 20MB 이하, 최대 10개"}
       </p>
     </div>
   );

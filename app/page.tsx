@@ -19,7 +19,7 @@ export default function Home() {
   // 사전예약 기간에는 새 방문자의 첫 행동이 견적 요청이 아니라 사전예약이다 (lib/prereg.ts)
   const cta = prereg ? <a className="btn solid" href="/early">사전예약</a> : <a className="btn solid" href="/request">견적 요청</a>;
   return (
-    <Site onescreen={false} headerCta={false}>
+    <Site onescreen={false} cue={false} headerCta={false}>
 {prereg && <EarlyNotice days={daysToPilot()} />}
 <div className="first">
 <div className="hero">
