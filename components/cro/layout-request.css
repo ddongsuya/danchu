@@ -218,15 +218,38 @@
 .lr-frow--bad .btxt { grid-row: 1; grid-column: 3; }
 .lr-bar__v--sm { font-size: 15px; font-weight: 600; white-space: normal; }
 .lr-head__state { margin: 0; }
-/* 오른쪽 칸이 생겨 본문이 좁아졌다: 시험 이름 한 줄, 그 아래 가능 여부 · 금액 · 기간 */
+/* 승인 시안 A안 c-reply (2026-11-27): 넓은 화면은 시험 · 가능 여부 · 금액 · 기간을 한 줄 표로. 오른쪽 칸 때문에 좁아진 만큼 열 너비를 줄인다 */
 @media (min-width: 1024px) {
-  .lr-reply .lr-items { --lr-cols: 22px minmax(0, 1.3fr) minmax(0, 1fr) 108px; }
-  .lr-reply .lr-items__head { display: none; }
-  .lr-reply .lr-item__row { grid-template-areas: "d n n n" "d a m w"; row-gap: 10px; }
-  .lr-reply .lr-item__done { grid-area: d; }
-  .lr-reply .lr-item__name { grid-area: n; }
-  .lr-reply .lr-item__avail { grid-area: a; }
-  .lr-reply .lr-item__amount { grid-area: m; }
-  .lr-reply .lr-item__weeks { grid-area: w; }
+  .lr-reply .lr-items { --lr-cols: 22px minmax(0, 1fr) 216px 152px 92px; }
+  .pt .lr-reply .lr-item__avail button { padding: 0 4px; font-size: 12.5px; }
 }
+.pt .lr-item__toggle { align-self: flex-start; margin-top: 2px; padding: 2px 0; font-size: 12.5px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 639px) { .lr-bar__v--sm { font-size: 13px; } }
+
+/* 기관 2차 회신 (승인 시안 A안 c-detail2, 2026-11-27): 왼쪽 묻고 답하기 기록 · 오른쪽 요약 · 아래 보내기 막대. 959px 이하는 한 줄로 쌓는다 */
+.dr-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 8px; }
+@media (min-width: 960px) { .dr-grid { grid-template-columns: minmax(0, 1fr) 300px; gap: 20px 40px; } }
+.dr-main, .dr-side { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.dr-list { list-style: none; margin: 0; padding: 0; }
+.dr-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px 4px; font-size: 14px; min-width: 0; }
+.dr-list li + li { border-top: 1px solid var(--cline); }
+.dr-list b { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.dr-list span { font-size: 13px; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+.dr-list a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.dr-list .dr-doc { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
+.dr-doc b, .dr-doc span { grid-column: 1; }
+.dr-doc .b2 { grid-column: 2; grid-row: 1 / span 2; }
+.dr-was { color: var(--muted); text-decoration: line-through; }
+.dr-chat { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.dr-row { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.dr-q { display: block; margin: 8px 0 0; font-size: 15px; color: var(--ink); line-height: 1.5; }
+.dr-h { margin: 0; font-size: 14px; color: var(--muted); }
+.dr-me { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pt .dr-in { height: 40px; width: 180px; max-width: 100%; padding: 0 16px; border: 1px solid var(--cline); border-radius: var(--r-pill); background: var(--track); color: var(--ink); font-size: 15px; text-align: right; }
+.pt .dr-in--sm { width: 110px; }
+.pt .dr-in--wide { width: min(100%, 420px); text-align: left; }
+.pt .dr-in::placeholder { color: var(--muted); }
+.pt .dr-in:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px var(--band); }
+.dr-unit { font-size: 13px; color: var(--muted); }
+.dr-props dd { white-space: nowrap; }
+.dr .lr-bar__k { font-size: 14px; color: var(--body); }
