@@ -25,6 +25,8 @@ export type DetailReplyView = {
   changed: DetailLine[];
   added: DetailLine[];
   files: { id: string; name: string; size: number }[];
+  /** 의뢰자가 2차 요청에 남긴 말 (선정 전에는 가린 글) */
+  note?: string;
   first: { total: number; weeks: number | null; items: { seq: number; name: string; amount: number | null; weeks: number | null; avail: string }[] };
   reply: { total: number | null; weeks: number | null; items: DetailReplyItem[]; note: string } | null;
 };
@@ -148,13 +150,19 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
                   <span>{c.now}</span>
                 </li>
               ))}
+              {view.note && (
+                <li>
+                  <b>추가 내용</b>
+                  <span className="dr-note">{view.note}</span>
+                </li>
+              )}
               {view.files.map((f) => (
                 <li key={f.id}>
                   <a href={fileHref(f.id)}>{f.name}</a>
                   <span>첨부</span>
                 </li>
               ))}
-              {!view.changed.length && !view.added.length && !view.files.length && <li><span>없음</span></li>}
+              {!view.changed.length && !view.added.length && !view.note && !view.files.length && <li><span>없음</span></li>}
             </ul>
           </section>
 

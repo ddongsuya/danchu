@@ -6,6 +6,7 @@ import type { Tables } from "./db-types";
 import type { Values } from "./rfq-schema";
 import { detailExpired, detailLines, replyItemsOf, type DetailLine, type DetailReplyItem, type DetailStatus } from "./detail-quote";
 import { anonymousFileLabel } from "./request-policy";
+import { maskForCro } from "./agent-file-text";
 
 export type DetailRow = Tables<"rfq_details">;
 export type DetailTargetRow = Tables<"rfq_detail_targets">;
@@ -62,6 +63,8 @@ export type DetailForCro = {
   changed: DetailLine[];
   added: DetailLine[];
   files: { id: string; name: string; size: number }[];
+  /** 의뢰자가 2차 요청에 남긴 말. 선정 전에는 연락처와 회사·담당자 이름을 가린다 */
+  note: string;
   first: { total: number; weeks: number | null; items: { seq: number; name: string; amount: number | null; weeks: number | null; avail: string }[] };
   reply: { total: number | null; weeks: number | null; items: DetailReplyItem[]; note: string } | null;
 };
@@ -74,7 +77,7 @@ export async function loadDetailForInvite(inviteId: string, rfqId: string, rows:
   if (!t) return null;
   const [{ data: d }, { data: r }, { data: q }, { data: fl }] = await Promise.all([
     sb.from("rfq_details").select("*").eq("rfq_id", rfqId).maybeSingle(),
-    sb.from("rfq_requests").select("payload, categories, status, selected_quote_id").eq("id", rfqId).maybeSingle(),
+    sb.from("rfq_requests").select("payload, categories, status, selected_quote_id, company, contact_name").eq("id", rfqId).maybeSingle(),
     sb.from("cro_quotes").select("total_amount, total_weeks, final_weeks, cro_quote_items(seq, amount, weeks, avail)").eq("id", t.quote_id).maybeSingle(),
     sb.from("rfq_files").select("id, file_name, size_bytes").eq("rfq_id", rfqId).eq("scope", "detail").not("uploaded_at", "is", null).order("created_at"),
   ]);
@@ -82,6 +85,11 @@ export async function loadDetailForInvite(inviteId: string, rfqId: string, rows:
   const values = (d.detail && typeof d.detail === "object" && !Array.isArray(d.detail) ? d.detail : {}) as Values;
   const { changed, added } = detailLines(values, r.payload as Values, r.categories ?? [], { forCro: true });
   const items = (q.cro_quote_items ?? []) as { seq: number; amount: number | null; weeks: number | null; avail: string | null }[];
+  // 이 기관이 선정됐을 때만 원문 (1차 요청서 "추가 내용"과 같은 규칙, lib/contact-guard.ts)
+  const p = (r.payload ?? {}) as Values;
+  const str = (v: unknown) => (typeof v === "string" ? v : null);
+  const rawNote = (d.note ?? "").trim();
+  const note = r.selected_quote_id === t.quote_id ? rawNote : maskForCro(rawNote, [r.company, r.contact_name, str(p.company), str(p.name), str(p.dept)]).text;
   return {
     status: t.status,
     replyBy: d.reply_by,
@@ -91,6 +99,7 @@ export async function loadDetailForInvite(inviteId: string, rfqId: string, rows:
     added,
     // 선정 전에는 파일명을 가린다 (1차 첨부와 같은 규칙)
     files: (fl ?? []).map((f, i) => ({ id: f.id, name: anonymousFileLabel(i, f.file_name, f.size_bytes), size: f.size_bytes })),
+    note,
     first: {
       total: q.total_amount ?? 0,
       weeks: q.final_weeks ?? q.total_weeks ?? null,
