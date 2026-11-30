@@ -24,6 +24,7 @@ type Step =
   | { k: "diff" }
   | { k: "cat" }
   | { k: "conds"; cat: Cat }
+  | { k: "note" }
   | { k: "deadline" }
   | { k: "date" }
   | { k: "review" }
@@ -77,6 +78,7 @@ export function DetailRequest({
   const [files, setFiles] = useState<File[]>([]);
   const [replyBy, setReplyBy] = useState(() => ymd(addBusinessDays(nowSeoul(), 5)));
   const [date, setDate] = useState("");
+  const [note, setNote] = useState("");
   const confirm = useConfirm();
   const [error, setError] = useState("");
   const [failed, setFailed] = useState<string[]>([]);
@@ -122,7 +124,7 @@ export function DetailRequest({
         const r = await fetch(`/api/rfq/${no}/detail`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ quoteIds: targets, detail: vals, replyBy }),
+          body: JSON.stringify({ quoteIds: targets, detail: vals, replyBy, note }),
         }).catch(() => null);
         if (!r?.ok) throw new Error("상세 조건을 보내지 못했어요. 입력한 내용은 그대로 있어요.");
         const bad: string[] = [];
@@ -137,7 +139,7 @@ export function DetailRequest({
   let hint = "";
   let body: React.ReactNode = null;
   let ans: React.ReactNode = null;
-  const prog = { targets: 1, substance: 2, progress: 2, field: 2, diff: 3, cat: 3, conds: 3, deadline: 4, date: 4, review: 4, done: 4 }[step.k];
+  const prog = { targets: 1, substance: 2, progress: 2, field: 2, diff: 3, cat: 3, conds: 3, note: 3, deadline: 4, date: 4, review: 4, done: 4 }[step.k];
 
   switch (step.k) {
     case "targets": {
@@ -205,7 +207,7 @@ export function DetailRequest({
             }} />
         </div>
       );
-      ans = <Opt label="다음" pri arrow onClick={() => answer("진행 조건", `${PROGRESS_FIELDS.filter((f) => showValue(vals[f.id])).length}개 적음${files.length ? `, 첨부 ${files.length}개` : ""}`, editCats.length ? { k: "diff" } : { k: "deadline" }, () => go({ k: "progress" }))} />;
+      ans = <Opt label="다음" pri arrow onClick={() => answer("진행 조건", `${PROGRESS_FIELDS.filter((f) => showValue(vals[f.id])).length}개 적음${files.length ? `, 첨부 ${files.length}개` : ""}`, editCats.length ? { k: "diff" } : { k: "note" }, () => go({ k: "progress" }))} />;
       break;
     }
     case "field": {
@@ -272,7 +274,7 @@ export function DetailRequest({
           ))}
         </div>
       ) : null;
-      const next = () => answer("시험 조건", changed.some((c) => cats.includes(c.group as Cat)) ? `${changed.filter((c) => cats.includes(c.group as Cat)).length}개 바꿈` : "1차 그대로", { k: "deadline" }, () => go({ k: "diff" }));
+      const next = () => answer("시험 조건", changed.some((c) => cats.includes(c.group as Cat)) ? `${changed.filter((c) => cats.includes(c.group as Cat)).length}개 바꿈` : "1차 그대로", { k: "note" }, () => go({ k: "diff" }));
       ans = (
         <>
           <Opt label={changed.length ? "이대로 할게요" : "1차 그대로 할게요"} pri arrow onClick={next} />
@@ -299,6 +301,19 @@ export function DetailRequest({
       hint = "바꿀 줄 선택";
       body = <div className="cr-card">{fieldRows(coreFields(step.cat).map((f) => ({ key: `${step.cat}.${f.id}`, f })), step)}</div>;
       ans = <Opt label="다 바꿨어요" pri onClick={() => go({ k: "diff" })} />;
+      break;
+    }
+    case "note": {
+      // 기관 2차 회신 화면의 "추가 내용" 줄로 간다. 선정 전에는 연락처·회사명이 가려진다 (lib/detail-data.ts)
+      q = "기관에 더 알려 줄 내용이 있나요?";
+      hint = "선택";
+      const keep = (v: string) => { setNote(v); answer("추가 내용", v ? (v.length > 24 ? `${v.slice(0, 24)}…` : v) : "없음", { k: "deadline" }, () => go({ k: "note" })); };
+      ans = (
+        <>
+          <Composer placeholder="예: 시험물질은 1월 둘째 주에 보낼 수 있어요" label="추가 내용" big initial={note} onSend={(v) => keep(v.slice(0, 2000))} />
+          <button type="button" className="cr-lk" onClick={() => keep("")}>없어요</button>
+        </>
+      );
       break;
     }
     case "deadline": {
@@ -342,6 +357,7 @@ export function DetailRequest({
           {row("1차와 다른 조건", changed.length ? <mark className="cr-now">{changed.length}개</mark> : "없음", { k: "diff" })}
           {row("새로 더한 조건", `${added.filter((a) => a.key !== "budget").length}개`, { k: "substance" })}
           {row("첨부", files.length ? `${files.length}개` : "없음", { k: "progress" })}
+          {row("추가 내용", note ? "있음" : "없음", { k: "note" })}
           {row("2차 회신 기한", <span className="cr-mono">{short(replyBy)}</span>, { k: "deadline" })}
         </div>
       );
@@ -397,6 +413,10 @@ export function DetailRequest({
           <tr>
             <td><b>첨부</b></td>
             <td>{files.length ? files.map((f) => <span key={f.name + f.size} className="cr-doc__c">{f.name}</span>) : <i className="cr-sk" aria-label="없음" />}</td>
+          </tr>
+          <tr>
+            <td><b>추가 내용</b></td>
+            <td>{note ? <span className="cr-doc__c cr-doc__note">{note}</span> : <i className="cr-sk" aria-label="없음" />}</td>
           </tr>
         </tbody>
       </table>
