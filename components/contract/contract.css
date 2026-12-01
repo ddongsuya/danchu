@@ -37,3 +37,18 @@
   .ct__art, .ct__tbl tr, .ct__close { break-inside: avoid; }
   .skip-link, .noprint { display: none !important; }
 }
+
+/* 의뢰자 계약서(안) 오른쪽 칸 (시안 r-contract) */
+.ct-split { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+.ct-side { position: sticky; top: 16px; display: grid; gap: 12px; background: var(--white); border: 1px solid var(--card-line); border-radius: var(--r-lg); padding: 18px 20px; }
+.ct-side h2 { font-size: 15px; font-weight: 600; color: var(--ink); margin: 0; }
+.ct-side__pay { display: grid; margin: 0; padding: 0; list-style: none; }
+.ct-side__pay li { display: grid; gap: 2px; padding: 9px 0; font-size: 13.5px; color: var(--ink); }
+.ct-side__pay li + li { border-top: 1px solid var(--card-line); }
+.ct-side__pay small, .ct-side__none { font-size: 12.5px; color: var(--muted); margin: 0; }
+.ct-side__props { display: grid; gap: 8px; margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--card-line); }
+.ct-side__props div { display: grid; gap: 2px; }
+.ct-side__props dt { font-size: 12px; color: var(--muted); }
+.ct-side__props dd { margin: 0; font-size: 13.5px; color: var(--ink); }
+@media (max-width: 1023px) { .ct-split { grid-template-columns: minmax(0, 1fr); } .ct-side { position: static; } }
+@media print { .ct-split { display: block; } }

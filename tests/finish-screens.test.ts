@@ -70,3 +70,15 @@ describe("규칙 추가 단가 칸 (시안 c-rule-new~ferr)", () => {
     expect(ruleAmountError("2,000,000")).toBeNull();
   });
 });
+
+describe("계약서(안) 오른쪽 제4조 지급 줄 (시안 r-contract)", () => {
+  it("회신의 지급 조건 줄을 계약 금액으로 나누고, 읽지 못하면 빈 배열", async () => {
+    const { payRowsOf } = await import("@/lib/contract-draft");
+    expect(payRowsOf("착수금 50% 계약 시 · 잔금 50% 최종 보고서 제출 시", 24_000_000)).toEqual([
+      { label: "착수금", pct: 50, when: "계약 시", amount: 12_000_000 },
+      { label: "잔금", pct: 50, when: "최종 보고서 제출 시", amount: 12_000_000 },
+    ]);
+    expect(payRowsOf("협의 후 결정", 24_000_000)).toEqual([]);
+    expect(payRowsOf(null, 1)).toEqual([]);
+  });
+});

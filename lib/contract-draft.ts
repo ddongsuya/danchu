@@ -29,6 +29,10 @@ export type ContractDraft = {
   special: string[];
   /** 선정한 날 (YYYY-MM-DD) */
   awardedOn: string;
+  /** 제4조 지급 줄 (회신의 지급 조건을 계약 금액으로 환산). 줄로 못 읽으면 빈 배열 (시안 r-contract 오른쪽 칸) */
+  payRows?: { label: string; pct: number; when: string; amount: number }[];
+  /** 계약서를 불러온 기관 회신의 제출일 (YYYY-MM-DD) */
+  repliedOn?: string | null;
 };
 
 export type ContractInput = {
@@ -38,7 +42,7 @@ export type ContractInput = {
   sponsor: ContractParty;
   cro: ContractParty;
   items: { seq: number; name: string; avail: string | null; amount: number | null; weeks: number | null }[];
-  quote: { pay_terms: string | null; start_date: string | null; report_lang: string | null; includes: string[] | null; final_weeks: number | null; revision: number | null; glp?: boolean };
+  quote: { pay_terms: string | null; start_date: string | null; report_lang: string | null; includes: string[] | null; final_weeks: number | null; revision: number | null; glp?: boolean; submitted_at?: string | null };
   /** 기관 견적서 양식의 조건 (lib/quote-doc QuoteStyle.terms) */
   terms?: { extra?: string; note?: string } | null;
 };
@@ -66,6 +70,14 @@ function payBody(raw: string | null, pay: string, total: number): string[] {
   // 조항 본문은 화면에서 번호 목록이라 줄마다 번호를 달지 않고 한 문장으로 잇는다
   const parts = rows.map((r, i) => `${r.label} ${r.pct}%(금 ${won(amounts[i])}원${r.when ? `, ${r.when}` : ""})`);
   return [`갑은 계약 금액을 다음과 같이 나누어 지급한다: ${parts.join(", ")}.`];
+}
+
+/** 지급 줄과 금액 (제4조와 같은 셈). 줄로 못 읽거나 합이 맞지 않으면 빈 배열 */
+export function payRowsOf(raw: string | null, total: number): NonNullable<ContractDraft["payRows"]> {
+  const rows = parsePay(raw);
+  if (!rows.length || payError(rows)) return [];
+  const amounts = payAmounts(rows, total);
+  return rows.map((r, i) => ({ label: r.label, pct: r.pct, when: r.when, amount: amounts[i] }));
 }
 
 export function buildContractDraft(a: ContractInput): ContractDraft {
@@ -130,5 +142,7 @@ export function buildContractDraft(a: ContractInput): ContractDraft {
     articles,
     special: [...lines(a.terms?.extra), ...lines(a.terms?.note)].slice(0, 20),
     awardedOn: a.awardedAt.slice(0, 10),
+    payRows: payRowsOf(a.quote.pay_terms, total),
+    repliedOn: a.quote.submitted_at ? new Date(a.quote.submitted_at).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" }) : null,
   };
 }
