@@ -232,3 +232,47 @@ export function quoteRows(a: { quotes: QDoc[]; deals: QDeal[]; history: Pick<Dea
   }
   return out.sort((x, y) => y.at.localeCompare(x.at)).map((x) => x.row);
 }
+
+// ─── 분석 화면 (시안 c-reports) ───
+export type OwnerRow = { id: string | null; sent: number; selected: number; wonSum: number };
+export type MonthRow = { ym: string; sent: number; selected: number };
+
+/** 기간 안의 달 목록 (YYYY-MM, 오래된 달부터) */
+export function monthsBetween(from: string, to: string): string[] {
+  const out: string[] = [];
+  let [y, m] = [+from.slice(0, 4), +from.slice(5, 7)];
+  const end = to.slice(0, 7);
+  for (let guard = 0; guard < 120; guard++) {
+    const k = `${y}-${String(m).padStart(2, "0")}`;
+    if (k > end) break;
+    out.push(k);
+    [y, m] = m === 12 ? [y + 1, 1] : [y, m + 1];
+  }
+  return out;
+}
+
+/**
+ * 견적 성과(buildQuoteFunnel 의 units)를 담당 영업별 · 달별로 나누고, 기간 안에 수주로 끝난 안건의 평균 수주 기간(만든 날 → 끝난 날)을 낸다.
+ * 담당 영업은 안건의 owner. 안건에 묶지 않은 견적서는 "담당 없음"(id null).
+ */
+export function reportExtras(a: { units: QuoteUnit[]; deals: Pick<CrmDeal, "id" | "owner" | "status" | "created_at" | "closed_at">[]; from: string; to: string }): {
+  byOwner: OwnerRow[]; monthly: MonthRow[]; avgWinDays: number | null;
+} {
+  const dealBy = new Map(a.deals.map((d) => [d.id, d]));
+  const own = new Map<string | null, OwnerRow>();
+  for (const u of a.units) {
+    const id = (u.dealId && dealBy.get(u.dealId)?.owner) || null;
+    const r = own.get(id) ?? { id, sent: 0, selected: 0, wonSum: 0 };
+    own.set(id, { id, sent: r.sent + 1, selected: r.selected + (u.selected ? 1 : 0), wonSum: r.wonSum + u.wonSum });
+  }
+  const byOwner = [...own.values()].sort((x, y) => (x.id === null ? 1 : 0) - (y.id === null ? 1 : 0) || y.sent - x.sent);
+  const monthly = monthsBetween(a.from, a.to).map((ym) => {
+    const xs = a.units.filter((u) => ymdKst(u.sentAt).startsWith(ym));
+    return { ym, sent: xs.length, selected: xs.filter((u) => u.selected).length };
+  });
+  const days = a.deals
+    .filter((d) => d.status === "won" && d.closed_at && ymdKst(d.closed_at) >= a.from && ymdKst(d.closed_at) <= a.to)
+    .map((d) => (Date.parse(d.closed_at as string) - Date.parse(d.created_at)) / 864e5)
+    .filter((n) => n >= 0);
+  return { byOwner, monthly, avgWinDays: days.length ? Math.round(days.reduce((s, n) => s + n, 0) / days.length) : null };
+}

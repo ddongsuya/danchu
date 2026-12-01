@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { monthsBetween, reportExtras, type QuoteUnit } from "@/lib/crm-analysis";
+
+const unit = (key: string, sentAt: string, o: Partial<QuoteUnit> = {}): QuoteUnit => ({ key, dealId: null, companyId: null, contactId: null, sentAt, selected: false, contracted: false, wonSum: 0, ...o });
+
+describe("분석 화면 (시안 c-reports)", () => {
+  it("기간 안의 달을 오래된 달부터, 해를 넘겨도", () => {
+    expect(monthsBetween("2027-05-01", "2027-07-14")).toEqual(["2027-05", "2027-06", "2027-07"]);
+    expect(monthsBetween("2026-12-01", "2027-01-31")).toEqual(["2026-12", "2027-01"]);
+    expect(monthsBetween("2027-07-01", "2027-07-14")).toEqual(["2027-07"]);
+  });
+
+  it("담당 영업별 · 달별로 나누고 담당 없음은 맨 뒤", () => {
+    const deals = [
+      { id: "d1", owner: "m1", status: "won", created_at: "2027-06-01T00:00:00Z", closed_at: "2027-06-21T00:00:00Z" },
+      { id: "d2", owner: "m2", status: "open", created_at: "2027-06-01T00:00:00Z", closed_at: null },
+      { id: "d3", owner: "m1", status: "lost", created_at: "2027-06-01T00:00:00Z", closed_at: "2027-07-01T00:00:00Z" },
+    ];
+    const units = [
+      unit("d1", "2027-06-05T01:00:00Z", { dealId: "d1", selected: true, wonSum: 100 }),
+      unit("d2", "2027-07-02T01:00:00Z", { dealId: "d2" }),
+      unit("d3", "2027-07-03T01:00:00Z", { dealId: "d3" }),
+      unit("q:x", "2027-07-04T01:00:00Z"),
+    ];
+    const r = reportExtras({ units, deals, from: "2027-05-01", to: "2027-07-14" });
+    expect(r.byOwner).toEqual([
+      { id: "m1", sent: 2, selected: 1, wonSum: 100 },
+      { id: "m2", sent: 1, selected: 0, wonSum: 0 },
+      { id: null, sent: 1, selected: 0, wonSum: 0 },
+    ]);
+    expect(r.monthly).toEqual([{ ym: "2027-05", sent: 0, selected: 0 }, { ym: "2027-06", sent: 1, selected: 1 }, { ym: "2027-07", sent: 3, selected: 0 }]);
+    expect(r.avgWinDays).toBe(20);
+  });
+
+  it("기간 안에 수주로 끝난 안건이 없으면 평균 수주 기간은 없음", () => {
+    expect(reportExtras({ units: [], deals: [{ id: "d", owner: null, status: "won", created_at: "2027-01-01T00:00:00Z", closed_at: "2027-02-01T00:00:00Z" }], from: "2027-07-01", to: "2027-07-14" }).avgWinDays).toBeNull();
+  });
+});
+
+describe("검색 0건 문구의 와/과", () => {
+  it("받침과 숫자 읽는 소리로 고른다", async () => {
+    const { quotedWa } = await import("@/lib/cro-due");
+    expect(quotedWa("예시 제약 하")).toBe("'예시 제약 하'와");
+    expect(quotedWa("KR-0932")).toBe("'KR-0932'와");
+    expect(quotedWa("DC-2027-0010")).toBe("'DC-2027-0010'과");
+    expect(quotedWa("반복투여 ")).toBe("'반복투여'와");
+    expect(quotedWa("랫드 13")).toBe("'랫드 13'과");
+    expect(quotedWa("독성")).toBe("'독성'과");
+  });
+});
+
+describe("일정 겹침 안내 (시안 c-cal-new~clash)", () => {
+  it("같은 날 시간이 겹치면 알리고, 자기 자신과 끝난 뒤 시작은 겹침이 아니다", async () => {
+    const { hasClash } = await import("@/lib/crm-shape");
+    const busy = [{ id: "e1", date: "2027-07-15", start: "14:00", end: "15:00" }, { id: "e2", date: "2027-07-15", start: "17:00", end: null }];
+    expect(hasClash(busy, { date: "2027-07-15", start: "14:30", end: "15:30" })).toBe(true);
+    expect(hasClash(busy, { date: "2027-07-15", start: "15:00", end: "16:00" })).toBe(false);
+    expect(hasClash(busy, { date: "2027-07-15", start: "17:30", end: "" })).toBe(true);
+    expect(hasClash(busy, { date: "2027-07-16", start: "14:00", end: "15:00" })).toBe(false);
+    expect(hasClash(busy, { date: "2027-07-15", start: "14:00", end: "15:00" }, "e1")).toBe(false);
+  });
+});
