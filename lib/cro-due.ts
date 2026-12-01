@@ -86,3 +86,11 @@ export function sortReceived<T extends { sentAt: string; replyBy: string; no: st
   if (sort === "due") return sortByReplyDue(items, today);
   return [...items].sort((a, b) => b.sentAt.localeCompare(a.sentAt) || b.no.localeCompare(a.no));
 }
+
+/** 검색 0건 문구 "'예시 제약 하'와 맞는 …" · "'DC-2027-0010'과 맞는 …": 마지막 글자 받침(숫자는 읽는 소리)에 따라 와/과 */
+export function quotedWa(q: string): string {
+  const last = q.trim().slice(-1);
+  const c = last.charCodeAt(0) - 0xac00;
+  const jong = c >= 0 && c < 11172 ? c % 28 !== 0 : /[013678]/.test(last);
+  return `'${q.trim()}'${jong ? "과" : "와"}`;
+}

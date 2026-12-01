@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { CaretRight, EnvelopeSimple, MagnifyingGlass, PencilSimple, Phone, Plus, UploadSimple } from "@phosphor-icons/react/dist/ssr";
 import { COMPANY_FILTERS, STAGE_LABEL, amountLabel, buildTimeline, byDay, companyRows, filterCompanies, nextLabel, type CompanyFilter, type Stage, closedLabel } from "@/lib/crm-deals";
 import { CONTACT_ROLE, agoLabel, duplicatePairs, mdW, personLabel, todayKst, wonKo, ymdKst } from "@/lib/crm-shape";
-import { contactStats, forContact, quoteRows } from "@/lib/crm-analysis";
+import { buildQuoteFunnel, contactStats, forContact, quoteRows } from "@/lib/crm-analysis";
+import { quotedWa } from "@/lib/cro-due";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { QuoteTable } from "./quotes-ui";
 import { CompanyDelete, CompanyForm, ContactForm, MergeButton, SheetButton } from "./forms";
 import { DealForm } from "./deal-ui";
@@ -28,6 +30,9 @@ export function CompaniesView({ c, q }: { c: CrmCtx; q: CompaniesQuery }) {
   const dups = duplicatePairs(data.companies).slice(0, 3);
   const members = data.members.map((m) => ({ id: m.id, name: m.name }));
   const count = (f: CompanyFilter) => filterCompanies(all, f, "").length;
+  // 고객사별 보낸 견적 · 수주 · 계약 (시안 c-clients). 셈은 분석 화면과 같다 (기간 없이 전체)
+  const funnel = buildQuoteFunnel({ deals: data.deals, history: data.history, quotes: data.quotes, danchu: c.danchu, from: "0000-01-01", to: "9999-12-31" });
+  const perf = new Map(funnel.byCompany.filter((x) => x.id).map((x) => [x.id as string, x]));
   return (
     <div className="cx">
       <header className="cx-ph">
@@ -63,27 +68,31 @@ export function CompaniesView({ c, q }: { c: CrmCtx; q: CompaniesQuery }) {
       {rows.length ? (
         <div className="cx-tablewrap">
           <table className="cx-table cx-table--co">
-            <thead><tr><th>고객사</th><th>담당자</th><th className="r">진행 중 안건</th><th>마지막 연락</th><th>담당 영업</th><th className="r">누적 계약</th></tr></thead>
+            <thead><tr><th>고객사</th><th>담당자</th><th className="r">진행 중 안건</th><th className="r">보낸 견적</th><th className="r">수주</th><th className="r">계약</th><th>마지막 연락</th></tr></thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.company.id}>
-                  <td><Link href={`${paths.clients}/${r.company.id}`} className="cx-tlink">{r.company.name}</Link>{r.danchu && <span className="cx-d cx-d--s" title="단추에서 온 고객" aria-label="단추에서 온 고객">단</span>}{r.company.industry && <small className="cx-muted"> · {r.company.industry}</small>}</td>
-                  <td>{r.lead ?? <span className="cx-muted">-</span>}{r.contacts > 1 && <span className="cx-muted"> 외 {r.contacts - 1}명</span>}</td>
-                  <td className="r tnum">{r.open ? `${r.open}건 · ${wonKo(r.openSum)}` : <span className="cx-muted">없음</span>}</td>
-                  <td className="tnum">{r.lastAt ? <span className={r.quiet ? "cx-flag cx-flag--warn" : ""}>{agoLabel(r.lastAt, now)}</span> : <span className="cx-muted">기록 없음</span>}</td>
-                  <td>{r.owner ?? <span className="cx-muted">-</span>}</td>
-                  <td className="r tnum">{r.wonSum ? wonKo(r.wonSum) : <span className="cx-muted">-</span>}</td>
-                </tr>
-              ))}
+              {rows.map((r) => {
+                const k = perf.get(r.company.id);
+                return (
+                  <tr key={r.company.id}>
+                    <td><Link href={`${paths.clients}/${r.company.id}`} className="cx-tlink">{r.company.name}</Link>{r.danchu && <span className="cx-d cx-d--s" title="단추에서 온 고객" aria-label="단추에서 온 고객">단</span>}{r.company.industry && <small className="cx-muted"> · {r.company.industry}</small>}</td>
+                    <td>{r.lead ?? <span className="cx-muted">-</span>}{r.contacts > 1 && <span className="cx-muted"> 외 {r.contacts - 1}</span>}</td>
+                    <td className="r tnum">{r.open || <span className="cx-muted">0</span>}</td>
+                    <td className="r tnum">{k?.sent ?? 0}</td>
+                    <td className="r tnum">{k?.selected ?? 0}</td>
+                    <td className="r tnum">{k?.contracted ?? 0}</td>
+                    <td className="tnum">{r.lastAt ? <span className={r.quiet ? "cx-flag cx-flag--warn" : ""}>{agoLabel(r.lastAt, now)}</span> : <span className="cx-muted">기록 없음</span>}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
-      ) : data.companies.length ? <p className="cx-none">조건에 맞는 고객사가 없어요</p> : (
-        <section className="cx-empty">
-          <h2>아직 고객사가 없어요</h2>
-          <p>단추 요청에서 선정되면 의뢰자 회사와 담당자가 자동으로 들어와요.</p>
-          <div className="cx-ph__acts"><Link className="b2" href={paths.import}>엑셀 가져오기</Link></div>
-        </section>
+      ) : data.companies.length ? (
+        q.q
+          ? <EmptyState kind="filtered" title={`${quotedWa(q.q)} 맞는 고객사가 없어요`} action={<Link href={qs(paths.clients, { f: q.f === "all" ? null : q.f })} className="b2 bsm">검색 지우기</Link>} />
+          : <EmptyState kind="filtered" title="조건에 맞는 고객사가 없어요" clearHref={paths.clients} />
+      ) : (
+        <EmptyState kind="first" title="아직 고객사가 없어요" action={<SheetButton className="b1 bsm" title="고객사 추가" label="고객사 추가"><CompanyForm members={members} /></SheetButton>} />
       )}
     </div>
   );
