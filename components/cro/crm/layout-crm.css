@@ -199,3 +199,10 @@
   .cx-voice { grid-template-columns: minmax(0, 1fr); }
   .cx-voice > div + div { border-left: 0; border-top: 1px solid var(--card-line); }
 }
+/* 안건 머리 (시안 v7 c-deals): 제목 옆에 전체·내 안건, 오른쪽에 찾기 · 목록 보기 · 안건 만들기 */
+.cx-ph__t { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cx-ph__acts .cx-search { min-width: 220px; }
+.cx-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cx-filters .cx-count { margin-left: auto; }
+.cx-chips .cx-pill { border-radius: 999px; box-shadow: inset 0 0 0 1px var(--cline); background: transparent; }
+.cx-chips .cx-pill[aria-current] { background: var(--surface2); color: var(--ink); box-shadow: none; }

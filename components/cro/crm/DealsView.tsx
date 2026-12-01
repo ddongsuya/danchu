@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { CaretDown, Kanban, ListBullets, MagnifyingGlass, Plus, UploadSimple } from "@phosphor-icons/react/dist/ssr";
-import { DEAL_KIND, DEAL_KINDS, STAGES, STAGE_LABEL, isStage, STATUS_LABEL, amountLabel, board, filterDeals, monthClosed, nextLabel, type Stage, closedLabel } from "@/lib/crm-deals";
+import { MagnifyingGlass, Plus } from "@phosphor-icons/react/dist/ssr";
+import { DEAL_KINDS, STAGES, STAGE_LABEL, isStage, STATUS_LABEL, amountLabel, board, filterDeals, nextLabel, type Stage, closedLabel } from "@/lib/crm-deals";
+import { buildQuoteFunnel } from "@/lib/crm-analysis";
+import { periodRange } from "./ReportsView";
 import { wonKo, ymdKst } from "@/lib/crm-shape";
 import { SheetButton } from "./forms";
 import { Board, DealForm, type BoardColumn } from "./deal-ui";
@@ -59,7 +61,10 @@ export function DealsView({ c, q }: { c: CrmCtx; q: DealsQuery }) {
   const rows = filterDeals(all, { mine: q.f === "mine", kind: q.kind || undefined, source: q.src || undefined, noNext: q.f === "nonext", q: q.q || undefined }).filter((r) => q.f !== "need" || !!r.flag);
   const open = all.filter((r) => r.deal.status === "open");
   const noNext = open.filter((r) => r.flag?.label === "다음 할 일 없음").length;
-  const month = monthClosed(data.deals, now);
+  // 시안 v7 c-deals: 보낸 견적(최근 3개월) · 선정 · 계약 · 진행 중 금액 (분석 개요와 같은 계산)
+  const [from, to] = periodRange("m3", now);
+  const fun = buildQuoteFunnel({ deals: data.deals, history: data.history, quotes: data.quotes, danchu: c.danchu, from, to });
+  const pct = (n: number | null) => (n == null ? "" : ` · ${Math.round(n * 100)}%`);
   const opts = buildOpts({ ...data, me });
   const link = (p: Partial<DealsQuery>) => qs(paths.deals, { ...q, ...p, v: (p.v ?? q.v) === "list" ? "list" : null, s: (p.s ?? q.s) === "open" ? null : p.s ?? q.s } as Record<string, string>);
   const cols: BoardColumn[] = board(rows).map((col) => ({
@@ -78,63 +83,49 @@ export function DealsView({ c, q }: { c: CrmCtx; q: DealsQuery }) {
   return (
     <div className="cx cx-ds">
       <header className="cx-ph">
-        <div>
+        <div className="cx-ph__t">
           <h1>안건</h1>
+          <nav className="cx-seg" aria-label="누구 안건">
+            <Link href={link({ f: q.f === "mine" ? "" : q.f })} aria-current={q.f !== "mine" ? "true" : undefined}>전체 안건</Link>
+            <Link href={link({ f: "mine" })} aria-current={q.f === "mine" ? "true" : undefined}>내 안건</Link>
+          </nav>
         </div>
         <div className="cx-ph__acts">
-          <nav className="cx-seg cx-seg--r" aria-label="보기">
-            <Link href={link({ v: "board" })} aria-current={q.v === "board" ? "true" : undefined}><Kanban size={15} aria-hidden="true" />보드</Link>
-            <Link href={link({ v: "list" })} aria-current={q.v === "list" ? "true" : undefined}><ListBullets size={15} aria-hidden="true" />목록</Link>
-          </nav>
-          <Link href={paths.import} className="b2 bsm"><UploadSimple size={16} aria-hidden="true" />엑셀 가져오기</Link>
+          <form className="cx-search" action={paths.deals} role="search">
+            {q.v === "list" && <input type="hidden" name="v" value="list" />}
+            <MagnifyingGlass size={16} aria-hidden="true" />
+            <label className="sr-only" htmlFor="deal-q">안건·고객사·담당자 찾기</label>
+            <input id="deal-q" name="q" defaultValue={q.q} placeholder="안건 · 고객사 · 담당자" maxLength={60} />
+          </form>
+          <Link href={link({ v: q.v === "list" ? "board" : "list" })} className="b2 bsm">{q.v === "list" ? "보드 보기" : "목록 보기"}</Link>
           <SheetButton className="b1 bsm" title="안건 만들기" label={<><Plus size={16} aria-hidden="true" />안건 만들기</>}><DealForm opts={opts} base={paths.deals} /></SheetButton>
         </div>
       </header>
 
       <dl className="cx-stats">
-        <div><dt>진행 중</dt><dd className="tnum">{open.length}건</dd></div>
+        <div><dt>보낸 견적 (최근 3개월)</dt><dd className="tnum">{fun.sent}건</dd></div>
+        <div><dt>선정</dt><dd className="tnum">{fun.selected}건{pct(fun.selectRate)}</dd></div>
+        <div><dt>계약</dt><dd className="tnum">{fun.contracted}건{pct(fun.overallRate)}</dd></div>
         <div><dt>진행 중 금액</dt><dd className="tnum">{wonKo(open.reduce((s, r) => s + (r.deal.amount ?? 0), 0))}</dd></div>
-        <div><dt>이번 달 수주</dt><dd className="tnum">{month.won}건<small>{wonKo(month.wonSum)}</small></dd></div>
-        <div><dt>이번 달 실패</dt><dd className="tnum">{month.lost}건</dd></div>
       </dl>
 
+      {/* 거르기 (시안 v7 c-deals): 진행 중 · 단추 요청 · 직접 받은 문의 · 다음 할 일 없음 · 실패 · 계약. 실패·계약은 목록으로 */}
       <div className="cx-filters">
-        <nav className="cx-seg" aria-label="누구 안건">
-          <Link href={link({ f: "" })} aria-current={q.f === "" || q.f === "need" || q.f === "nonext" ? "true" : undefined}>전체 안건</Link>
-          <Link href={link({ f: "mine" })} aria-current={q.f === "mine" ? "true" : undefined}>내 안건</Link>
+        <nav className="cx-chips" aria-label="거르기">
+          <Link className="cx-pill" href={link({ s: "open", src: "", f: q.f === "mine" ? "mine" : "" })} aria-current={q.s === "open" && !q.src && q.f !== "nonext" ? "true" : undefined}>진행 중</Link>
+          <Link className="cx-pill" href={link({ src: q.src === "danchu" ? "" : "danchu" })} aria-current={q.src === "danchu" ? "true" : undefined}>단추 요청</Link>
+          <Link className="cx-pill" href={link({ src: q.src === "direct" ? "" : "direct" })} aria-current={q.src === "direct" ? "true" : undefined}>직접 받은 문의</Link>
+          <Link className="cx-pill" href={link({ f: q.f === "nonext" ? "" : "nonext" })} aria-current={q.f === "nonext" ? "true" : undefined}>다음 할 일 없음{noNext ? <b className="tnum"> {noNext}</b> : null}</Link>
+          <Link className="cx-pill" href={link({ v: "list", s: q.s === "lost" ? "open" : "lost" })} aria-current={q.s === "lost" ? "true" : undefined}>실패</Link>
+          <Link className="cx-pill" href={link({ v: "list", s: q.s === "won" ? "open" : "won" })} aria-current={q.s === "won" ? "true" : undefined}>계약</Link>
         </nav>
-        <details className="cx-dd">
-          <summary>{q.kind ? DEAL_KIND[q.kind] : "시험 갈래"}<CaretDown size={14} aria-hidden="true" /></summary>
-          <ul>
-            <li><Link href={link({ kind: "" })}>전체</Link></li>
-            {DEAL_KINDS.map((k) => <li key={k}><Link href={link({ kind: k })} aria-current={q.kind === k ? "true" : undefined}>{DEAL_KIND[k]}</Link></li>)}
-          </ul>
-        </details>
-        <details className="cx-dd">
-          <summary>{q.src === "danchu" ? "단추 요청" : q.src === "direct" ? "직접 받은 문의" : "출처"}<CaretDown size={14} aria-hidden="true" /></summary>
-          <ul>
-            <li><Link href={link({ src: "" })}>전체</Link></li>
-            <li><Link href={link({ src: "danchu" })} aria-current={q.src === "danchu" ? "true" : undefined}>단추 요청</Link></li>
-            <li><Link href={link({ src: "direct" })} aria-current={q.src === "direct" ? "true" : undefined}>직접 받은 문의</Link></li>
-          </ul>
-        </details>
-        <Link className="cx-pill" href={link({ f: q.f === "nonext" ? "" : "nonext" })} aria-current={q.f === "nonext" ? "true" : undefined}>다음 할 일 없음 <b className="tnum">{noNext}</b></Link>
-        <form className="cx-search" action={paths.deals} role="search">
-          {q.v === "list" && <input type="hidden" name="v" value="list" />}
-          <MagnifyingGlass size={16} aria-hidden="true" />
-          <label className="sr-only" htmlFor="deal-q">안건·고객사·담당자 찾기</label>
-          <input id="deal-q" name="q" defaultValue={q.q} placeholder="안건, 고객사, 담당자 찾기" maxLength={60} />
-        </form>
-        {q.v === "board" && <span className="cx-count tnum">진행 중 {rows.filter((r) => r.deal.status === "open").length}건</span>}
+        <span className="cx-count tnum">{q.v === "board" ? rows.filter((r) => r.deal.status === "open").length : listRows.length}건</span>
       </div>
 
       {q.v === "board" ? (
         <>
           <Board cols={cols} />
           <MobileBoard cols={cols} cur={q.st || (cols.find((x) => x.count)?.stage ?? "inquiry")} link={(st) => link({ st })} />
-          <p className="cx-foot">
-            <span className="cx-muted">수주·실패는 보드에서 빠지고 <Link href={link({ v: "list", s: "all" })} className="cx-lk">목록 보기</Link>와 분석에 남아요.</span>
-          </p>
         </>
       ) : (
         <>
