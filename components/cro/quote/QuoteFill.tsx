@@ -15,6 +15,7 @@ import { kindOfCategory, type Kind } from "@/lib/kind-design";
 import { KINDS } from "@/lib/study-kinds";
 import { Cover, DetailPage, DocPages, QuotePage, pageCount } from "./DocPages";
 import { PdReflect } from "./PdReflect";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import type { PriceItem } from "@/lib/price-book";
 import { KindPriceQ, KindTab, OrigBox, Stepper, kdForCatalog, kindTabs, needsPrice, type KTab } from "./KindQ";
 
@@ -115,6 +116,18 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [saved]);
+  // 닫기(X): 저장 중·저장 실패이거나 아직 만들지 않은 새 견적서에 고른 것이 있으면 먼저 묻는다 (시안 c-doc-pd 나가기 확인)
+  const confirm = useConfirm();
+  const unsaved = !readOnly && (saved !== "saved" || (!head.id && (kind !== null || data.tests.length > 0 || head.client !== (crm?.client ?? ""))));
+  const leave = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!unsaved || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    const href = e.currentTarget.getAttribute("href");
+    const body = saved === "failed" ? "마지막 변경을 저장하지 못했습니다. 나가면 그 내용은 사라집니다."
+      : saved === "saving" ? "저장하는 중입니다. 지금 나가면 마지막 변경이 사라질 수 있습니다."
+      : "아직 견적서를 만들지 않아 고른 내용은 사라집니다.";
+    if (href && (await confirm({ title: "작성 중인 견적서에서 나갈까요?", body, confirmLabel: "나가기", cancelLabel: "계속 작성" }))) router.push(href);
+  };
   // 질문이 바뀌면 맨 위부터 보이게
   useEffect(() => { bodyRef.current?.scrollTo({ top: 0 }); }, [step, at]);
 
@@ -173,7 +186,7 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
     return (
       <div className="qf">
         <header className="qf__top">
-          <Link className="qf__x" href="/cro/docs" aria-label="닫기"><X size={20} aria-hidden="true" /></Link>
+          <Link className="qf__x" href="/cro/docs" aria-label="닫기" onClick={leave}><X size={20} aria-hidden="true" /></Link>
           <span className="qf__t">{head.title}</span>
           <span role="status" className="qf__sv" data-s={saved}>{readOnly ? "읽기 전용" : saveStatus(saved, savedAt)}</span>
           {saved === "failed" && <button type="button" className="b2 bsm" onClick={() => queue(head, data)}>다시 연결</button>}
@@ -379,7 +392,7 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
   return (
     <div className="qf">
       <header className="qf__top">
-        <Link className="qf__x" href="/cro/docs" aria-label="닫기"><X size={20} aria-hidden="true" /></Link>
+        <Link className="qf__x" href="/cro/docs" aria-label="닫기" onClick={leave}><X size={20} aria-hidden="true" /></Link>
         <span className="qf__t">{isNew ? "새 견적서" : head.title}</span>
         <span role="status" className="qf__sv" data-s={saved}>{savedLabel}</span>
         {saved === "failed" && <button type="button" className="b2 bsm" onClick={() => queue(head, data)}>다시 연결</button>}
