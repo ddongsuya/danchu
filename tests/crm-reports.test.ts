@@ -60,3 +60,13 @@ describe("일정 겹침 안내 (시안 c-cal-new~clash)", () => {
     expect(hasClash(busy, { date: "2027-07-15", start: "14:00", end: "15:00" }, "e1")).toBe(false);
   });
 });
+
+describe("규칙 추가 단가 칸 (시안 c-rule-new~ferr)", () => {
+  it("숫자가 아니면 숫자만, 비거나 0이면 입력해 달라고", async () => {
+    const { ruleAmountError } = await import("@/lib/cro-due");
+    expect(ruleAmountError("이백만")).toBe("숫자만 입력해 주세요.");
+    expect(ruleAmountError("")).toBe("단가를 입력해 주세요.");
+    expect(ruleAmountError("0")).toBe("단가를 입력해 주세요.");
+    expect(ruleAmountError("2,000,000")).toBeNull();
+  });
+});

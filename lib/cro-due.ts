@@ -94,3 +94,11 @@ export function quotedWa(q: string): string {
   const jong = c >= 0 && c < 11172 ? c % 28 !== 0 : /[013678]/.test(last);
   return `'${q.trim()}'${jong ? "과" : "와"}`;
 }
+
+/** 단가 칸 검사: 비면 "단가를 입력해 주세요.", 숫자·쉼표 말고 다른 글자가 있으면 "숫자만 입력해 주세요." */
+export function ruleAmountError(raw: string): string | null {
+  const v = raw.trim();
+  if (!v) return "단가를 입력해 주세요.";
+  if (/[^\d,\s]/.test(v)) return "숫자만 입력해 주세요.";
+  return Number(v.replace(/\D/g, "")) > 0 ? null : "단가를 입력해 주세요.";
+}

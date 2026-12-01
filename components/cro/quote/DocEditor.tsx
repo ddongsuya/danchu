@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { saveStatus } from "@/lib/cro-due";
+import { ruleAmountError, saveStatus } from "@/lib/cro-due";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Trash, X } from "@phosphor-icons/react";
@@ -489,7 +489,7 @@ function TestEdit({ t, idx, count, head, style, set, onRemove, onMove, pageNo, t
         </ul>
       ) : <p className="qed__muted">시험 목록에 표준가에 든 항목이 없어요.</p>}
       {!readOnly && <EvalAdder onAdd={(name) => set({ evals: [...t.evals, { name, on: true, base: true }] })} />}
-      {!readOnly && <RuleAdder onAdd={(r) => set(r.kind === "flat" ? { rates: [...t.rates, r], evals: [...t.evals, { name: r.label, on: true, base: false, rateId: r.id }] } : { rates: [...t.rates, r], qty: { ...t.qty, [r.id]: 1 } })} />}
+      {!readOnly && <RuleAdder onAdd={(r, q) => set(r.kind === "flat" ? { rates: [...t.rates, r], evals: [...t.evals, { name: r.label, on: true, base: false, rateId: r.id }] } : { rates: [...t.rates, r], qty: { ...t.qty, [r.id]: q } })} />}
 
       {qtyRates.length > 0 && (
         <>
@@ -549,44 +549,62 @@ function dropRule(t: DocTest, id: string): Partial<DocTest> {
   return { rates: t.rates.filter((r) => r.id !== id), evals: t.evals.filter((e) => e.rateId !== id), qty };
 }
 
+/** 규칙 종류 (시안 c-rule-new): 수량 항목 = 단가 × 수량, 평가항목 추가 = 켜면 1회, 금액 직접 조정 = 1식 (빼려면 수량을 -1) */
+const RULE_KINDS = { qty: "수량 항목", flat: "평가항목 추가", adj: "금액 직접 조정" } as const;
+type RuleKind = keyof typeof RULE_KINDS;
+const RULE_UNITS = ["회", "시점", "마리", "군", "장기", "건"] as const;
+
 /**
- * 이 견적서에만 쓰는 단가 규칙 (2026-11-26 시안 v7 "규칙 추가"). 시험 목록의 가감 단가에 없는 변칙 조건을 금액과 함께 더한다.
- * 정액: 평가항목처럼 켜면 1회 더함. 수량: 아래 수량 항목에 단가 × 수량으로 계산 (빼려면 수량 앞에 -)
+ * 이 견적서에만 쓰는 단가 규칙 (시안 c-rule-new "규칙 추가"). 시험 목록의 가감 단가에 없는 변칙 조건을 금액과 함께 더한다.
+ * 시안은 창이지만 코드는 견적서 안의 줄이다. 적용 범위는 "이 견적만" (시험 목록 규칙에도 저장하는 길은 없다).
  */
-function RuleAdder({ onAdd }: { onAdd: (r: Rate) => void }) {
+function RuleAdder({ onAdd }: { onAdd: (r: Rate, qty: number) => void }) {
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<"flat" | "qty">("flat");
-  const [unit, setUnit] = useState("");
+  const [kind, setKind] = useState<RuleKind>("qty");
+  const [unit, setUnit] = useState<string>("회");
   const [add, setAdd] = useState("");
-  const won = Number(digits(add) || 0);
-  const ok = name.trim().length > 0 && won > 0;
+  const [qty, setQty] = useState("1");
+  const [tried, setTried] = useState(false);
+  const nameErr = tried && !name.trim() ? "항목 이름을 입력해 주세요." : null;
+  const amtErr = add.trim() || tried ? ruleAmountError(add) : null;
   const submit = () => {
-    if (!ok) return;
+    setTried(true);
+    if (!name.trim() || ruleAmountError(add)) return;
     const label = name.trim().slice(0, 60);
-    onAdd({ id: uid(OWN_RULE), kind, label, unit: kind === "qty" ? unit.trim().slice(0, 12) || "회" : "시험", add: won, deduct: null, shown: label });
-    setName(""); setUnit(""); setAdd("");
+    const won = Number(add.replace(/\D/g, ""));
+    const q = kind === "qty" ? Math.max(1, Math.min(999, Number(qty.replace(/\D/g, "")) || 1)) : 1;
+    onAdd({ id: uid(OWN_RULE), kind: kind === "flat" ? "flat" : "qty", label, unit: kind === "qty" ? unit : kind === "adj" ? "식" : "시험", add: won, deduct: null, shown: label }, q);
+    setName(""); setAdd(""); setQty("1"); setTried(false);
   };
   return (
-    <div className="qed__ruleadd" role="group" aria-label="단가 규칙 추가">
-      <span className="qed__rulehd">단가 규칙 추가 <small>이 견적서에만</small></span>
+    <div className="qed__ruleadd" role="group" aria-label="규칙 추가">
+      <span className="qed__rulehd">규칙 추가 <small>이 견적만</small></span>
       <label className="qed__fl qed__fl--sel">종류
-        <select className="qed__in qed__sel" value={kind} onChange={(e) => setKind(e.target.value === "qty" ? "qty" : "flat")}>
-          <option value="flat">정액 (1회)</option>
-          <option value="qty">수량 × 단가</option>
+        <select className="qed__in qed__sel" value={kind} onChange={(e) => setKind(e.target.value as RuleKind)}>
+          {(Object.keys(RULE_KINDS) as RuleKind[]).map((k) => <option key={k} value={k}>{RULE_KINDS[k]}</option>)}
         </select>
       </label>
-      <label className="qed__fl qed__fl--name">이름
-        <input className="qed__in" value={name} placeholder="안과 검사 추가" onChange={(e) => setName(e.target.value)} />
+      <label className="qed__fl qed__fl--name">항목 이름
+        <input className="qed__in" value={name} placeholder="조제물분석" aria-invalid={!!nameErr || undefined} onChange={(e) => setName(e.target.value)} />
+        {nameErr && <small className="qed__err" role="alert">{nameErr}</small>}
       </label>
       {kind === "qty" && (
         <label className="qed__fl qed__fl--unit">단위
-          <input className="qed__in qed__unit" value={unit} placeholder="시점" onChange={(e) => setUnit(e.target.value)} />
+          <select className="qed__in qed__sel" value={unit} onChange={(e) => setUnit(e.target.value)}>
+            {RULE_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+          </select>
         </label>
       )}
-      <label className="qed__fl qed__fl--amt">{kind === "qty" ? "단가 (원)" : "금액 (원)"}
-        <input className="qed__num" inputMode="numeric" value={add ? n(won) : ""} onChange={(e) => setAdd(e.target.value)} />
+      <label className="qed__fl qed__fl--amt">단가 (원)
+        <input className="qed__num" inputMode="numeric" value={add} aria-invalid={!!amtErr || undefined} onChange={(e) => setAdd(e.target.value)} />
+        {amtErr && <small className="qed__err" role="alert">{amtErr}</small>}
       </label>
-      <button type="button" className="btxt" disabled={!ok} onClick={submit}>추가</button>
+      {kind === "qty" && (
+        <label className="qed__fl qed__fl--unit">수량
+          <input className="qed__num" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, "").slice(0, 3))} />
+        </label>
+      )}
+      <button type="button" className="btxt" onClick={submit}>추가</button>
     </div>
   );
 }
