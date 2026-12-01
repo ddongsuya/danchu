@@ -226,4 +226,5 @@
 .cx-aside__tasks li + li { border-top: 1px solid var(--card-line); }
 .cx-aside__tasks span { color: var(--muted); font-size: 12.5px; }
 .cx-split--act .cx-aside > .b1 { justify-self: start; }
-@media (max-width: 899px) { .cx-split--act { grid-template-columns: 1fr; } .cx-split--act .cx-aside { display: none; } }
+/* 휴대폰: 줄을 누르면 그 줄의 내용이 목록 위에 열린다 */
+@media (max-width: 899px) { .cx-split--act { grid-template-columns: 1fr; } .cx-split--act .cx-aside { display: none; } .cx-split--act .cx-aside--picked { display: grid; order: -1; position: static; border-left: 0; padding: 0 0 16px; border-bottom: 1px solid var(--card-line); } }

@@ -72,7 +72,7 @@ export function ActivityView({ c, q }: { c: CrmCtx; q: FeedQuery }) {
             </ol>
             {rows.length > FEED_MAX && <p className="cx-cap">최근 {FEED_MAX}건까지 보여요. 찾기로 좁혀 주세요.</p>}
           </div>
-          {sel && <FeedSide x={sel} c={c} owner={sel.owner ? mem.get(sel.owner) ?? null : null} />}
+          {sel && <FeedSide x={sel} c={c} owner={sel.owner ? mem.get(sel.owner) ?? null : null} picked={!!q.sel} />}
         </div>
       ) : all.length ? <p className="cx-none">조건에 맞는 기록이 없어요</p> : (
         <section className="cx-empty">
@@ -106,7 +106,7 @@ function FeedRow({ x, href, on, now }: { x: FeedItem; href: string; on: boolean;
 }
 
 /** 오른쪽 칸: 고른 줄의 일시 · 참석 · 안건 · 내용, 그 안건의 남은 할 일, 안건(없으면 고객사·캘린더) 열기 */
-function FeedSide({ x, c, owner }: { x: FeedItem; c: CrmCtx; owner: string | null }) {
+function FeedSide({ x, c, owner, picked }: { x: FeedItem; c: CrmCtx; owner: string | null; picked: boolean }) {
   const { data, paths, now } = c;
   const deal = x.dealId ? data.deals.find((d) => d.id === x.dealId) ?? null : null;
   const tasks = deal ? data.tasks.filter((t) => t.deal_id === deal.id && !t.done_at && `t${t.id}` !== x.key).slice(0, 3) : [];
@@ -120,7 +120,7 @@ function FeedSide({ x, c, owner }: { x: FeedItem; c: CrmCtx; owner: string | nul
     ["내용", deal && x.sub.startsWith(deal.title) ? x.sub.slice(deal.title.length).replace(/^ · /, "") : x.sub],
   ];
   return (
-    <aside className="cx-aside" aria-labelledby="act-side">
+    <aside className={picked ? "cx-aside cx-aside--picked" : "cx-aside"} aria-labelledby="act-side">
       <h2 id="act-side" className="cx-aside__h">{FEED_KINDS[x.kind]}{x.company ? ` · ${x.company}` : ` · ${x.title}`}</h2>
       <dl className="cx-props">
         {props.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
