@@ -185,21 +185,22 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
   return (
     <div className="pb">
       <header className="pb__head">
-        <div>
+        <div className="pb__title">
           <h1>단가표</h1>
           <p className="pb__crumb">{applyTox ? "효력시험, 독성시험 동물" : "효력시험"}</p>
         </div>
       </header>
+      {/* 분류 9개는 위쪽 한 줄 (시안 v7 c-prices) */}
+      <nav className="pb__cats" aria-label="분류">
+        {PRICE_CATS.map((c) => (
+          <button key={c} type="button" className="pb__cat" aria-pressed={c === cat} data-empty={counts[c] ? undefined : "1"} onClick={() => pickCat(c)}>
+            <span>{PRICE_CAT_LABEL[c]}</span>
+            {counts[c] > 0 && <span className="sr-only"> {counts[c]}개</span>}
+          </button>
+        ))}
+      </nav>
 
       <div className="pb__grid">
-        <nav className="pb__cats" aria-label="분류">
-          {PRICE_CATS.map((c) => (
-            <button key={c} type="button" className="pb__cat" aria-pressed={c === cat} data-empty={counts[c] ? undefined : "1"} onClick={() => pickCat(c)}>
-              <span>{PRICE_CAT_LABEL[c]}</span>
-              <span className="pb__n">{counts[c]}</span>
-            </button>
-          ))}
-        </nav>
 
         <section className="pb__main" aria-labelledby="pb-cat">
           <div className="pb__chead">
@@ -207,8 +208,47 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
             <span className="pb__mut">단위 {spec.units.map((u) => PRICE_UNIT_LABEL[u]).join(", ")}</span>
           </div>
 
-          <button type="button" className="b1 pb__madd" onClick={() => { setForm(emptyForm(cat)); setErr(null); setSheet(true); }} disabled={readOnly}>
-            {PRICE_CAT_LABEL[cat]} 추가
+          <p className="pb__note" aria-live="polite">{note}</p>
+
+          {rows.length ? (
+            <div className="pb__tablewrap">
+              <table className="pb__table">
+                <thead>
+                  <tr>
+                    {spec.fields.map((f) => <th key={f.key} scope="col">{f.label}</th>)}
+                    {multiUnit && <th scope="col">기준</th>}
+                    <th scope="col">규격 메모</th>
+                    <th scope="col" className="r">단가</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((it) => (
+                    <tr key={it.id} data-on={form.id === it.id ? "1" : undefined} onClick={() => edit(it)}>
+                      {spec.fields.map((f, i) => {
+                        const v = it.attrs[f.key] ?? "";
+                        const suf = NUM_FIELDS[`${cat}.${f.key}`];
+                        const text = v ? (suf ? `${v}${suf}` : v) : i === 0 ? it.name : "-";
+                        return (
+                          <td key={f.key} className={suf ? "pb__num" : undefined}>
+                            {i === 0 ? <button type="button" className="pb__rowbtn" onClick={(e) => { e.stopPropagation(); edit(it); }} aria-label={`${it.name} 고치기`}>{text}</button> : text}
+                          </td>
+                        );
+                      })}
+                      {multiUnit && <td>{PRICE_UNIT_LABEL[it.unit]}</td>}
+                      <td className="pb__mut">{it.memo}</td>
+                      <td className="r pb__num">{won(it.price)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="pb__empty">
+              <b>{PRICE_CAT_LABEL[cat]} 단가 없음</b>
+            </div>
+          )}
+          <button type="button" className="b2 bsm pb__madd" data-hide={sheet ? "1" : undefined} onClick={() => { setForm(emptyForm(cat)); setErr(null); setSheet(true); }} disabled={readOnly}>
+            추가
           </button>
           <form
             className="pb__form"
@@ -276,45 +316,6 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
               </button>
             </div>
           </form>
-          <p className="pb__note" aria-live="polite">{note}</p>
-
-          {rows.length ? (
-            <div className="pb__tablewrap">
-              <table className="pb__table">
-                <thead>
-                  <tr>
-                    {spec.fields.map((f) => <th key={f.key} scope="col">{f.label}</th>)}
-                    {multiUnit && <th scope="col">기준</th>}
-                    <th scope="col">규격 메모</th>
-                    <th scope="col" className="r">단가</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((it) => (
-                    <tr key={it.id} data-on={form.id === it.id ? "1" : undefined} onClick={() => edit(it)}>
-                      {spec.fields.map((f, i) => {
-                        const v = it.attrs[f.key] ?? "";
-                        const suf = NUM_FIELDS[`${cat}.${f.key}`];
-                        const text = v ? (suf ? `${v}${suf}` : v) : i === 0 ? it.name : "-";
-                        return (
-                          <td key={f.key} className={suf ? "pb__num" : undefined}>
-                            {i === 0 ? <button type="button" className="pb__rowbtn" onClick={(e) => { e.stopPropagation(); edit(it); }} aria-label={`${it.name} 고치기`}>{text}</button> : text}
-                          </td>
-                        );
-                      })}
-                      {multiUnit && <td>{PRICE_UNIT_LABEL[it.unit]}</td>}
-                      <td className="pb__mut">{it.memo}</td>
-                      <td className="r pb__num">{won(it.price)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="pb__empty">
-              <b>{PRICE_CAT_LABEL[cat]} 단가 없음</b>
-            </div>
-          )}
         </section>
 
         <aside className="pb__side">
