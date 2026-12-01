@@ -55,7 +55,9 @@ function extraOf(raw: unknown): { extra: CatalogRow["extra"]; kd?: CatalogRow["k
 export async function loadCatalog(orgId: string): Promise<CatalogRow[]> {
   const sb = getSupabaseAdmin();
   if (!sb) return [];
-  const { data } = await sb.from("cro_catalog").select("*").eq("org_id", orgId).order("sort").order("created_at");
+  const { data, error } = await sb.from("cro_catalog").select("*").eq("org_id", orgId).order("sort").order("created_at");
+  // 못 읽으면 빈 목록(= 첫 사용)으로 보이지 않게 오류로 (시험 목록 화면 "시험 목록을 불러오지 못했어요")
+  if (error) throw new Error(`loadCatalog: ${error.message}`);
   const order = new Map(catalogItems().map((it, i) => [it.key, i]));
   return ((data ?? []) as Record<string, unknown>[]).map(fromDb).sort((a, b) => (order.get(a.item_key) ?? 9999) - (order.get(b.item_key) ?? 9999) || a.sort - b.sort);
 }

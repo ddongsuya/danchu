@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ruleAmountError, saveStatus } from "@/lib/cro-due";
 import { OfflineBan, useLeaveGuard, useOnline } from "@/components/cro/leave-guard";
+import { Ban } from "@/components/cro/CroStory";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Trash, X } from "@phosphor-icons/react";
@@ -13,6 +14,8 @@ import {
 } from "@/lib/quote-doc";
 import type { CatalogRow } from "@/lib/catalog";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/components/ui/Toast";
+import { deferredDelete } from "@/components/cro/deferred-delete";
 import { KindTab, OrigBox, kindTabs, type KTab } from "./KindQ";
 import { PD_PAGES, PdCover, PdDetailPage, PdEvalPage, PdQuotePage, pdDocTest } from "./PdPages";
 import { COND_LABEL, Cover, DetailPage, GuidePage, Logo, brandVars, QuotePage, SchedulePage, condLine, guidePages, pageCount, pageKeys, type PageKey } from "./DocPages";
@@ -31,6 +34,8 @@ type Props = {
   /** 단추 요청에 회신하는 견적서면 회신 화면 주소 */
   replyHref: string | null;
   readOnly?: boolean;
+  /** 제출한 회신에 붙인 견적서 (회신이 닫힌 뒤). 읽기 전용 띠와 "복사해 새로 만들기" (시안 c-doc ro) */
+  submittedLock?: boolean;
   /** 견적서별 판 고르기 (Pro, 시범 운영 중 모두) */
   canLayout?: boolean;
 };
@@ -43,8 +48,18 @@ type Pane = "rail" | "desk" | "ledger";
  * 금액은 표준가 + 달라진 곳의 추가 비용 (lib/quote-doc testLines). 800ms 뒤 자동 저장.
  * 960px 아래에서는 세 칸을 "구성 · 문서 · 금액" 전환으로 한 칸씩 보여 준다.
  */
-export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rates, replyHref, readOnly = false, canLayout = true }: Props) {
+export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rates, replyHref, readOnly: ro0 = false, submittedLock = false, canLayout = true }: Props) {
   const router = useRouter();
+  const readOnly = ro0 || submittedLock;
+  const [copyBusy, setCopyBusy] = useState(false);
+  const [copyErr, setCopyErr] = useState("");
+  const copyNew = async () => {
+    setCopyBusy(true); setCopyErr("");
+    const r = await fetch(`/api/cro/docs/${head0.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "copy" }) }).catch(() => null);
+    const d = (await r?.json().catch(() => ({}))) as { id?: string; error?: string } | undefined;
+    if (!r?.ok || !d?.id) { setCopyBusy(false); return setCopyErr(d?.error || "견적서를 복사하지 못했어요. 잠시 뒤 다시 시도해 주세요."); }
+    router.push(`/cro/docs/${d.id}`);
+  };
   const [head, setHead] = useState<DocHead>(head0);
   const [data, setData] = useState<DocData>(initial);
   const confirm = useConfirm();
@@ -140,12 +155,17 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
         <div className="qed__actions">
           <span role="status" className="qed__saved" data-s={saved}>{savedLabel}</span>
           {!readOnly && <Link className="b2 bsm" href={`/cro/docs/${head.id}/fill`}>질문으로 채우기</Link>}
-          <a className="b2 bsm" href={`/api/cro/docs/${head.id}/xlsx`}>엑셀</a>
-          <Link className="b2 bsm" href={`/cro/docs/${head.id}/print`}>PDF</Link>
-          {replyHref && <Link className="b1 bsm" href={replyHref}>회신 보내기</Link>}
+          <a className="b2 bsm" href={`/api/cro/docs/${head.id}/xlsx`}>엑셀 내려받기</a>
+          <Link className="b2 bsm" href={`/cro/docs/${head.id}/print`}>PDF 미리보기</Link>
+          {replyHref && !submittedLock && <Link className="b1 bsm" href={replyHref}>회신에 첨부</Link>}
         </div>
       </header>
       {!readOnly && (saved === "failed" || !online) && <OfflineBan savedAt={savedAt} onRetry={() => queue(head, data)} />}
+      {submittedLock && (
+        <Ban action={<button type="button" className="b2 bsm" disabled={copyBusy} onClick={copyNew}>{copyBusy ? "복사하는 중" : "복사해 새로 만들기"}</button>}>
+          제출한 회신에 붙인 견적서라 고칠 수 없어요.{copyErr ? ` ${copyErr}` : ""}
+        </Ban>
+      )}
 
       <div className="qed__panes" role="tablist" aria-label="화면 나누기">
         {([["rail", "구성"], ["desk", "문서"], ["ledger", "금액"]] as [Pane, string][]).map(([k, label]) => (
@@ -733,15 +753,28 @@ function ClientView({ data, rfqNo }: { data: DocData; rfqNo: string }) {
 function DocMenu({ id, onDone }: { id: string; onDone: (href: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const confirm = useConfirm();
+  const toast = useToast();
+  const router = useRouter();
+  // 삭제는 바로 목록으로 옮기고 토스트에 되돌리기 (시안 c-docs del)
+  const remove = () => {
+    deferredDelete({
+      toast,
+      message: "견적서 1개를 삭제했어요",
+      send: (keepalive) => fetch(`/api/cro/docs/${id}`, { method: "DELETE", keepalive }).then((r) => r.ok),
+      onUndo: () => router.replace("/cro/docs"),
+      onDone: () => router.refresh(),
+      onFail: (afterUndo) => { toast(afterUndo ? "이미 삭제했어요." : "견적서를 삭제하지 못했어요. 견적서는 그대로예요.", { tone: "error" }); if (!afterUndo) router.replace("/cro/docs"); },
+    });
+    onDone(`/cro/docs?hide=${id}`);
+  };
   const act = async (action: "copy" | "delete") => {
-    if (action === "delete" && !(await confirm({ title: "이 견적서를 삭제할까요?", body: "삭제하면 되돌릴 수 없습니다.", confirmLabel: "삭제", danger: true }))) return;
+    if (action === "delete") return remove();
     setBusy(true); setErr("");
-    const r = await fetch(`/api/cro/docs/${id}`, { method: action === "delete" ? "DELETE" : "POST", headers: { "Content-Type": "application/json" }, body: action === "copy" ? JSON.stringify({ action: "copy" }) : undefined }).catch(() => null);
+    const r = await fetch(`/api/cro/docs/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "copy" }) }).catch(() => null);
     const d = (await r?.json().catch(() => ({}))) as { id?: string; error?: string } | undefined;
     setBusy(false);
     if (!r?.ok) return setErr(d?.error || "처리하지 못했어요.");
-    onDone(action === "copy" && d?.id ? `/cro/docs/${d.id}` : "/cro/docs");
+    onDone(d?.id ? `/cro/docs/${d.id}` : "/cro/docs");
   };
   return (
     <div className="qed__menu">
