@@ -75,7 +75,7 @@ export function CalendarView({ view, anchor, day, items, sel, mine, paths, opts,
   const ended = inWeek.filter((x) => x.kind === "meeting" && x.eventId && (x.date < today || (x.date === today && (x.end ?? x.start ?? "99") <= nowHm))).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
   const dayItems = (byDay.get(day) ?? []).sort((a, b) => (a.start ?? "99").localeCompare(b.start ?? "99"));
 
-  const add = (cls: string) => <SheetButton label="일정 잡기" title="일정 잡기" className={cls}><EventForm opts={opts} preset={{ date: day >= today ? day : today }} /></SheetButton>;
+  const add = (cls: string) => <SheetButton label="일정 잡기" title="일정 잡기" className={cls} modal><EventForm opts={opts} preset={{ date: day >= today ? day : today }} /></SheetButton>;
 
   return (
     <div className={`cal${sel ? " cal--sel" : ""}`} data-view={view}>

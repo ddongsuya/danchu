@@ -62,7 +62,7 @@ const CloseCtx = createContext<() => void>(() => {});
 export const useSheetClose = () => useContext(CloseCtx);
 
 /** 누르면 시트가 열리는 버튼. 시트 안 폼은 저장하면 useSheetClose()로 닫는다 */
-export function SheetButton({ label, title, className = "b2 bsm", children, open: openAtStart = false }: { label: React.ReactNode; title: string; className?: string; children: React.ReactNode; open?: boolean }) {
+export function SheetButton({ label, title, className = "b2 bsm", children, open: openAtStart = false, modal = false }: { label: React.ReactNode; title: string; className?: string; children: React.ReactNode; open?: boolean; /** 가운데 창 (시안 v7 c-cal-new). 휴대폰은 아래 시트 */ modal?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const hid = useId();
@@ -73,7 +73,7 @@ export function SheetButton({ label, title, className = "b2 bsm", children, open
     <>
       <button type="button" className={className} onClick={show}>{label}</button>
       {open && (
-        <dialog ref={ref} className="crm-sheet" aria-labelledby={hid} onClose={() => setOpen(false)} onClick={(e) => { if (e.target === ref.current) close(); }}>
+        <dialog ref={ref} className={modal ? "crm-sheet crm-sheet--modal" : "crm-sheet"} aria-labelledby={hid} onClose={() => setOpen(false)} onClick={(e) => { if (e.target === ref.current) close(); }}>
           <div className="crm-sheet__in">
             <header className="crm-sheet__hd">
               <h2 id={hid}>{title}</h2>
@@ -273,36 +273,44 @@ export function EventForm({ opts, event, preset = {} }: { opts: CrmOpts; event?:
     const r = await send("events", "DELETE", { id: event.id });
     if (r) { close(); location.assign(location.pathname + location.search.replace(/([?&])e=[^&]*&?/, "$1").replace(/[?&]$/, "")); }
   }
+  const meet = v.kind === "meeting" || v.kind === "call";
+  // 시안 v7 c-cal-new: 종류 · 제목 · 날짜와 시간 · 방식과 고객사 · 참석 담당자 · 안건. 나머지(장소·외부 참석·관련 견적·요청사항·알림)는 "더 보기"
+  const more = !!(v.location || v.attendees_extra || v.quote_doc_id || v.requests || !v.remind);
   return (
     <form className="crm-form" onSubmit={save}>
       <Seg value={v.kind} list={EVENT_KINDS} labels={EVENT_KIND} label="일정 종류" onChange={(kind) => set({ kind, mode: kind === "call" ? "phone" : v.mode === "phone" ? "in_person" : v.mode })} />
       <Field label="제목" htmlFor="ev-title" error={tried && !v.title.trim() ? "제목을 입력해 주세요." : undefined}><input id="ev-title" className="inp" value={v.title} maxLength={200} aria-invalid={(tried && !v.title.trim()) || undefined} placeholder={v.kind === "deadline" ? "예: 수정 견적 회신 약속" : "예: 견적 설명 미팅"} onChange={(e) => set({ title: e.target.value })} /></Field>
-      <div className="crm-row3">
+      <div className="grid2 crm-dt">
         <Field label="날짜" htmlFor="ev-date"><input id="ev-date" className="inp tnum" type="date" value={v.date} required onChange={(e) => set({ date: e.target.value })} /></Field>
         {timed ? (
-          <>
-            <Field label="시작" htmlFor="ev-s"><input id="ev-s" className="inp tnum" type="time" step={600} value={v.start} required onChange={(e) => set({ start: e.target.value })} /></Field>
-            <Field label="끝" htmlFor="ev-e"><input id="ev-e" className="inp tnum" type="time" step={600} value={v.end} onChange={(e) => set({ end: e.target.value })} /></Field>
-          </>
+          <div className="fld">
+            <span className="fld__lab" id="ev-time">시간</span>
+            <div className="crm-time" role="group" aria-labelledby="ev-time">
+              <input id="ev-s" className="inp tnum" type="time" step={600} value={v.start} required aria-label="시작" onChange={(e) => set({ start: e.target.value })} />
+              <span aria-hidden="true">~</span>
+              <input id="ev-e" className="inp tnum" type="time" step={600} value={v.end} aria-label="끝" onChange={(e) => set({ end: e.target.value })} />
+            </div>
+          </div>
         ) : <Field label="시간"><p className="crm-static">하루 종일</p></Field>}
       </div>
       {v.kind !== "deadline" && <label className="crm-check"><input type="checkbox" checked={v.all_day} onChange={(e) => set({ all_day: e.target.checked })} /> 시간 없이 그날 하루</label>}
-      {(v.kind === "meeting" || v.kind === "call") && (
-        <div className="grid2">
+      <div className={meet && !opts.lite ? "grid2" : undefined}>
+        {meet && (
           <Field label="방식">
             <div className="chips" role="group" aria-label="방식">
               {EVENT_MODES.map((k) => <button key={k} type="button" className="chip chip--sm" aria-pressed={v.mode === k} onClick={() => set({ mode: k })}>{EVENT_MODE[k]}</button>)}
             </div>
           </Field>
-          <Field label={v.mode === "video" ? "회의 링크" : v.mode === "phone" ? "연락처" : "장소"} htmlFor="ev-loc"><input id="ev-loc" className="inp" value={v.location} maxLength={300} onChange={(e) => set({ location: e.target.value })} /></Field>
-        </div>
-      )}
-      {!opts.lite && <Field label="고객사" htmlFor="ev-co">
-        <Select id="ev-co" value={v.company_id} onChange={(company_id) => set({ company_id, attendee_contacts: [], quote_doc_id: "" })}>
-          <option value="">고르지 않음 (내부 일정)</option>
-          {opts.companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </Select>
-      </Field>}
+        )}
+        {!opts.lite && <Field label="고객사" htmlFor="ev-co">
+          <Select id="ev-co" value={v.company_id} onChange={(company_id) => set({ company_id, attendee_contacts: [], quote_doc_id: "" })}>
+            <option value="">고르지 않음 (내부 일정)</option>
+            {opts.companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </Select>
+        </Field>}
+      </div>
+      <Field label="참석 담당자"><Pick opts={opts.members} value={v.attendee_members} onChange={(attendee_members) => set({ attendee_members })} label="참석 담당자" empty="" /></Field>
+      {v.company_id && <Field label="고객사 참석"><Pick opts={contacts} value={v.attendee_contacts} onChange={(attendee_contacts) => set({ attendee_contacts })} label="고객사 참석" empty="이 고객사에 담당자가 없어요. 고객사 화면에서 먼저 추가해 주세요." /></Field>}
       {!opts.lite && deals.length > 0 && (
         <Field label="안건" htmlFor="ev-deal">
           <Select id="ev-deal" value={v.deal_id} onChange={(deal_id) => set({ deal_id, company_id: opts.deals.find((d) => d.id === deal_id)?.companyId ?? v.company_id })}>
@@ -311,20 +319,24 @@ export function EventForm({ opts, event, preset = {} }: { opts: CrmOpts; event?:
           </Select>
         </Field>
       )}
-      {v.company_id && <Field label="고객사 참석"><Pick opts={contacts} value={v.attendee_contacts} onChange={(attendee_contacts) => set({ attendee_contacts })} label="고객사 참석" empty="이 고객사에 담당자가 없어요. 고객사 화면에서 먼저 추가해 주세요." /></Field>}
-      <Field label="우리 참석" help="체크한 사람에게 전날 아침 9시에 메일과 앱 알림이 가요."><Pick opts={opts.members} value={v.attendee_members} onChange={(attendee_members) => set({ attendee_members })} label="우리 참석" empty="" /></Field>
-      <Field label="그 밖의 참석" htmlFor="ev-extra"><input id="ev-extra" className="inp" value={v.attendees_extra} maxLength={300} placeholder="외부 참석자 이름" onChange={(e) => set({ attendees_extra: e.target.value })} /></Field>
-      {!opts.lite && <Field label="관련 견적" htmlFor="ev-q">
-        <Select id="ev-q" value={v.quote_doc_id} onChange={(quote_doc_id) => set({ quote_doc_id })}>
-          <option value="">없음</option>
-          {quotes.map((q) => <option key={q.id} value={q.id}>{q.name}{q.sub ? ` · ${q.sub}` : ""}</option>)}
-        </Select>
-      </Field>}
-      <Field label="요청사항" htmlFor="ev-req"><textarea id="ev-req" className="ta" rows={3} value={v.requests} maxLength={2000} placeholder="미팅에서 다룰 것, 고객사가 미리 부탁한 것" onChange={(e) => set({ requests: e.target.value })} /></Field>
-      <label className="crm-check"><input type="checkbox" checked={v.remind} onChange={(e) => set({ remind: e.target.checked })} /> 전날 아침 9시에 메일·앱 알림 받기</label>
+      <details className="crm-more" open={more || undefined}>
+        <summary>더 보기</summary>
+        <div className="crm-form">
+          {meet && <Field label={v.mode === "video" ? "회의 링크" : v.mode === "phone" ? "연락처" : "장소"} htmlFor="ev-loc"><input id="ev-loc" className="inp" value={v.location} maxLength={300} onChange={(e) => set({ location: e.target.value })} /></Field>}
+          <Field label="그 밖의 참석" htmlFor="ev-extra"><input id="ev-extra" className="inp" value={v.attendees_extra} maxLength={300} placeholder="외부 참석자 이름" onChange={(e) => set({ attendees_extra: e.target.value })} /></Field>
+          {!opts.lite && <Field label="관련 견적" htmlFor="ev-q">
+            <Select id="ev-q" value={v.quote_doc_id} onChange={(quote_doc_id) => set({ quote_doc_id })}>
+              <option value="">없음</option>
+              {quotes.map((q) => <option key={q.id} value={q.id}>{q.name}{q.sub ? ` · ${q.sub}` : ""}</option>)}
+            </Select>
+          </Field>}
+          <Field label="요청사항" htmlFor="ev-req"><textarea id="ev-req" className="ta" rows={3} value={v.requests} maxLength={2000} placeholder="미팅에서 다룰 것, 고객사가 미리 부탁한 것" onChange={(e) => set({ requests: e.target.value })} /></Field>
+          <label className="crm-check"><input type="checkbox" checked={v.remind} onChange={(e) => set({ remind: e.target.checked })} /> 전날 아침 9시에 메일·앱 알림 받기</label>
+        </div>
+      </details>
       <Err msg={err} />
-      <Actions busy={busy} label="일정 저장">
-        {event && <button type="button" className="btxt" onClick={remove} disabled={busy}>일정 지우기</button>}
+      <Actions busy={busy} label={event ? "일정 저장" : "잡기"}>
+        {event ? <button type="button" className="btxt" onClick={remove} disabled={busy}>일정 지우기</button> : <button type="button" className="b2" onClick={close} disabled={busy}>취소</button>}
       </Actions>
     </form>
   );

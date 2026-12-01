@@ -1926,3 +1926,17 @@ button.pt__baric { border: 0; background: none; padding: 0; cursor: pointer; col
 .kv--files .rq-file--bad { grid-template-columns: auto auto auto; }
 .kv--files .rq-file__msg { grid-column: 1 / -1; text-align: right; }
 .ph h1 .ph__no { display: inline-block; white-space: nowrap; margin-left: 8px; font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0; vertical-align: middle; }
+/* 일정 잡기 창 (시안 v7 c-cal-new): 넓은 화면은 가운데 창, 휴대폰은 아래 시트 */
+.crm-sheet--modal { margin: auto; width: min(560px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 48px); border-radius: var(--r-lg); box-shadow: 0 24px 60px -20px rgba(20, 20, 10, .35); }
+@starting-style { .crm-sheet--modal[open] { opacity: 0; transform: scale(.97); } }
+.crm-sheet--modal .crm-sheet__in { min-height: 0; padding-bottom: 20px; }
+.crm-sheet--modal .crm-sheet__hd { padding-top: 20px; }
+.crm-sheet--modal .crm-sheet__hd h2 { font-size: 18px; }
+.crm-time { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; color: var(--muted); }
+.crm-more > summary { cursor: pointer; font-size: 14px; font-weight: 600; padding: 4px 0; width: fit-content; }
+.crm-more > .crm-form { margin-top: 12px; }
+@media (max-width: 639px) {
+  .crm-sheet--modal { margin: auto 0 0; width: 100vw; max-height: 90dvh; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  @starting-style { .crm-sheet--modal[open] { opacity: 0; transform: translateY(16px); } }
+}
+@media (min-width: 640px) { .pt .grid2.crm-dt { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
