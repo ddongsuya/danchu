@@ -29,6 +29,10 @@ export type ContractDraft = {
   special: string[];
   /** 선정한 날 (YYYY-MM-DD) */
   awardedOn: string;
+  /** 제4조 지급 줄 (시안 v7 c-contract·r-contract 오른쪽 칸). 지급 조건을 줄로 읽지 못하면 빈 배열 */
+  pays?: { label: string; pct: number; amount: number; when: string }[];
+  /** 계약 금액을 불러온 견적 (예: "견적 회신 DC-2026-0002 제2판") */
+  source?: string;
 };
 
 export type ContractInput = {
@@ -66,6 +70,14 @@ function payBody(raw: string | null, pay: string, total: number): string[] {
   // 조항 본문은 화면에서 번호 목록이라 줄마다 번호를 달지 않고 한 문장으로 잇는다
   const parts = rows.map((r, i) => `${r.label} ${r.pct}%(금 ${won(amounts[i])}원${r.when ? `, ${r.when}` : ""})`);
   return [`갑은 계약 금액을 다음과 같이 나누어 지급한다: ${parts.join(", ")}.`];
+}
+
+/** 지급 조건 줄을 계약 금액으로 환산한 목록. 줄로 못 읽으면 빈 배열 */
+export function payLines(raw: string | null, total: number): { label: string; pct: number; amount: number; when: string }[] {
+  const rows = parsePay(raw);
+  if (!rows.length || payError(rows)) return [];
+  const amounts = payAmounts(rows, total);
+  return rows.map((r, i) => ({ label: r.label, pct: r.pct, amount: amounts[i], when: r.when ?? "" }));
 }
 
 export function buildContractDraft(a: ContractInput): ContractDraft {
@@ -130,5 +142,7 @@ export function buildContractDraft(a: ContractInput): ContractDraft {
     articles,
     special: [...lines(a.terms?.extra), ...lines(a.terms?.note)].slice(0, 20),
     awardedOn: a.awardedAt.slice(0, 10),
+    pays: payLines(a.quote.pay_terms, total),
+    source: `견적 회신 ${a.rfqNo}${a.quote.revision && a.quote.revision > 1 ? ` 제${a.quote.revision}판` : ""}`,
   };
 }

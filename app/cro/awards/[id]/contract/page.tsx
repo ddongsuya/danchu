@@ -4,6 +4,7 @@ import { dbReady } from "@/lib/data";
 import { awardForOrg, draftForAward, draftSentAt } from "@/lib/contract-draft-db";
 import { Crumb } from "@/components/app/ui";
 import { ContractPages } from "@/components/contract/ContractPages";
+import { ContractSide } from "@/components/contract/ContractSide";
 import { SendDraftButton } from "@/components/contract/SendDraftButton";
 import { PrintButton } from "@/components/cro/PrintButton";
 import "@/components/contract/contract.css";
@@ -36,7 +37,10 @@ export default async function ContractDraftPage({ params }: { params: Promise<{ 
           {!done && <SendDraftButton awardId={award.id} sentAt={sentAt} />}
         </div>
       </div>
-      <ContractPages draft={draft} />
+      <div className="ct-grid">
+        <ContractPages draft={draft} />
+        <ContractSide draft={draft} />
+      </div>
     </>
   );
 }

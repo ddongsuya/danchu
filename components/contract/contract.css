@@ -37,3 +37,23 @@
   .ct__art, .ct__tbl tr, .ct__close { break-inside: avoid; }
   .skip-link, .noprint { display: none !important; }
 }
+
+/* 계약서(안) + 오른쪽 칸 (시안 v7 c-contract · r-contract). 좁은 화면은 칸이 본문 위로 */
+.ct-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+.ct-grid .ctp { min-width: 0; }
+.ct-side { position: sticky; top: 24px; display: grid; gap: 14px; padding: 16px 18px; border: 1px solid var(--card-line); border-radius: var(--r-lg); background: var(--white); }
+.ct-side h2 { font-size: 15px; font-weight: 600; color: var(--ink); margin: 0; }
+.ct-side__pays { list-style: none; margin: 0; padding: 0; display: grid; }
+.ct-side__pays li { display: grid; gap: 2px; padding: 9px 0; font-size: 14px; color: var(--ink); }
+.ct-side__pays li + li { border-top: 1px solid var(--card-line); }
+.ct-side__pays b { font-weight: 600; }
+.ct-side__pays span, .ct-side__none { font-size: 12.5px; color: var(--muted); margin: 0; }
+.ct-side__props { display: grid; gap: 8px; margin: 0; padding-top: 12px; border-top: 1px solid var(--card-line); }
+.ct-side__props div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.ct-side__props dt { color: var(--muted); }
+.ct-side__props dd { margin: 0; color: var(--ink); text-align: right; overflow-wrap: anywhere; }
+@media (max-width: 1099px) {
+  .ct-grid { grid-template-columns: minmax(0, 1fr); }
+  .ct-side { position: static; order: -1; }
+}
+@media print { .ct-grid { display: block; } }

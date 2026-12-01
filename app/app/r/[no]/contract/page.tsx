@@ -4,6 +4,7 @@ import { getRfqByNo, ownsRfq } from "@/lib/data";
 import { awardForRfq, draftForAward, draftSentAt } from "@/lib/contract-draft-db";
 import { Crumb } from "@/components/app/ui";
 import { ContractPages } from "@/components/contract/ContractPages";
+import { ContractSide } from "@/components/contract/ContractSide";
 import { PrintButton } from "@/components/cro/PrintButton";
 import "@/components/contract/contract.css";
 
@@ -29,10 +30,13 @@ export default async function SponsorContractDraft({ params }: { params: Promise
           <p>받음 {sentAt.slice(0, 10)}</p>
         </div>
         <div className="ph__actions">
-          <PrintButton />
+          <PrintButton label="PDF 내려받기" />
         </div>
       </div>
-      <ContractPages draft={draft} />
+      <div className="ct-grid">
+        <ContractPages draft={draft} />
+        <ContractSide draft={draft} />
+      </div>
     </>
   );
 }
