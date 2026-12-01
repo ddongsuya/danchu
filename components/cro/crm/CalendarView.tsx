@@ -2,10 +2,11 @@ import Link from "next/link";
 import { CaretLeft, CaretRight, DownloadSimple, LockSimple } from "@phosphor-icons/react/dist/ssr";
 import {
   EVENT_KIND, EVENT_MODE, addDaysYmd, hmKst, mdW, mondayOf, weekdayKo, wonKo, ymdKst,
-  type AgendaItem, type CrmEvent, type CrmQuote,
+  type AgendaItem, type BusySlot, type CrmActivity, type CrmEvent, type CrmQuote,
 } from "@/lib/crm-shape";
 import { EventForm, SheetButton, type CrmOpts } from "./forms";
 import { qs, type CrmPaths } from "./opts";
+import { EmptyState } from "@/components/ui/EmptyState";
 import "./layout-crm.css";
 
 export type CalView = "week" | "month";
@@ -28,6 +29,13 @@ export function calRange(view: CalView, anchor: string): { from: string; to: str
 }
 const mins = (hm: string) => +hm.slice(0, 2) * 60 + +hm.slice(3, 5);
 
+/** 끝난 미팅 (시안 c-cal 오른쪽 칸). 미팅 기록이 남은 것만, 회의록(본문)이 있는지 함께 */
+export type EndedMeeting = { id: string; title: string; at: string; minutes: boolean };
+export function meetingsOf(d: { activities: Pick<CrmActivity, "id" | "kind" | "title" | "occurred_at" | "body" | "company_id">[]; companies: { id: string; name: string }[] }): EndedMeeting[] {
+  const co = new Map(d.companies.map((c) => [c.id, c.name]));
+  return d.activities.filter((a) => a.kind === "meeting").map((a) => ({ id: a.id, title: a.title || `${a.company_id ? co.get(a.company_id) ?? "" : ""} 미팅`.trim(), at: a.occurred_at, minutes: !!a.body.trim() }));
+}
+
 /** 같은 날 겹치는 일정은 옆으로 나눈다 */
 function lanes(list: AgendaItem[]): Map<string, { lane: number; of: number }> {
   const out = new Map<string, { lane: number; of: number }>();
@@ -48,9 +56,9 @@ function lanes(list: AgendaItem[]): Map<string, { lane: number; of: number }> {
  * 캘린더 (0038). 미팅·통화는 시간 칸에, 할 일 기한·견적 유효기간·단추 요청 기한은 종일 칸에 저절로 올라온다.
  * 넓은 화면: 주(시간 칸) 또는 월 + 오른쪽 일정 상세. 휴대폰: 날짜 줄 → 그날 목록 → 일정 상세(?e=) 한 화면씩.
  */
-export function CalendarView({ view, anchor, day, items, sel, mine, paths, opts, companies, quotes, now = Date.now() }: {
+export function CalendarView({ view, anchor, day, items, sel, mine, paths, opts, companies, quotes, meetings = [], now = Date.now() }: {
   view: CalView; anchor: string; day: string; items: AgendaItem[]; sel: CrmEvent | null; mine: boolean; paths: CrmPaths; opts: CrmOpts;
-  companies: Map<string, string>; quotes: Map<string, CrmQuote>; now?: number;
+  companies: Map<string, string>; quotes: Map<string, CrmQuote>; meetings?: EndedMeeting[]; now?: number;
 }) {
   const today = ymdKst(new Date(now));
   const { from, to } = calRange(view, anchor);
@@ -69,7 +77,11 @@ export function CalendarView({ view, anchor, day, items, sel, mine, paths, opts,
   const itemHref = (it: AgendaItem) => (it.eventId ? link({ e: it.eventId, d: it.date }) : it.href ?? link({ d: it.date }));
   const dayItems = (byDay.get(day) ?? []).sort((a, b) => (a.start ?? "99").localeCompare(b.start ?? "99"));
 
-  const add = (cls: string) => <SheetButton label="일정 잡기" title="일정 잡기" className={cls}><EventForm opts={opts} preset={{ date: day >= today ? day : today }} /></SheetButton>;
+  // 이 주(월 보기는 고른 날이 든 주)에 이미 지난 미팅 기록
+  const wk0 = mondayOf(view === "week" ? anchor : day);
+  const ended = meetings.filter((m) => { const d = ymdKst(m.at); return d >= wk0 && d <= addDaysYmd(wk0, 6) && m.at <= new Date(now).toISOString(); }).sort((a, b) => b.at.localeCompare(a.at));
+  const busy: BusySlot[] = items.filter((x) => x.start).map((x) => ({ id: x.eventId ?? null, date: x.date, start: x.start as string, end: x.end }));
+  const add = (cls: string) => <SheetButton label="일정 잡기" title="일정 잡기" className={cls}><EventForm opts={opts} taken={busy} preset={{ date: day >= today ? day : today }} /></SheetButton>;
 
   return (
     <div className={`cal${sel ? " cal--sel" : ""}`} data-view={view}>
@@ -95,8 +107,11 @@ export function CalendarView({ view, anchor, day, items, sel, mine, paths, opts,
 
       <div className="cal__body">
         <div className="cal__main">
+          {!shown.length && (
+            <div className="only-wide"><EmptyState kind="first" title={view === "week" ? "이번 주 일정이 없어요" : "이번 달 일정이 없어요"} action={add("b1 bsm")} /></div>
+          )}
           {/* 넓은 화면 */}
-          {view === "week" ? (
+          {!shown.length ? null : view === "week" ? (
             <div className="cal-wk only-wide" aria-label={`${title} 일정`}>
               <div className="cal-wk__row cal-wk__days">
                 <span aria-hidden="true" />
@@ -212,6 +227,21 @@ export function CalendarView({ view, anchor, day, items, sel, mine, paths, opts,
                 </ul>
               ) : <p className="crm-hint">이번 주에 다가오는 기한이 없어요.</p>}
               <p className="crm-hint">할 일 기한, 보낸 견적의 유효기간, 단추 요청의 참여·회신 기한이 자동으로 들어와요.</p>
+              {ended.length > 0 && (
+                <>
+                  <h2 className="cal-side__h">끝난 미팅</h2>
+                  <ul className="cal-list cal-ended">
+                    {ended.map((m) => (
+                      <li key={m.id}>
+                        <Link href={`${paths.log}/${m.id}`} data-k="meeting">
+                          <time className="tnum">{ymdKst(m.at).slice(5)}</time>
+                          <span><b>{m.title}</b><small>{m.minutes ? "회의록 있음" : "회의록 없음"}</small></span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
           )}
         </aside>

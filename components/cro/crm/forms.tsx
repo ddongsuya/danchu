@@ -13,6 +13,7 @@ import {
   CONTACT_ROLE, CONTACT_ROLES, EVENT_KIND, EVENT_KINDS, EVENT_MODE, EVENT_MODES,
   hmKst, todayKst, ymdKst,
   type CrmCompany, type CrmContact, type CrmEvent,
+  hasClash, type BusySlot,
 } from "@/lib/crm-shape";
 
 export type Opt = { id: string; name: string; sub?: string };
@@ -232,7 +233,7 @@ export function ContactForm({ companyId, contact, dealId }: { companyId: string;
 
 // ─── 일정 ───
 export type EventPreset = { company_id?: string | null; deal_id?: string | null; contact_id?: string | null; quote_doc_id?: string | null; date?: string; kind?: string; title?: string };
-export function EventForm({ opts, event, preset = {} }: { opts: CrmOpts; event?: CrmEvent; preset?: EventPreset }) {
+export function EventForm({ opts, event, preset = {}, taken = [] }: { opts: CrmOpts; event?: CrmEvent; preset?: EventPreset; taken?: BusySlot[] }) {
   const close = useSheetClose();
   const { busy, err, send } = useSend();
   const [v, setV] = useState(() => ({
@@ -286,6 +287,7 @@ export function EventForm({ opts, event, preset = {} }: { opts: CrmOpts; event?:
           </>
         ) : <Field label="시간"><p className="crm-static">하루 종일</p></Field>}
       </div>
+      {timed && hasClash(taken, v, event?.id ?? null) && <p className="crm-hint" role="status">같은 시간에 다른 일정이 있어요.</p>}
       {v.kind !== "deadline" && <label className="crm-check"><input type="checkbox" checked={v.all_day} onChange={(e) => set({ all_day: e.target.checked })} /> 시간 없이 그날 하루</label>}
       {(v.kind === "meeting" || v.kind === "call") && (
         <div className="grid2">

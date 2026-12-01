@@ -1,6 +1,6 @@
 import { requireSession } from "@/lib/auth";
 import { PendingOrg } from "@/components/cro/PendingOrg";
-import { CalendarView, calRange, type CalView } from "@/components/cro/crm/CalendarView";
+import { CalendarView, calRange, meetingsOf, type CalView } from "@/components/cro/crm/CalendarView";
 import { CRM_PATHS, buildOpts } from "@/components/cro/crm/opts";
 import { loadCtx } from "@/components/cro/crm/load";
 import { danchuNext } from "@/lib/crm-deals";
@@ -45,6 +45,7 @@ export default async function CroCalendar({ searchParams }: { searchParams: Prom
       opts={crm ? buildOpts({ ...data, me: s.userId }) : { ...buildOpts({ ...data, companies: [], contacts: [], quotes: [], deals: [], me: s.userId }), lite: true }}
       companies={crm ? new Map(data.companies.map((c) => [c.id, c.name])) : new Map()}
       quotes={crm ? new Map(data.quotes.map((q) => [q.id, q])) : new Map()}
+      meetings={crm ? meetingsOf(data) : []}
     />
   );
 }
