@@ -40,14 +40,14 @@ const ITEMS: PriceItem[] = [
 ];
 
 /** ?book=off 면 단가표를 독성에 쓰지 않는 기관, ?ro=1 이면 읽기 전용 */
-export default async function CroToxPreview({ searchParams }: { searchParams: Promise<{ book?: string; ro?: string }> }) {
+export default async function CroToxPreview({ searchParams }: { searchParams: Promise<{ book?: string; ro?: string; tab?: string }> }) {
   if (!previewEnabled()) notFound();
   const sp = await searchParams;
   const { nav, tabs } = croNav("pro", 0, CRO_PATHS);
   return (
     <AppState>
       <Shell session={SESSION} nav={nav} tabs={tabs} plan={PLANS.pro.name}>
-        <ToxStandard row={ROW} siblings={[ROW]} rates={RATES} book={{ applyTox: sp.book !== "off", items: ITEMS }} readOnly={sp.ro === "1"} local />
+        <ToxStandard row={ROW} siblings={[ROW]} rates={RATES} book={{ applyTox: sp.book !== "off", items: ITEMS }} readOnly={sp.ro === "1"} local tab={sp.tab === "rates" ? "rates" : "design"} />
       </Shell>
     </AppState>
   );

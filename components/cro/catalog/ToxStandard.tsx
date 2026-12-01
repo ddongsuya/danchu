@@ -31,12 +31,14 @@ type Props = {
   readOnly?: boolean;
   /** 검토 화면용: 서버에 보내지 않는다 */
   local?: boolean;
+  /** 처음 열 탭 (?tab=rates 면 추가·차감 단가) */
+  tab?: "design" | "rates";
 };
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const FROM_BOOK = new Set<Rate["kind"]>(["animal", "recovery"]);
 
-export function ToxStandard({ row: initial, siblings, rates, book, readOnly = false, local = false }: Props) {
+export function ToxStandard({ row: initial, siblings, rates, book, readOnly = false, local = false, tab: tab0 = "design" }: Props) {
   const [d, setD] = useState<CatalogRow>({ ...initial, std_price: priceOf(initial) });
   const [rs, setRs] = useState<Rate[] | null>(rates?.length ? rates : null);
   const [dirty, setDirty] = useState(false);
@@ -45,7 +47,7 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
   const [note, setNote] = useState<string | null>(null);
   const toast = useToast();
   // 기관 표준 설계 · 추가·차감 단가 두 탭 (시안 c-test-std · c-test-rates). 저장은 둘을 함께 한다
-  const [tab, setTab] = useState<"design" | "rates">("design");
+  const [tab, setTab] = useState<"design" | "rates">(tab0);
   useLeaveGuard({ dirty, what: "표준 시험", manual: true });
   const set = (p: Partial<CatalogRow>) => { setD((s) => ({ ...s, ...p })); setDirty(true); setNote(null); };
 
