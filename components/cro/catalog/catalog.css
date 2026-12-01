@@ -255,3 +255,13 @@
 .pt .chip.tc__own { display: inline-flex; align-items: center; gap: 6px; }
 .tc__addrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; max-width: 440px; }
 .pt .tc__addrow .b2 { height: auto; padding: 0 16px; font-size: 14px; }
+
+/* 표준 시험 두 탭 · 규칙 삭제 칸 (시안 c-test-std · c-test-rates) */
+.tx__tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--card-line); margin: 4px 0 16px; }
+.tx__tabs button { font: inherit; font-size: 14px; color: var(--muted); background: none; border: 0; padding: 8px 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; cursor: pointer; transition: color 160ms ease; }
+.tx__tabs button[aria-current] { color: var(--ink); font-weight: 600; border-bottom-color: var(--brand); }
+@media (hover: hover) and (pointer: fine) { .tx__tabs button:not([aria-current]):hover { color: var(--ink); } }
+.td__rates--del { grid-template-columns: 1fr 150px 150px 48px; }
+.td__end { display: flex; justify-content: flex-end; }
+@media (max-width: 767px) { .td__rates--del { grid-template-columns: 1fr 1fr; } .td__rates--del .td__end { grid-column: 1 / -1; justify-content: flex-start; } }
+.tx__sec[hidden] { display: none; }

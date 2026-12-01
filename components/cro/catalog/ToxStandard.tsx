@@ -19,6 +19,7 @@ import { useToast } from "@/components/ui/Toast";
 import type { Cat, Values } from "@/lib/rfq-schema";
 import { CondPick, CondPrices, DesignFields, IncludesField, Int, MethodField, Money, OptionsField, RateRow, baseLabel, multi, postJson, priceOf } from "./TestList";
 import { TIn } from "./ModelStandard";
+import { useLeaveGuard } from "@/components/cro/leave-guard";
 
 type Props = {
   row: CatalogRow;
@@ -30,12 +31,14 @@ type Props = {
   readOnly?: boolean;
   /** 검토 화면용: 서버에 보내지 않는다 */
   local?: boolean;
+  /** 처음 열 탭 (?tab=rates 면 추가·차감 단가) */
+  tab?: "design" | "rates";
 };
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const FROM_BOOK = new Set<Rate["kind"]>(["animal", "recovery"]);
 
-export function ToxStandard({ row: initial, siblings, rates, book, readOnly = false, local = false }: Props) {
+export function ToxStandard({ row: initial, siblings, rates, book, readOnly = false, local = false, tab: tab0 = "design" }: Props) {
   const [d, setD] = useState<CatalogRow>({ ...initial, std_price: priceOf(initial) });
   const [rs, setRs] = useState<Rate[] | null>(rates?.length ? rates : null);
   const [dirty, setDirty] = useState(false);
@@ -43,6 +46,9 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const toast = useToast();
+  // 기관 표준 설계 · 추가·차감 단가 두 탭 (시안 c-test-std · c-test-rates). 저장은 둘을 함께 한다
+  const [tab, setTab] = useState<"design" | "rates">(tab0);
+  useLeaveGuard({ dirty, what: "표준 시험", manual: true });
   const set = (p: Partial<CatalogRow>) => { setD((s) => ({ ...s, ...p })); setDirty(true); setNote(null); };
 
   const groups = standardGroups(d);
@@ -86,7 +92,7 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
         setD(next);
         setDirty(false);
         setNote(null);
-        toast("표준 시험을 저장했어요.");
+        toast(tab === "rates" ? "추가·차감 단가를 저장했어요" : "표준 시험을 저장했어요.");
         return;
       }
       const same = siblings.map((r) => (r.id === next.id ? next : r));
@@ -96,7 +102,7 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
       if (saved) setD({ ...saved, std_price: priceOf(saved) });
       setDirty(false);
       setNote(null);
-        toast("표준 시험을 저장했어요.");
+      toast(tab === "rates" ? "추가·차감 단가를 저장했어요" : "표준 시험을 저장했어요.");
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -104,6 +110,14 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
     }
   }
 
+  /** 규칙 삭제: 바로 빼고 토스트에서 되돌린다 (시안 c-test-rates~del). 저장해야 서버에 반영된다 */
+  const removeRate = (id: string) => {
+    const before = list;
+    setRs(list.filter((r) => r.id !== id));
+    setDirty(true);
+    toast("규칙 1개를 삭제했어요", { action: { label: "되돌리기", onClick: () => setRs(before) } });
+  };
+  const AUTO = new Set<Rate["kind"]>(["animal", "recovery", "group"]);
   const k = d.id;
   return (
     <div className="ms tx">
@@ -116,10 +130,14 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
           </div>
         </div>
       </header>
+      <nav className="tx__tabs" aria-label="표준 시험">
+        <button type="button" aria-current={tab === "design" ? "page" : undefined} onClick={() => setTab("design")}>기관 표준 설계</button>
+        <button type="button" aria-current={tab === "rates" ? "page" : undefined} onClick={() => setTab("rates")}>추가·차감 단가</button>
+      </nav>
 
       <div className="ms__grid">
         <div className="ms__main">
-          <section aria-labelledby="tx-cond" className="tx__sec">
+          <section aria-labelledby="tx-cond" className="tx__sec" hidden={tab !== "design"}>
             <div className="ms__sec"><h2 id="tx-cond">조건</h2></div>
             <div className="tx__body">
               <CondPick row={d} onChange={set} k={k} small />
@@ -140,7 +158,7 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
             </div>
           </section>
 
-          <section aria-labelledby="tx-groups" className="tx__sec">
+          <section aria-labelledby="tx-groups" className="tx__sec" hidden={tab !== "design"}>
             <div className="ms__sec">
               <h2 id="tx-groups">군 구성</h2>
               {hasGroups && <span className="ms__mut ms__num">{groups.length}군, {main}마리{rec ? ` + 회복 ${rec}마리` : ""}</span>}
@@ -183,23 +201,26 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
             </div>
           </section>
 
-          <section aria-labelledby="tx-evals" className="tx__sec">
+          <section aria-labelledby="tx-evals" className="tx__sec" hidden={tab !== "design"}>
             <div className="ms__sec"><h2 id="tx-evals">평가항목</h2><span className="ms__mut">켠 항목이 표준가에 들어 있어요</span></div>
             <div className="tx__body"><IncludesField row={d} onChange={set} label="" /></div>
           </section>
 
-          <section aria-labelledby="tx-opts" className="tx__sec">
+          <section aria-labelledby="tx-opts" className="tx__sec" hidden={tab !== "design"}>
             <div className="ms__sec"><h2 id="tx-opts">따로 받는 항목</h2><span className="ms__mut">견적서에서 켜면 이 금액을 더해요</span></div>
             <div className="tx__body"><OptionsField row={d} onChange={set} label="" /></div>
           </section>
 
-          <section aria-labelledby="tx-rates" className="tx__sec">
-            <div className="ms__sec"><h2 id="tx-rates">추가 비용 단가</h2><span className="ms__mut">설계와 달라진 만큼 견적서 금액을 맞춰요</span></div>
+          <section aria-labelledby="tx-rates" className="tx__sec" hidden={tab !== "rates"}>
+            <div className="ms__sec"><h2 id="tx-rates">추가·차감 단가</h2><span className="ms__mut">설계와 달라진 만큼 견적서 금액을 맞춰요</span></div>
             <div className="tx__body">
               {list.length > 0 && (
-                <div className="td__rates">
-                  <span aria-hidden="true" /><span className="td__rh" aria-hidden="true">1{list[0]?.unit ?? "마리"}당 추가</span><span className="td__rh" aria-hidden="true">차감</span>
-                  {list.map((r) => <RateRow key={r.id} r={r} species={d.species} onChange={(p) => setRate(r.id, p)} addHint={hintFor(r)} spHints={spHintsFor(r)} />)}
+                <div className="td__rates td__rates--del">
+                  <span aria-hidden="true" /><span className="td__rh" aria-hidden="true">1{list[0]?.unit ?? "마리"}당 추가</span><span className="td__rh" aria-hidden="true">차감</span><span aria-hidden="true" />
+                  {list.map((r) => (
+                    <RateRow key={r.id} r={r} species={d.species} onChange={(p) => setRate(r.id, p)} addHint={hintFor(r)} spHints={spHintsFor(r)}
+                      end={!readOnly && !AUTO.has(r.kind) ? <button type="button" className="td__link" aria-label={`${r.label || "규칙"} 삭제`} onClick={() => removeRate(r.id)}>삭제</button> : null} />
+                  ))}
                 </div>
               )}
               <div className="tx__notes">
@@ -219,8 +240,17 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
             </div>
           </section>
 
+          <section aria-labelledby="tx-scope" className="tx__sec" hidden={tab !== "rates"}>
+            <div className="ms__sec"><h2 id="tx-scope">단가표 사용 범위</h2></div>
+            <dl className="tx__sum">
+              <div><dt>효력시험 견적</dt><dd>켬</dd></div>
+              <div><dt>독성 동물 수·평가항목</dt><dd>{book?.applyTox ? "켬" : "꺼짐"}</dd></div>
+            </dl>
+            <p className="ms__mut">기관이 켜는 설정이고 기본은 꺼짐이에요. <Link href="/cro/prices">단가표</Link></p>
+          </section>
+
           {extras.length > 0 && (
-            <section aria-labelledby="tx-exp" className="tx__sec">
+            <section aria-labelledby="tx-exp" className="tx__sec" hidden={tab !== "design"}>
               <div className="ms__sec"><h2 id="tx-exp">기관 설명</h2><span className="ms__mut">비교표에 기관 설명으로 나란히 보여요</span></div>
               <div className="tx__body tx__exp">
                 {extras.map((f) => <RfqField key={f.id} field={f} id={f.id} values={d.extra as Values} onChange={(id, v) => set({ extra: { ...d.extra, [id]: v as string | string[] } })} />)}
@@ -228,7 +258,7 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
             </section>
           )}
 
-          <section aria-labelledby="tx-note" className="tx__sec">
+          <section aria-labelledby="tx-note" className="tx__sec" hidden={tab !== "design"}>
             <div className="ms__sec"><h2 id="tx-note">비고</h2></div>
             <input id={`${k}-note`} aria-labelledby="tx-note" className="inp" value={d.note ?? ""} onChange={(e) => set({ note: e.target.value.slice(0, 500) || null })} placeholder="초안에 함께 적을 말 (예: 표준품은 의뢰자 제공)" />
           </section>

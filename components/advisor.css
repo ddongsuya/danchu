@@ -18,3 +18,36 @@
 .advisor__review { margin-bottom:24px; }
 .advisor__review > summary { cursor:pointer; padding:12px 0; font-size:14px; font-weight:600; }
 @media(prefers-reduced-motion:reduce) { .advisor__progress > div { transition:none; } }
+
+/* 시안 r-advisor · r-advisor2: 질문 단계 줄, 대화 줄, 아래 버튼 줄, 해당 · 시험 · 근거 표 */
+.adv-steps { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin:20px 0 20px; padding:0; list-style:none; counter-reset:none; }
+.adv-steps li { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); padding-top:8px; border-top:2px solid var(--track); min-width:0; }
+.adv-steps li span { flex:none; width:20px; height:20px; display:grid; place-items:center; border-radius:var(--r-pill); font-size:11.5px; background:var(--track); color:var(--body); }
+.adv-steps li[aria-current] { color:var(--ink); font-weight:600; border-top-color:var(--ink); }
+.adv-steps li[aria-current] span, .adv-steps li[data-done="1"] span { background:var(--ink); color:var(--white); }
+.adv-steps li[data-done="1"] { border-top-color:var(--ink); }
+.adv-th { display:flex; flex-direction:column; gap:12px; }
+.adv-ai { margin:0; font-size:15px; line-height:1.55; color:var(--ink); max-width:62ch; }
+.adv-ai--note { color:var(--body); font-size:14px; }
+.adv-ai--q { font-size:21px; font-weight:600; letter-spacing:-0.02em; text-wrap:balance; scroll-margin-top:24px; outline:none; }
+.adv-qa { display:flex; flex-direction:column; gap:8px; }
+.adv-me { align-self:flex-end; cursor:pointer; }
+.adv-cur { display:flex; flex-direction:column; gap:10px; padding-top:4px; }
+.adv-sub { margin:0; font-size:13.5px; color:var(--body); }
+.adv-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:24px; padding-top:16px; border-top:1px solid var(--card-line); }
+.adv-bar__sp { flex:1; }
+.adv-bar__n { flex:1; font-size:13.5px; color:var(--body); }
+.adv-tw { overflow-x:auto; border:1px solid var(--card-line); border-radius:var(--r-lg); background:var(--white); }
+.adv-tbl { width:100%; border-collapse:collapse; font-size:14px; }
+.adv-tbl th, .adv-tbl td { text-align:left; padding:10px 14px; vertical-align:top; border-bottom:1px solid var(--card-line); }
+.adv-tbl thead th { font-size:12px; font-weight:500; color:var(--muted); }
+.adv-tbl__cat th { font-size:12px; font-weight:600; color:var(--muted); background:var(--surface); padding-top:8px; padding-bottom:8px; }
+.adv-tbl td b { display:block; font-weight:600; color:var(--ink); }
+.adv-tbl td small { display:block; margin-top:2px; font-size:12.5px; color:var(--body); line-height:1.5; }
+.adv-tbl tr[data-on="0"] td b, .adv-tbl tr[data-on="0"] td small { color:var(--muted); }
+.adv-tbl__pick { width:84px; }
+.adv-tbl__pick label { display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:12.5px; font-weight:600; color:var(--ink); min-height:24px; }
+.adv-tbl__pick input { accent-color:var(--brand); }
+.adv-tbl tr[data-on="0"] .adv-tbl__pick span { color:var(--muted); font-weight:400; }
+.adv-tbl__cite { width:34%; font-size:12.5px; }
+@media (max-width:639px) { .adv-steps li { font-size:12px; } .adv-tbl th, .adv-tbl td { padding:10px; } }

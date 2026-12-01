@@ -43,7 +43,7 @@ export async function draftForAward(award: AwardLite): Promise<ContractDraft | n
       address: style?.supplier.address || org?.address || null,
     },
     items,
-    quote: { pay_terms: q.pay_terms, start_date: q.start_date, report_lang: q.report_lang, includes: q.includes, final_weeks: finalWeeks, revision: q.revision },
+    quote: { pay_terms: q.pay_terms, start_date: q.start_date, report_lang: q.report_lang, includes: q.includes, final_weeks: finalWeeks, revision: q.revision, submitted_at: q.submitted_at ?? null },
     terms: style?.terms ?? null,
   });
 }

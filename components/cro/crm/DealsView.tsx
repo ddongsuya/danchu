@@ -2,6 +2,8 @@ import Link from "next/link";
 import { CaretDown, Kanban, ListBullets, MagnifyingGlass, Plus, UploadSimple } from "@phosphor-icons/react/dist/ssr";
 import { DEAL_KIND, DEAL_KINDS, STAGES, STAGE_LABEL, isStage, STATUS_LABEL, amountLabel, board, filterDeals, monthClosed, nextLabel, type Stage, closedLabel } from "@/lib/crm-deals";
 import { wonKo, ymdKst } from "@/lib/crm-shape";
+import { quotedWa } from "@/lib/cro-due";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { SheetButton } from "./forms";
 import { Board, DealForm, type BoardColumn } from "./deal-ui";
 import { buildOpts, qs } from "./opts";
@@ -74,7 +76,14 @@ export function DealsView({ c, q }: { c: CrmCtx; q: DealsQuery }) {
     })),
   }));
   const listRows = rows.filter((r) => q.s === "all" || r.deal.status === q.s).sort((x, y) => (y.deal.closed_at ?? y.deal.updated_at).localeCompare(x.deal.closed_at ?? x.deal.updated_at));
-  const mem = new Map(data.members.map((m) => [m.id, m.name]));
+  // 보낸 견적 칸 (시안 c-deals-list): 안건의 가장 최근 견적서 번호 · 차수 · 보낸 날, 보내기 전이면 작성 중
+  const quotesOf = (id: string) => data.quotes.filter((x) => x.deal_id === id).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const sentLabel = (id: string) => {
+    const qs1 = quotesOf(id);
+    const last = qs1[qs1.length - 1];
+    if (!last) return null;
+    return [last.doc_no, qs1.length > 1 ? `v${qs1.length}` : ""].filter(Boolean).join(" ") + (last.sent_at ? ` · ${ymdKst(last.sent_at).slice(5)}` : " · 작성 중");
+  };
   return (
     <div className="cx cx-ds">
       <header className="cx-ph">
@@ -146,15 +155,15 @@ export function DealsView({ c, q }: { c: CrmCtx; q: DealsQuery }) {
           {listRows.length ? (
             <div className="cx-tablewrap">
               <table className="cx-table">
-                <thead><tr><th>안건</th><th>고객사</th><th>단계</th><th>다음 할 일</th><th>담당 영업</th><th className="r">금액</th><th className="r">머문 날</th></tr></thead>
+                <thead><tr><th>안건</th><th>고객사 · 담당자</th><th>단계</th><th>보낸 견적</th><th>다음 할 일</th><th className="r">금액</th><th className="r">머문 날</th></tr></thead>
                 <tbody>
                   {listRows.map((r) => (
                     <tr key={r.deal.id}>
                       <td><Link href={`${paths.deals}/${r.deal.id}`} className="cx-tlink">{r.deal.title}</Link>{r.danchuNo && <small className="cx-muted"> · 단추 {r.danchuNo}</small>}</td>
-                      <td>{r.company ?? <span className="cx-muted">{r.danchuNo ? "선정 뒤 보여요" : "-"}</span>}</td>
+                      <td>{r.company ? [r.company, r.contact].filter(Boolean).join(" · ") : <span className="cx-muted">{r.danchuNo ? "의뢰자 비공개" : "-"}</span>}</td>
                       <td>{r.deal.status === "open" ? <span className="cx-st">{STAGE_LABEL[r.deal.stage as Stage]}</span> : <span className={`cx-st cx-st--${r.deal.status}`}>{closedLabel(r.deal)}</span>}</td>
+                      <td className="tnum">{sentLabel(r.deal.id) ?? <span className="cx-muted">-</span>}</td>
                       <td>{r.deal.status === "open" ? (r.flag?.label === "다음 할 일 없음" ? <span className="cx-flag cx-flag--warn">다음 할 일 없음</span> : nextLabel(r.next, now) || "-") : <span className="cx-muted tnum">{r.deal.closed_at ? ymdKst(r.deal.closed_at) : ""}</span>}</td>
-                      <td>{r.deal.owner ? mem.get(r.deal.owner) ?? "-" : "-"}</td>
                       <td className="r tnum">{amountLabel(r.deal.status === "won" ? r.deal.won_amount ?? r.deal.amount : r.deal.amount)}</td>
                       <td className="r tnum">{r.deal.status === "open" ? `${r.days}일` : "-"}</td>
                     </tr>
@@ -162,7 +171,9 @@ export function DealsView({ c, q }: { c: CrmCtx; q: DealsQuery }) {
                 </tbody>
               </table>
             </div>
-          ) : <p className="cx-none">조건에 맞는 안건이 없어요</p>}
+          ) : q.q ? (
+            <EmptyState kind="filtered" title={`${quotedWa(q.q)} 맞는 안건이 없어요`} action={<Link href={link({ q: "" })} className="b2 bsm">검색 지우기</Link>} />
+          ) : <EmptyState kind="filtered" title="조건에 맞는 안건이 없어요" clearHref={qs(paths.deals, { v: "list" })} />}
         </>
       )}
     </div>

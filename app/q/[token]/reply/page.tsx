@@ -29,7 +29,7 @@ export default async function TokenReply({ params }: { params: Promise<{ token: 
           <p className="note note--tint q-note">기관이 메일로 보낸 견적서 PDF 기준 · 기관 열람으로 기록하지 않음</p>
         </>
       )}
-      <ReplyForm token={token} backHref={`/q/${token}`} doneHref={`/q/${token}/reply/done`} />
+      <ReplyForm token={token} backHref={`/q/${token}`} doneHref={`/q/${token}/reply/done`} proxyFor={operator ? got.croName : undefined} />
     </>
   );
 }

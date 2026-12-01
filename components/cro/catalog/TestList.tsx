@@ -739,7 +739,7 @@ function Drawer({ row, rates, readOnly, onClose, onSave, onRemove }: {
   );
 }
 
-export function RateRow({ r, species, onChange, addHint, spHints }: { r: Rate; species: string[]; onChange: (p: Partial<Rate>) => void; /** 빈 추가 단가 칸에 보일 값 (예: 단가표 단가) */ addHint?: string; /** 동물종 줄의 빈 추가 단가 칸에 보일 값 */ spHints?: Record<string, string> }) {
+export function RateRow({ r, species, onChange, addHint, spHints, end }: { r: Rate; species: string[]; onChange: (p: Partial<Rate>) => void; /** 빈 추가 단가 칸에 보일 값 (예: 단가표 단가) */ addHint?: string; /** 동물종 줄의 빈 추가 단가 칸에 보일 값 */ spHints?: Record<string, string>; /** 넷째 칸 (표준 시험 추가·차감 단가의 삭제). 주면 동물종 줄에도 빈 칸을 둔다 */ end?: React.ReactNode }) {
   const auto = r.kind === "animal" || r.kind === "recovery" || r.kind === "group";
   const name = r.kind === "animal" ? "본시험 동물" : r.kind === "recovery" ? "회복군 동물" : r.kind === "group" ? "투여군" : r.label;
   const others = auto ? species.slice(1) : [];
@@ -756,11 +756,13 @@ export function RateRow({ r, species, onChange, addHint, spHints }: { r: Rate; s
       {auto ? <span className="td__rl">{name} <small>1{r.unit}{others.length ? ` · ${species[0]}` : ""}</small></span> : <input className="inp" value={r.label} placeholder={r.kind === "qty" ? "수량 항목 (예: TK 채혈 시점)" : "항목 이름 (예: 추가 장기 조직병리)"} aria-label="추가 항목 이름" onChange={(e) => onChange({ label: e.target.value.slice(0, 60), shown: e.target.value.slice(0, 60) })} />}
       <div className="numin"><input type="text" inputMode="numeric" aria-label={`${name || "항목"} 추가 단가`} placeholder={addHint} value={r.add != null ? r.add.toLocaleString("ko-KR") : ""} onChange={(e) => { const v = digits(e.target.value, 12); onChange({ add: v ? Number(v) : null }); }} /><span>원</span></div>
       <div className="numin"><input type="text" inputMode="numeric" aria-label={`${name || "항목"} 차감 단가`} placeholder={fmtW(r.add) || "추가와 같음"} value={r.deduct != null ? r.deduct.toLocaleString("ko-KR") : ""} onChange={(e) => { const v = digits(e.target.value, 12); onChange({ deduct: v ? Number(v) : null }); }} /><span>원</span></div>
+      {end !== undefined && <span className="td__end">{end}</span>}
       {others.map((sp) => (
         <Fragment key={sp}>
           <span className="td__rl td__rl--sp">{sp}</span>
           <div className="numin"><input type="text" inputMode="numeric" aria-label={`${sp} ${name} 추가 단가`} placeholder={spHints?.[sp] || fmtW(r.add) || "대표와 같음"} value={fmtW(r.bySpecies?.[sp]?.add)} onChange={(e) => setSp(sp, "add", e.target.value)} /><span>원</span></div>
           <div className="numin"><input type="text" inputMode="numeric" aria-label={`${sp} ${name} 차감 단가`} placeholder={fmtW(r.bySpecies?.[sp]?.add) || fmtW(r.deduct) || fmtW(r.add) || "추가와 같음"} value={fmtW(r.bySpecies?.[sp]?.deduct)} onChange={(e) => setSp(sp, "deduct", e.target.value)} /><span>원</span></div>
+          {end !== undefined && <span className="td__end" />}
         </Fragment>
       ))}
     </>

@@ -23,6 +23,7 @@ export function SupportForm({ email: initialEmail, requests, initialRfq, initial
   const [email, setEmail] = useState(initialEmail);
   const [textErr, setTextErr] = useState("");
   const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
 
   const send = async () => {
     if (!text.trim()) {
@@ -32,6 +33,7 @@ export function SupportForm({ email: initialEmail, requests, initialRfq, initial
     }
     setTextErr("");
     setError("");
+    setSending(true);
     try {
       const res = await fetch("/api/support", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, type, rfqNo: rfq, text }) });
       const d = (await res.json().catch(() => ({}))) as { error?: string };
@@ -41,6 +43,8 @@ export function SupportForm({ email: initialEmail, requests, initialRfq, initial
       else setText("");
     } catch (e) {
       setError(e instanceof Error && e.message !== "Failed to fetch" ? e.message : FAIL);
+    } finally {
+      setSending(false);
     }
   };
 
@@ -83,7 +87,7 @@ export function SupportForm({ email: initialEmail, requests, initialRfq, initial
       {error && <p className="note note--err" role="alert">{error}</p>}
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
         <button type="button" className="b2" onClick={() => router.back()}>취소</button>
-        <Button className="b1" onClick={send}>{error ? "다시 보내기" : "보내기"}</Button>
+        <Button className="b1" onClick={send}>{sending ? "보내는 중" : error ? "다시 보내기" : "보내기"}</Button>
       </div>
     </div>
   );

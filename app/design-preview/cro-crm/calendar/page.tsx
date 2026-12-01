@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CalendarView, calRange, type CalView } from "@/components/cro/crm/CalendarView";
+import { CalendarView, calRange, meetingsOf, type CalView } from "@/components/cro/crm/CalendarView";
 import { buildOpts } from "@/components/cro/crm/opts";
 import { danchuNext } from "@/lib/crm-deals";
 import { buildAgenda, todayKst, ymdKst, type DanchuDue } from "@/lib/crm-shape";
@@ -33,7 +33,7 @@ export default async function CrmCalendarPreview({ searchParams }: { searchParam
   return (
     <Frame>
       <CalendarView view={view} anchor={anchor} day={day} items={items} sel={sel} mine={sp.mine === "1"} paths={CPATHS} opts={buildOpts({ ...data, me: ME })}
-        companies={new Map(data.companies.map((c) => [c.id, c.name]))} quotes={new Map(data.quotes.map((q) => [q.id, q]))} />
+        companies={new Map(data.companies.map((c) => [c.id, c.name]))} quotes={new Map(data.quotes.map((q) => [q.id, q]))} meetings={meetingsOf(data)} />
     </Frame>
   );
 }

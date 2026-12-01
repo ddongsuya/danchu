@@ -4,6 +4,8 @@ import { byDay } from "@/lib/crm-deals";
 import { FEED_KINDS, FEED_PERIODS, buildFeed, feedCounts, filterFeed, type FeedItem, type FeedKind, type FeedQuery } from "@/lib/crm-feed";
 import { dLabel, hmKst, personLabel, ymdKst } from "@/lib/crm-shape";
 import { dayHead } from "./DealView";
+import { quotedWa } from "@/lib/cro-due";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { qs } from "./opts";
 import type { CrmCtx } from "./ctx";
 import "./crm.css";
@@ -18,17 +20,19 @@ const FEED_MAX = 200;
  * 거르기는 주소(?k= 종류, co= 고객사, p= 담당자, o= 우리 담당, d= 기간, q= 찾기). 줄을 누르면 안건(없으면 고객사)으로 간다.
  * 기록 남기기는 같은 주소의 ?new=1 (안건에서 오면 ?deal=).
  */
-export function ActivityView({ c, q }: { c: CrmCtx; q: FeedQuery }) {
+export function ActivityView({ c, q, sel = "" }: { c: CrmCtx; q: FeedQuery; sel?: string }) {
   const { data, paths, now, me } = c;
   const all = buildFeed({ ...data, danchu: c.danchu });
   const scoped = filterFeed(all, { ...q, k: "" }, now);
   const counts = feedCounts(scoped);
   const rows = q.k ? scoped.filter((x) => x.kind === q.k) : scoped;
   const shown = rows.slice(0, FEED_MAX);
-  const link = (p: Partial<FeedQuery>) => {
+  const link = (p: Partial<FeedQuery>, s: string | null = null) => {
     const v = { ...q, ...p };
-    return qs(paths.log, { k: v.k || null, co: v.co || null, p: v.p || null, o: v.o || null, d: v.d === "30" ? null : v.d, q: v.q || null });
+    return qs(paths.log, { k: v.k || null, co: v.co || null, p: v.p || null, o: v.o || null, d: v.d === "30" ? null : v.d, q: v.q || null, sel: s });
   };
+  // 오른쪽 상세 (시안 c-activity): 고른 줄, 없으면 맨 위 줄 (휴대폰은 고른 때만 목록 위에)
+  const cur = shown.find((x) => x.key === sel) ?? shown[0] ?? null;
   const co = q.co ? data.companies.find((x) => x.id === q.co) ?? null : null;
   const coContacts = co ? data.contacts.filter((x) => x.company_id === co.id) : [];
   const person = q.p ? data.contacts.find((x) => x.id === q.p) ?? null : null;
@@ -45,15 +49,14 @@ export function ActivityView({ c, q }: { c: CrmCtx; q: FeedQuery }) {
           <p className="cx-ph__sub">{FEED_PERIODS[q.d]} <b className="tnum">{scoped.length}건</b> · 남은 할 일·일정 <b className="tnum">{open}건</b> · 첨부 <b className="tnum">{withFiles}건</b></p>
         </div>
         <div className="cx-ph__acts">
-          <Link href={paths.calendar} className="b2 bsm"><CalendarBlank size={16} aria-hidden="true" />캘린더</Link>
-          <Link href={`${paths.log}?new=1`} className="b1 bsm"><Plus size={16} aria-hidden="true" />기록 남기기</Link>
+          <Link href={`${paths.log}?new=1`} className="b1 bsm"><Plus size={16} aria-hidden="true" />기록 추가</Link>
         </div>
       </header>
 
       <div className="cx-filters">
         <nav className="cx-seg" aria-label="누구 활동">
           <Link href={link({ o: "" })} aria-current={q.o !== me ? "true" : undefined}>전체</Link>
-          <Link href={link({ o: me })} aria-current={q.o === me ? "true" : undefined}>내 활동</Link>
+          <Link href={link({ o: me })} aria-current={q.o === me ? "true" : undefined}>내 기록</Link>
         </nav>
         <details className="cx-dd">
           <summary>{co?.name ?? "고객사"}<CaretDown size={14} aria-hidden="true" /></summary>
@@ -93,29 +96,33 @@ export function ActivityView({ c, q }: { c: CrmCtx; q: FeedQuery }) {
       </nav>
 
       {shown.length ? (
+        <div className="cx-act__split" data-sel={sel ? "1" : "0"}>
         <div className="cx-grp cx-feedwrap">
           {byDay(shown).map((g) => (
             <section key={g.day} aria-label={dayHead(g.day, now)}>
               <h2 className="cx-tl__day">{dayHead(g.day, now)}{g.day > ymdKst(new Date(now)) && <span className="cx-muted"> · 예정</span>}</h2>
               <ol className="cx-feed">
-                {g.items.map((x) => <FeedRow key={x.key} x={x} href={href(x)} owner={x.owner ? mem.get(x.owner) ?? null : null} now={now} />)}
+                {g.items.map((x) => <FeedRow key={x.key} x={x} href={link({}, x.key)} on={cur?.key === x.key} owner={x.owner ? mem.get(x.owner) ?? null : null} now={now} />)}
               </ol>
             </section>
           ))}
           {rows.length > FEED_MAX && <p className="cx-cap">최근 {FEED_MAX}건까지 보여요. 기간이나 고객사로 좁혀 주세요.</p>}
         </div>
-      ) : all.length ? <p className="cx-none">조건에 맞는 기록이 없어요</p> : (
-        <section className="cx-empty">
-          <h2>아직 기록이 없어요</h2>
-          <div className="cx-ph__acts"><Link className="b1 bsm" href={`${paths.log}?new=1`}>기록 남기기</Link></div>
-        </section>
-      )}
-      <Link href={`${paths.log}?new=1`} className="b1 cx-mfab only-narrow">기록 남기기</Link>
+        {cur && <FeedDetail x={cur} href={href(cur)} record={cur.key.startsWith("a") ? `${paths.log}/${cur.key.slice(1)}` : null} owner={cur.owner ? mem.get(cur.owner) ?? null : null} />}
+        </div>
+      ) : !all.length ? (
+        <EmptyState kind="first" title="아직 기록이 없어요" action={<Link className="b1 bsm" href={`${paths.log}?new=1`}>기록 추가</Link>} />
+      ) : q.q ? (
+        <EmptyState kind="filtered" title={`${quotedWa(q.q)} 맞는 기록이 없어요`} action={<Link className="b2 bsm" href={link({ q: "" })}>검색 지우기</Link>} />
+      ) : q.k ? (
+        <EmptyState kind="filtered" title={`이 기간에 ${FEED_KINDS[q.k]} 기록이 없어요`} action={<Link className="b2 bsm" href={link({ k: "" })}>필터 지우기</Link>} />
+      ) : <EmptyState kind="filtered" title="조건에 맞는 기록이 없어요" clearHref={paths.log} />}
+      <Link href={`${paths.log}?new=1`} className="b1 cx-mfab only-narrow">기록 추가</Link>
     </div>
   );
 }
 
-function FeedRow({ x, href, owner, now }: { x: FeedItem; href: string | null; owner: string | null; now: number }) {
+function FeedRow({ x, href, on, owner, now }: { x: FeedItem; href: string | null; on: boolean; owner: string | null; now: number }) {
   const I = x.kind === "danchu" ? null : ICON[x.kind];
   const due = x.kind === "task" && !x.done && x.allDay ? dLabel(ymdKst(x.at), now) : null;
   const inner = (
@@ -139,5 +146,24 @@ function FeedRow({ x, href, owner, now }: { x: FeedItem; href: string | null; ow
       </span>
     </>
   );
-  return <li className="cx-feed__row" data-k={x.kind} data-done={x.done ? "1" : "0"}>{href ? <Link href={href} className="cx-feed__a">{inner}</Link> : <div className="cx-feed__a">{inner}</div>}</li>;
+  return <li className="cx-feed__row" data-k={x.kind} data-done={x.done ? "1" : "0"} data-on={on ? "1" : "0"}>{href ? <Link href={href} className="cx-feed__a" scroll={false} aria-current={on ? "true" : undefined}>{inner}</Link> : <div className="cx-feed__a">{inner}</div>}</li>;
+}
+
+/** 고른 줄의 상세 (시안 c-activity 오른쪽 칸). 기록이면 기록 열기(미팅 기록 화면), 아니면 안건·고객사·캘린더 */
+function FeedDetail({ x, href, record, owner }: { x: FeedItem; href: string | null; record: string | null; owner: string | null }) {
+  const go = record ?? href;
+  return (
+    <aside className="cx-panel cx-act__side" aria-label="고른 기록">
+      <h2>{FEED_KINDS[x.kind]}{x.company ? ` · ${x.company}` : ""}</h2>
+      <dl className="cx-props">
+        <div><dt>일시</dt><dd className="tnum">{ymdKst(x.at).slice(5)}{x.allDay ? "" : ` ${hmKst(x.at)}`}</dd></div>
+        <div><dt>내용</dt><dd>{x.title}</dd></div>
+        {x.people.length > 0 && <div><dt>{x.kind === "meeting" || x.kind === "event" ? "참석" : "담당자"}</dt><dd>{[...x.people, owner ?? ""].filter(Boolean).join(", ")}</dd></div>}
+        {x.sub && <div><dt>{record ? "안건" : "관련"}</dt><dd>{x.sub}</dd></div>}
+        {record && <div><dt>회의록</dt><dd>{[x.body ? "작성함" : "없음", x.files ? `${x.audio ? "녹음 포함 " : ""}첨부 ${x.files}개` : ""].filter(Boolean).join(" · ")}</dd></div>}
+      </dl>
+      {x.body && !record && <p className="cx-pre cx-small">{x.body}</p>}
+      {go && <div className="crm-acts"><Link href={go} className="b1 bsm">{record ? "기록 열기" : "열기"}</Link></div>}
+    </aside>
+  );
 }

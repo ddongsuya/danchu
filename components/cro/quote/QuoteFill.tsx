@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { saveStatus } from "@/lib/cro-due";
+import { OfflineBan, useLeaveGuard, useOnline } from "@/components/cro/leave-guard";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Plus, X } from "@phosphor-icons/react";
@@ -115,6 +116,10 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [saved]);
+  // 나가기 확인 · 연결 끊김 띠 (시안 c-doc-pd · c-doc-tox, 견적서 편집 c-doc 과 같은 문구)
+  useLeaveGuard({ dirty: !readOnly && saved !== "saved", what: "견적서", savedAt });
+  const online = useOnline();
+  const offBan = !readOnly && (saved === "failed" || !online) ? <OfflineBan savedAt={savedAt} onRetry={() => queue(head, data)} /> : null;
   // 질문이 바뀌면 맨 위부터 보이게
   useEffect(() => { bodyRef.current?.scrollTo({ top: 0 }); }, [step, at]);
 
@@ -176,11 +181,11 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
           <Link className="qf__x" href="/cro/docs" aria-label="닫기"><X size={20} aria-hidden="true" /></Link>
           <span className="qf__t">{head.title}</span>
           <span role="status" className="qf__sv" data-s={saved}>{readOnly ? "읽기 전용" : saveStatus(saved, savedAt)}</span>
-          {saved === "failed" && <button type="button" className="b2 bsm" onClick={() => queue(head, data)}>다시 연결</button>}
           <span className="qf__sp" />
           {head.id && <Link className="qf__lk qf__pc" href={`/cro/docs/${head.id}`}>문서에서 직접 고치기</Link>}
           <button type="button" className="b2 bsm" onClick={back}>이전</button>
         </header>
+        {offBan}
         <div className="qf__wide">
           <PdReflect key={cur.uid} head={head} t={cur} book={book} readOnly={readOnly} set={(p) => setTest(cur.uid, p)} onNext={() => void next()} onPreview={() => setPv(true)} nextLabel={last ? "견적서 만들기" : "다음 시험"} />
         </div>
@@ -382,11 +387,11 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
         <Link className="qf__x" href="/cro/docs" aria-label="닫기"><X size={20} aria-hidden="true" /></Link>
         <span className="qf__t">{isNew ? "새 견적서" : head.title}</span>
         <span role="status" className="qf__sv" data-s={saved}>{savedLabel}</span>
-        {saved === "failed" && <button type="button" className="b2 bsm" onClick={() => queue(head, data)}>다시 연결</button>}
         <span className="qf__sp" />
         {head.id && <Link className="qf__lk qf__pc" href={`/cro/docs/${head.id}`}>문서에서 직접 고치기</Link>}
         <button type="button" className="qf__lk qf__m" aria-pressed={peek} onClick={() => setPeek((v) => !v)}>{peek ? "질문으로" : "미리보기"}</button>
       </header>
+      {offBan}
 
       <div className="qf__split" data-peek={peek ? "1" : undefined}>
         <section className="qf__ask" aria-labelledby="qf-h">

@@ -41,7 +41,7 @@ export function intakeHref(q: IntakeQuery, patch: Partial<IntakeQuery>): string 
 
 const daysSince = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 864e5));
 
-export function IntakeBoard({ list, hasMore, query, counts, stuck, failed = false }: { list: RfqSummary[]; hasMore: boolean; query: IntakeQuery; counts: { stuck: number; live: number; won: number; all: number; byStatus: Record<string, number> }; stuck: Map<string, Stuck[]>; failed?: boolean }) {
+export function IntakeBoard({ list, hasMore, query, counts, stuck, failed = false, reportDue }: { list: RfqSummary[]; hasMore: boolean; query: IntakeQuery; counts: { stuck: number; live: number; won: number; all: number; byStatus: Record<string, number> }; stuck: Map<string, Stuck[]>; failed?: boolean; /** 선정 요청의 계약 보고 기한 "M월 D일" (보고 전) */ reportDue?: Map<string, string> }) {
   const active = list.find((r) => r.rfq_no === query.sel) ?? list[0] ?? null;
   const why = (r: RfqSummary) => stuck.get(r.rfq_no) ?? [];
   return (
@@ -100,7 +100,7 @@ export function IntakeBoard({ list, hasMore, query, counts, stuck, failed = fals
                       <td className="bd-tt">{testNamesOf(r.payload as Values) || r.substance}</td>
                       <td className="r tnum">{r.sent}곳</td>
                       <td className="r tnum">{r.joined}곳</td>
-                      <td>{w.length ? <span className={`bd-pill ${w.some((x) => x.kind === "no_join") ? "bd-pill--b" : "bd-pill--w"}`}>{w[0].label}{w.length > 1 ? ` 외 ${w.length - 1}` : ""}</span> : <span className="bd-pill bd-pill--o">{statusLabel(r.status, r.outcome)}</span>}</td>
+                      <td>{w.length ? <span className={`bd-pill ${w.some((x) => x.kind === "no_join") ? "bd-pill--b" : "bd-pill--w"}`}>{w[0].label}{w.length > 1 ? ` 외 ${w.length - 1}` : ""}</span> : <span className="bd-pill bd-pill--o">{statusLabel(r.status, r.outcome)}{reportDue?.get(r.rfq_no) ? ` · 보고 기한 ${reportDue.get(r.rfq_no)}` : ""}</span>}</td>
                       <td className="r tnum">{days}일</td>
                     </tr>
                   );
