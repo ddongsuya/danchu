@@ -490,7 +490,27 @@ function TestEdit({ t, idx, count, head, style, set, onRemove, onMove, pageNo, t
         </ul>
       ) : <p className="qed__muted">시험 목록에 표준가에 든 항목이 없어요.</p>}
       {!readOnly && <EvalAdder onAdd={(name) => set({ evals: [...t.evals, { name, on: true, base: true }] })} />}
-      {!readOnly && <RuleAdder onAdd={(r) => set(r.kind === "flat" ? { rates: [...t.rates, r], evals: [...t.evals, { name: r.label, on: true, base: false, rateId: r.id }] } : { rates: [...t.rates, r], qty: { ...t.qty, [r.id]: 1 } })} />}
+      {!readOnly && (
+        <RuleAdder
+          canSave={!!t.catalogId && !!t.itemKey}
+          onAdd={async (a) => {
+            if (a.kind === "extra" && a.extra) { set({ extras: [...t.extras, a.extra] }); return null; }
+            const r = a.rate!;
+            if (a.toCatalog) {
+              // 시험 목록의 추가 비용 단가에 더한다: 지금 저장된 단가를 읽고 끝에 붙인다 (다른 사람이 고친 단가를 덮지 않게)
+              try {
+                const cur = await fetch(`/api/cro/rates?itemKey=${encodeURIComponent(t.itemKey)}`).then((x) => (x.ok ? x.json() : Promise.reject(new Error("read"))));
+                const res = await fetch("/api/cro/rates", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemKey: t.itemKey, prices: [], rates: [...((cur as { rates?: Rate[] }).rates ?? []), r] }) });
+                if (!res.ok) { const j = (await res.json().catch(() => ({}))) as { error?: string }; return j.error ?? "시험 목록에 저장하지 못했어요. 이 견적에만 넣으려면 적용 범위를 바꿔 주세요."; }
+              } catch {
+                return "시험 목록에 저장하지 못했어요. 이 견적에만 넣으려면 적용 범위를 바꿔 주세요.";
+              }
+            }
+            set(r.kind === "flat" ? { rates: [...t.rates, r], evals: [...t.evals, { name: r.label, on: true, base: false, rateId: r.id }] } : { rates: [...t.rates, r], qty: { ...t.qty, [r.id]: a.qty ?? 1 } });
+            return null;
+          }}
+        />
+      )}
 
       {qtyRates.length > 0 && (
         <>
@@ -551,44 +571,95 @@ function dropRule(t: DocTest, id: string): Partial<DocTest> {
 }
 
 /**
- * 이 견적서에만 쓰는 단가 규칙 (2026-11-26 시안 v7 "규칙 추가"). 시험 목록의 가감 단가에 없는 변칙 조건을 금액과 함께 더한다.
- * 정액: 평가항목처럼 켜면 1회 더함. 수량: 아래 수량 항목에 단가 × 수량으로 계산 (빼려면 수량 앞에 -)
+ * 규칙 추가 (시안 v7 c-rule-new). 시험 목록의 가감 단가에 없는 변칙 조건을 금액과 함께 더하는 창.
+ * 수량 항목: 단가 × 수량 (빼려면 수량 앞에 -). 평가항목 추가: 켜면 1회 더함. 금액 직접 조정: 금액 줄 하나 (빼려면 -).
+ * "시험 목록 규칙에도 저장"은 수량 항목·평가항목만: 그 시험의 추가 비용 단가에 같은 규칙을 더해 다음 견적서부터 쓴다.
  */
-function RuleAdder({ onAdd }: { onAdd: (r: Rate) => void }) {
+type RuleKind = "qty" | "flat" | "extra";
+const RULE_UNITS = ["군", "마리", "시점", "회", "검체", "시험"];
+export type RuleAdd = { kind: RuleKind; rate?: Rate; qty?: number; extra?: { id: string; label: string; amount: number }; toCatalog: boolean };
+function RuleAdder({ onAdd, canSave }: { onAdd: (r: RuleAdd) => Promise<string | null>; canSave: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [kind, setKind] = useState<RuleKind>("qty");
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<"flat" | "qty">("flat");
-  const [unit, setUnit] = useState("");
+  const [unit, setUnit] = useState("군");
   const [add, setAdd] = useState("");
+  const [qty, setQty] = useState("1");
+  const [toCatalog, setToCatalog] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const neg = add.trim().startsWith("-");
   const won = Number(digits(add) || 0);
-  const ok = name.trim().length > 0 && won > 0;
-  const submit = () => {
-    if (!ok) return;
+  const q = Number(digits(qty) || 0) * (qty.trim().startsWith("-") ? -1 : 1);
+  const ok = name.trim().length > 0 && won > 0 && (kind !== "qty" || q !== 0);
+  const reset = () => { setKind("qty"); setName(""); setUnit("군"); setAdd(""); setQty("1"); setToCatalog(false); setErr(""); };
+  const submit = async () => {
+    if (!ok || busy) return;
     const label = name.trim().slice(0, 60);
-    onAdd({ id: uid(OWN_RULE), kind, label, unit: kind === "qty" ? unit.trim().slice(0, 12) || "회" : "시험", add: won, deduct: null, shown: label });
-    setName(""); setUnit(""); setAdd("");
+    const save = toCatalog && canSave && kind !== "extra";
+    const id = uid(save ? "r" : OWN_RULE);
+    const r: RuleAdd = kind === "extra"
+      ? { kind, extra: { id: uid("e"), label, amount: neg ? -won : won }, toCatalog: false }
+      : { kind, rate: { id, kind, label, unit: kind === "qty" ? unit : "시험", add: won, deduct: null, shown: label }, qty: kind === "qty" ? q : undefined, toCatalog: save };
+    setBusy(true);
+    setErr("");
+    const e = await onAdd(r);
+    setBusy(false);
+    if (e) return setErr(e);
+    ref.current?.close();
   };
   return (
-    <div className="qed__ruleadd" role="group" aria-label="단가 규칙 추가">
-      <span className="qed__rulehd">단가 규칙 추가 <small>이 견적서에만</small></span>
-      <label className="qed__fl qed__fl--sel">종류
-        <select className="qed__in qed__sel" value={kind} onChange={(e) => setKind(e.target.value === "qty" ? "qty" : "flat")}>
-          <option value="flat">정액 (1회)</option>
-          <option value="qty">수량 × 단가</option>
-        </select>
-      </label>
-      <label className="qed__fl qed__fl--name">이름
-        <input className="qed__in" value={name} placeholder="안과 검사 추가" onChange={(e) => setName(e.target.value)} />
-      </label>
-      {kind === "qty" && (
-        <label className="qed__fl qed__fl--unit">단위
-          <input className="qed__in qed__unit" value={unit} placeholder="시점" onChange={(e) => setUnit(e.target.value)} />
-        </label>
-      )}
-      <label className="qed__fl qed__fl--amt">{kind === "qty" ? "단가 (원)" : "금액 (원)"}
-        <input className="qed__num" inputMode="numeric" value={add ? n(won) : ""} onChange={(e) => setAdd(e.target.value)} />
-      </label>
-      <button type="button" className="btxt" disabled={!ok} onClick={submit}>추가</button>
-    </div>
+    <>
+      <button type="button" className="btxt qed__addline" onClick={() => { reset(); ref.current?.showModal(); }}><Plus size={14} aria-hidden="true" /> 규칙 추가</button>
+      <dialog ref={ref} className="qed__dlg qed__ruledlg" aria-labelledby="qed-rule-title">
+        <form method="dialog" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+          <div className="qed__dlghead">
+            <h2 id="qed-rule-title">규칙 추가</h2>
+            <button type="button" className="qed__x" aria-label="닫기" onClick={() => ref.current?.close()}><X size={18} /></button>
+          </div>
+          <div className="qed__ruleform">
+            <fieldset className="qed__rf qed__rf--full">
+              <legend>종류</legend>
+              <div className="chips">
+                {([["qty", "수량 항목"], ["flat", "평가항목 추가"], ["extra", "금액 직접 조정"]] as const).map(([k, l]) => (
+                  <label key={k} className="chip" data-on={kind === k ? "1" : "0"}><input type="radio" name="qed-rule-kind" className="sr-only" checked={kind === k} onChange={() => setKind(k)} />{l}</label>
+                ))}
+              </div>
+            </fieldset>
+            <label className="qed__rf">항목 이름
+              <input className="inp" value={name} maxLength={60} placeholder={kind === "extra" ? "예: 시험물질 분석 별도" : kind === "flat" ? "예: 안과 검사" : "예: 조직병리 범위 확대"} onChange={(e) => setName(e.target.value)} />
+            </label>
+            {kind === "qty" && (
+              <label className="qed__rf">단위
+                <select className="inp" value={unit} onChange={(e) => setUnit(e.target.value)}>{RULE_UNITS.map((u) => <option key={u}>{u}</option>)}</select>
+              </label>
+            )}
+            <label className="qed__rf">{kind === "qty" ? "단가 (원)" : "금액 (원)"}
+              <input className="inp tnum" inputMode="numeric" value={add ? `${kind === "extra" && neg ? "-" : ""}${n(won)}` : ""} placeholder={kind === "extra" ? "빼려면 앞에 -" : "0"} onChange={(e) => setAdd(e.target.value.slice(0, 16))} />
+            </label>
+            {kind === "qty" && (
+              <label className="qed__rf">수량
+                <input className="inp tnum" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^\d-]/g, "").slice(0, 5))} />
+              </label>
+            )}
+            {kind !== "extra" && canSave && (
+              <fieldset className="qed__rf qed__rf--full">
+                <legend>적용 범위</legend>
+                <div className="chips">
+                  <label className="chip" data-on={!toCatalog ? "1" : "0"}><input type="radio" name="qed-rule-scope" className="sr-only" checked={!toCatalog} onChange={() => setToCatalog(false)} />이 견적만</label>
+                  <label className="chip" data-on={toCatalog ? "1" : "0"}><input type="radio" name="qed-rule-scope" className="sr-only" checked={toCatalog} onChange={() => setToCatalog(true)} />시험 목록 규칙에도 저장</label>
+                </div>
+              </fieldset>
+            )}
+            {err && <p className="fld__err qed__rf--full" role="alert">{err}</p>}
+          </div>
+          <div className="qed__dlgfoot">
+            <button type="button" className="b2" onClick={() => ref.current?.close()}>취소</button>
+            <button type="submit" className="b1" disabled={!ok || busy}>{busy ? "추가하는 중" : "추가"}</button>
+          </div>
+        </form>
+      </dialog>
+    </>
   );
 }
 
