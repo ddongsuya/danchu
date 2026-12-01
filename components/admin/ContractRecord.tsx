@@ -62,7 +62,8 @@ export function ContractRecord({ awardId, status, reported, today, minDate, note
     let message = "";
     const ok = await confirm({
       title: reported ? "체결 정보를 정정할까요?" : "계약 결과를 기록할까요?",
-      body: mode === "signed" ? "기록하면 의뢰자에게 계약 내용 확인 요청이 갑니다." : `기록하면 계약 상태가 ${TO_LABEL[mode]} 바뀝니다.`,
+      // 미체결은 성사 수수료가 붙지 않는다는 것까지 알린다 (시안 v7 a-r-contract 확인창, lib/billing expected)
+      body: mode === "signed" ? "기록하면 의뢰자에게 계약 내용 확인 요청이 갑니다." : mode === "not_signed" ? "기록하면 계약 상태가 미체결로 바뀌고, 이 선정의 성사 수수료는 0원입니다." : `기록하면 계약 상태가 ${TO_LABEL[mode]} 바뀝니다.`,
       confirmLabel: "계약 기록",
       pendingLabel: "기록하는 중",
       action: async () => {

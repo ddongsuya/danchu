@@ -9,6 +9,7 @@ import { planOptInTransition } from "@/lib/opt-in-transition";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { todaySeoul } from "@/lib/format";
 import { captureError } from "@/lib/observe";
+import { contractReportDue } from "@/lib/contract-reminder";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   const rows = got?.list ?? [];
   const list = tab === "stuck" ? [...rows].sort((a, b) => (age.get(b.rfq_no) ?? 0) - (age.get(a.rfq_no) ?? 0)) : rows;
   const hasMore = got?.hasMore ?? false;
+  const due = await reportDue(list.filter((r) => r.status === "selected" || r.status === "contracting").map((r) => r.id), list);
   const transition = schema.ok ? await transitionRows() : [];
   const missingEnv = missingProdEnv();
   const noSentry = process.env.NODE_ENV === "production" && !sentryEnabled();
@@ -55,9 +57,19 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         </div>
       )}
       {transition.length > 0 && <div style={{ margin: "16px 24px 0" }}><OptInTransition rows={transition} /></div>}
-      <IntakeBoard list={list} hasMore={hasMore} query={query} counts={tabCounts} stuck={new Map(stuck.map((r) => [r.rfq_no, r.reasons]))} failed={failed} />
+      <IntakeBoard list={list} hasMore={hasMore} query={query} counts={tabCounts} stuck={new Map(stuck.map((r) => [r.rfq_no, r.reasons]))} failed={failed} due={due} />
     </>
   );
+}
+
+/** 선정됐는데 기관 계약 보고가 아직 없는 요청의 보고 기한 (시안 v7 a-intake 선정 탭). 읽지 못하면 비운다 */
+async function reportDue(ids: string[], list: { id: string; rfq_no: string }[]): Promise<Map<string, string>> {
+  const sb = getSupabaseAdmin();
+  if (!sb || ids.length === 0) return new Map();
+  const { data, error } = await sb.from("rfq_awards").select("rfq_id, awarded_at, contract_reported_at").in("rfq_id", ids);
+  if (error) { captureError(error, "admin:intake-due"); return new Map(); }
+  const no = new Map(list.map((r) => [r.id, r.rfq_no]));
+  return new Map((data ?? []).filter((a) => !a.contract_reported_at && no.has(a.rfq_id)).map((a) => [no.get(a.rfq_id) as string, contractReportDue(a.awarded_at)]));
 }
 
 /** 참여 선택형 전환이 남은 열린 요청 (0023 적용 뒤 한 번 실행, lib/opt-in-transition.ts). 읽지 못하면 카드를 숨기고 오류만 남긴다 */

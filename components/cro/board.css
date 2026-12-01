@@ -76,6 +76,7 @@
 .bd-pill--b { background: var(--ink); color: var(--white); }
 .bd-pill--w { background: var(--dash); color: var(--ink); }
 .bd-pill--o { box-shadow: inset 0 0 0 1px var(--muted); color: var(--ink); }
+.bd-due { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
 
 /* 오른쪽 상세 칸 */
 .bd-r { border-left: 1px solid var(--card-line); padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }

@@ -41,7 +41,7 @@ export function intakeHref(q: IntakeQuery, patch: Partial<IntakeQuery>): string 
 
 const daysSince = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 864e5));
 
-export function IntakeBoard({ list, hasMore, query, counts, stuck, failed = false }: { list: RfqSummary[]; hasMore: boolean; query: IntakeQuery; counts: { stuck: number; live: number; won: number; all: number; byStatus: Record<string, number> }; stuck: Map<string, Stuck[]>; failed?: boolean }) {
+export function IntakeBoard({ list, hasMore, query, counts, stuck, failed = false, due = new Map() }: { list: RfqSummary[]; hasMore: boolean; query: IntakeQuery; counts: { stuck: number; live: number; won: number; all: number; byStatus: Record<string, number> }; stuck: Map<string, Stuck[]>; failed?: boolean; due?: Map<string, string> }) {
   const active = list.find((r) => r.rfq_no === query.sel) ?? list[0] ?? null;
   const why = (r: RfqSummary) => stuck.get(r.rfq_no) ?? [];
   return (
@@ -100,7 +100,7 @@ export function IntakeBoard({ list, hasMore, query, counts, stuck, failed = fals
                       <td className="bd-tt">{testNamesOf(r.payload as Values) || r.substance}</td>
                       <td className="r tnum">{r.sent}곳</td>
                       <td className="r tnum">{r.joined}곳</td>
-                      <td>{w.length ? <span className={`bd-pill ${w.some((x) => x.kind === "no_join") ? "bd-pill--b" : "bd-pill--w"}`}>{w[0].label}{w.length > 1 ? ` 외 ${w.length - 1}` : ""}</span> : <span className="bd-pill bd-pill--o">{statusLabel(r.status, r.outcome)}</span>}</td>
+                      <td>{w.length ? <span className={`bd-pill ${w.some((x) => x.kind === "no_join") ? "bd-pill--b" : "bd-pill--w"}`}>{w[0].label}{w.length > 1 ? ` 외 ${w.length - 1}` : ""}</span> : <span className="bd-pill bd-pill--o">{statusLabel(r.status, r.outcome)}</span>}{due.has(r.rfq_no) && <small className="bd-due tnum">{dueLabel(due.get(r.rfq_no) as string)}</small>}</td>
                       <td className="r tnum">{days}일</td>
                     </tr>
                   );
@@ -123,14 +123,21 @@ export function IntakeBoard({ list, hasMore, query, counts, stuck, failed = fals
             </ul>
             <Pager page={query.page} hasMore={hasMore} href={(p) => intakeHref(query, { page: p, sel: "" })} />
           </div>
-          <Side r={active} why={why(active)} />
+          <Side r={active} why={why(active)} due={due.get(active.rfq_no)} />
         </div>
       )}
     </div>
   );
 }
 
-function Side({ r, why }: { r: RfqSummary; why: Stuck[] }) {
+/** 기관 계약 보고 기한: "12-08 (D-7)" 또는 "12-08 (3일 지남)" */
+function dueLabel(iso: string): string {
+  const day = new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  const d = dday(day);
+  return `${md(day)} (${d.n < 0 ? `${-d.n}일 지남` : d.label})`;
+}
+
+function Side({ r, why, due }: { r: RfqSummary; why: Stuck[]; due?: string }) {
   const dd = r.reply_by ? dday(r.reply_by) : null;
   const props: [string, string][] = [
     ["의뢰자", r.company],
@@ -140,6 +147,7 @@ function Side({ r, why }: { r: RfqSummary; why: Stuck[] }) {
     ["요약 열람", `${r.opened}곳`],
     ["참여", participationLabel(r)],
     ["회신 기한", r.reply_by ? `${md(r.reply_by)}${dd && ["received", "distributed", "quoted"].includes(r.status) ? ` (${dd.n < 0 ? `${-dd.n}일 지남` : dd.label})` : ""}` : "-"],
+    ...(due ? [["계약 보고 기한", dueLabel(due)] as [string, string]] : []),
   ];
   const today = todaySeoul();
   const open = ["received", "distributed", "quoted"].includes(r.status) && !r.compared_at;
