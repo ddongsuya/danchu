@@ -74,12 +74,12 @@ export default async function Compare({ params }: { params: Promise<{ no: string
   const rows = [...rowMap.values()].sort((a, b) => a.seq - b.seq);
 
   // 2차 상세 견적 (0042): 요청한 기관의 열에 1차와 나란히 보인다
-  let detailFailed = false;
-  const detail = await loadDetail(rfq.id).catch((e) => {
-    detailFailed = true;
+  const detailGot = await loadDetail(rfq.id).then((d) => ({ d, failed: false }), (e) => {
     captureError(e, "compare.detail", { rfq: rfq.rfq_no });
-    return null;
+    return { d: null, failed: true };
   });
+  const detail = detailGot.d;
+  const detailFailed = detailGot.failed;
   // 선정하면 2차 회신이 닫힌다 (기관 화면 lib/detail-data 의 closed 와 같은 조건). 답하지 않은 기관을 "회신 대기"로 두지 않는다
   const detailClosed = !!rfq.selected_quote_id || ["selected", "contracting", "closed", "cancelled"].includes(rfq.status);
   // 기관 견적서 툴로 만든 견적서가 제출한 견적과 같은지 (패널의 "기관 견적서" 링크)

@@ -18,14 +18,15 @@ export type ReqThread = { no: string; substance: string; title?: string; categor
 /** /app/r/DC-2026-0001/... → DC-2026-0001 */
 /** 창으로 뜨는 주소 (app/app/@modal). 창이 떠 있는 동안 사이드바·제목·폭은 창 뒤 화면 기준 */
 const MODAL_PATHS = new Set(["/app/support", "/app/profile/delete"]);
-let lastBase: string | null = null;
+/** 브라우저에서만 쓰는 마지막 창 뒤 주소 (서버 렌더에서는 읽지도 쓰지도 않는다) */
+const lastBase = new Map<"p", string>();
 /** 지금 주소, 창이 떠 있으면 창을 연 화면의 주소. 주소로 바로 연 창 화면은 그 주소 그대로 */
 function useBasePath(): string {
   const p = usePathname();
   // 서버에서는 요청끼리 값을 나누면 안 되므로 늘 지금 주소
   if (typeof window === "undefined") return p;
-  if (!MODAL_PATHS.has(p)) { lastBase = p; return p; }
-  return lastBase ?? p;
+  if (!MODAL_PATHS.has(p)) { lastBase.set("p", p); return p; }
+  return lastBase.get("p") ?? p;
 }
 
 function currentNo(pathname: string): string | null {
