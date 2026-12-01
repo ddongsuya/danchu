@@ -148,3 +148,8 @@
   .cmp-wrap { overflow: visible; border: 0; }
   .cmp-t tr > :first-child { position: static; }
 }
+
+/* 일부만 불러오지 못한 기관 (시안 v7 "1곳만 불러오기 실패"). 그 칸만 표시하고 나머지는 그대로 */
+.cmp-fail, .qp-fail { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--error-bg); color: var(--error-fg); font-size: 14px; line-height: 1.5; }
+.cmp-fail .b2, .qp-fail .b2 { margin-left: auto; }
+.cmp-t thead small.cb-fail { color: var(--error-fg); }

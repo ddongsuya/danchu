@@ -165,8 +165,12 @@ async function insertDoc(orgId: string, userId: string | null, fields: { client:
   if (!sb) return { error: "저장소 미설정" };
   const today = todaySeoul();
   const prefix = `Q-${today.slice(2, 4)}${today.slice(5, 7)}-`;
-  const { data: nos } = await sb.from("cro_quote_docs").select("doc_no").eq("org_id", orgId).like("doc_no", `${prefix}%`);
-  const existing = (nos ?? []).map((x) => x.doc_no);
+  // 지운 견적서의 번호도 건너뛴다 (되살릴 때 같은 번호로 돌아오게)
+  const [{ data: nos }, { data: gone }] = await Promise.all([
+    sb.from("cro_quote_docs").select("doc_no").eq("org_id", orgId).like("doc_no", `${prefix}%`),
+    sb.from("cro_quote_doc_trash").select("doc_no").eq("org_id", orgId).like("doc_no", `${prefix}%`),
+  ]);
+  const existing = [...(nos ?? []), ...(gone ?? [])].map((x) => x.doc_no);
   const t = docTotals(fields.data);
   for (let attempt = 0; attempt < 5; attempt++) {
     const docNo = nextDocNo(today, existing);
@@ -413,11 +417,34 @@ export async function saveDoc(orgId: string, id: string, raw: unknown, opts: { i
   return { ok: true, updatedAt: row.updated_at };
 }
 
-export async function deleteDoc(orgId: string, id: string): Promise<boolean> {
+/** 지운 견적서로 옮긴다 (0053). 30일 동안 restoreDoc 으로 같은 번호로 되살릴 수 있다 */
+export async function deleteDoc(orgId: string, id: string, userId: string | null = null): Promise<boolean> {
   const sb = getSupabaseAdmin();
   if (!sb || !UUID.test(id)) return false;
-  const { error } = await sb.from("cro_quote_docs").delete().eq("id", id).eq("org_id", orgId);
-  return !error;
+  const { data, error } = await sb.rpc("trash_quote_doc", { p_org: orgId, p_id: id, p_user: userId });
+  return !error && (data as { ok?: boolean } | null)?.ok === true;
+}
+
+/** 지운 견적서를 되살린다. 그사이 같은 번호의 견적서가 생겼으면 되살리지 않는다 */
+export async function restoreDoc(orgId: string, id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const sb = getSupabaseAdmin();
+  if (!sb || !UUID.test(id)) return { ok: false, error: "되살릴 견적서를 찾지 못했어요." };
+  const { data, error } = await sb.rpc("restore_quote_doc", { p_org: orgId, p_id: id });
+  const r = data as { ok?: boolean; code?: string; doc_no?: string } | null;
+  if (!error && r?.ok) return { ok: true };
+  if (r?.code === "doc_no_taken") return { ok: false, error: `${r.doc_no} 번호를 다른 견적서가 쓰고 있어 되살리지 못했어요.` };
+  return { ok: false, error: "되살릴 견적서를 찾지 못했어요. 30일이 지나면 지워져요." };
+}
+
+export type TrashRow = { id: string; docNo: string; title: string; deletedAt: string };
+
+/** 지운 지 30일이 안 된 견적서 */
+export async function listTrash(orgId: string): Promise<TrashRow[]> {
+  const sb = getSupabaseAdmin();
+  if (!sb) return [];
+  const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const { data } = await sb.from("cro_quote_doc_trash").select("id, doc_no, title, deleted_at").eq("org_id", orgId).gte("deleted_at", since).order("deleted_at", { ascending: false }).limit(100);
+  return (data ?? []).map((r) => ({ id: r.id, docNo: r.doc_no, title: r.title, deletedAt: r.deleted_at }));
 }
 
 /**

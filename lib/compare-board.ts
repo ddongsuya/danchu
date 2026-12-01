@@ -57,7 +57,11 @@ export type CompareCol = {
   blocked?: string | null;
   /** 2차 상세 견적 (0042). 상세 견적을 요청한 기관만 */
   detail?: { status: DetailStatus; total: number | null; weeks: number | null; note: string | null; items: DetailReplyItem[]; at?: string | null } | null;
+  /** 이 기관 열에서 불러오지 못한 부분 (시안 v7 "1곳만 불러오기 실패"). 예: GLP 인증, 2차 회신, 기관 견적서. 나머지 칸은 그대로 보인다 */
+  failed?: string[];
 };
+/** 불러오지 못한 부분 이름 (페이지와 표·패널이 같이 쓴다) */
+export const FAIL = { glp: "GLP 인증", detail: "2차 회신", doc: "기관 견적서" } as const;
 export type CompareRowDef = { seq: number; name: string; category: string };
 
 export type SortKey = "default" | "total" | "final" | "start";
@@ -129,7 +133,7 @@ export const CONDS: Cond[] = [
   { label: "최종보고서 제출", val: (c) => (c.final != null ? `${c.finalReport ?? c.final}주차` : c.weeks ? `${c.weeks}주` : "미입력"), sub: (c) => (c.final != null && c.finalReport != null && c.final > c.finalReport ? `번역 포함 ${c.final}주차` : null) },
   { label: "별도 비용", val: (c) => c.note?.trim() || "기재 없음" },
   ...INCL_KEYS.map((k): Cond => ({ label: k, val: (c) => (c.includes.includes(k) ? "포함" : "미포함") })),
-  { label: "GLP", val: (c) => c.glp.join(", ") || "등록 정보 없음", sub: (c) => (c.glpMissing.length ? `확인 필요 ${c.glpMissing.join(", ")}` : null) },
+  { label: "GLP", val: (c) => (c.failed?.includes(FAIL.glp) ? "불러오지 못함" : c.glp.join(", ") || "등록 정보 없음"), sub: (c) => (!c.failed?.includes(FAIL.glp) && c.glpMissing.length ? `확인 필요 ${c.glpMissing.join(", ")}` : null) },
   { label: "결제 조건", val: (c) => payTerms(c.pay) || "기재 없음" },
   { label: "견적 유효기간", val: (c) => (c.valid ? md(c.valid) : "기관 확인") },
 ];

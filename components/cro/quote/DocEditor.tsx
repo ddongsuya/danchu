@@ -12,6 +12,7 @@ import {
 } from "@/lib/quote-doc";
 import type { CatalogRow } from "@/lib/catalog";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/components/ui/Toast";
 import { KindTab, OrigBox, kindTabs, type KTab } from "./KindQ";
 import { PD_PAGES, PdCover, PdDetailPage, PdEvalPage, PdQuotePage, pdDocTest } from "./PdPages";
 import { COND_LABEL, Cover, DetailPage, GuidePage, Logo, brandVars, QuotePage, SchedulePage, condLine, guidePages, pageCount, pageKeys, type PageKey } from "./DocPages";
@@ -712,13 +713,23 @@ function DocMenu({ id, onDone }: { id: string; onDone: (href: string) => void })
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const confirm = useConfirm();
+  const toast = useToast();
+  // 지운 견적서는 30일 보관 (0053). 토스트의 실행 취소나 견적서 목록의 "지운 견적서"에서 되살린다
+  const undo = async () => {
+    const r = await fetch(`/api/cro/docs/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "restore" }) }).catch(() => null);
+    const d = (await r?.json().catch(() => ({}))) as { error?: string } | undefined;
+    if (!r?.ok) return toast(d?.error || "견적서를 되살리지 못했어요. 견적서 목록의 지운 견적서에서 다시 시도해 주세요.", { tone: "error" });
+    toast("견적서를 되살렸어요");
+    onDone(`/cro/docs/${id}`);
+  };
   const act = async (action: "copy" | "delete") => {
-    if (action === "delete" && !(await confirm({ title: "이 견적서를 삭제할까요?", body: "삭제하면 되돌릴 수 없습니다.", confirmLabel: "삭제", danger: true }))) return;
+    if (action === "delete" && !(await confirm({ title: "이 견적서를 삭제할까요?", body: "삭제한 견적서는 30일 동안 되살릴 수 있습니다.", confirmLabel: "삭제", danger: true }))) return;
     setBusy(true); setErr("");
     const r = await fetch(`/api/cro/docs/${id}`, { method: action === "delete" ? "DELETE" : "POST", headers: { "Content-Type": "application/json" }, body: action === "copy" ? JSON.stringify({ action: "copy" }) : undefined }).catch(() => null);
     const d = (await r?.json().catch(() => ({}))) as { id?: string; error?: string } | undefined;
     setBusy(false);
     if (!r?.ok) return setErr(d?.error || "처리하지 못했어요.");
+    if (action === "delete") toast("견적서를 삭제했어요", { undo: () => void undo() });
     onDone(action === "copy" && d?.id ? `/cro/docs/${d.id}` : "/cro/docs");
   };
   return (

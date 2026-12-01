@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { sessionOrNull } from "@/lib/auth";
-import { copyDoc, deleteDoc, loadDoc, saveDoc } from "@/lib/quote-doc-db";
+import { copyDoc, deleteDoc, loadDoc, restoreDoc, saveDoc } from "@/lib/quote-doc-db";
 import { featureError } from "@/lib/plan-usage";
 
 export const runtime = "nodejs";
@@ -36,21 +36,25 @@ export async function PUT(req: Request, { params }: Ctx) {
   return NextResponse.json({ ok: true, updatedAt: r.updatedAt });
 }
 
-/** POST { action: "copy" } — 복제. { action: "round2" } — 같은 요청·안건에 이어 붙는 2차 견적서 (시안 v7) */
+/** POST { action: "copy" } — 복제. { action: "round2" } — 같은 요청·안건에 이어 붙는 2차 견적서 (시안 v7). { action: "restore" } — 지운 견적서 되살리기 (0053) */
 export async function POST(req: Request, { params }: Ctx) {
   const o = await org();
   if (!o) return denied();
   const b = (await req.json().catch(() => ({}))) as { action?: unknown };
+  if (b.action === "restore") {
+    const r = await restoreDoc(o.orgId, (await params).id);
+    return r.ok ? NextResponse.json({ ok: true, id: (await params).id }) : NextResponse.json({ error: r.error }, { status: 409 });
+  }
   if (b.action !== "copy" && b.action !== "round2") return NextResponse.json({ error: "알 수 없는 요청이에요." }, { status: 400 });
   const r = await copyDoc(o.orgId, o.s.userId, (await params).id, b.action === "round2");
   if (!r.id) return NextResponse.json({ error: r.error }, { status: 500 });
   return NextResponse.json({ ok: true, id: r.id });
 }
 
-/** DELETE — 삭제 */
+/** DELETE — 지운 견적서로 옮김 (30일 동안 되살릴 수 있음, 0053) */
 export async function DELETE(_req: Request, { params }: Ctx) {
   const o = await org();
   if (!o) return denied();
-  const ok = await deleteDoc(o.orgId, (await params).id);
+  const ok = await deleteDoc(o.orgId, (await params).id, o.s.userId);
   return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "삭제하지 못했어요." }, { status: 500 });
 }

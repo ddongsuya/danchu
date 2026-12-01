@@ -25,6 +25,7 @@ import { captureError } from "@/lib/observe";
 import { hasSchedule } from "@/lib/quote-schedule";
 import { loadDetail } from "@/lib/detail-data";
 import { arrivalOrder, inclOf } from "@/lib/compare-view";
+import { FAIL } from "@/lib/compare-board";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +62,10 @@ export default async function Compare({ params }: { params: Promise<{ no: string
   const quotes = arrivalOrder(d.quotes);
   const orgIds = quotes.map((q) => q.cro_org_id).filter((x): x is string => !!x);
   const sb = getSupabaseAdmin()!;
-  const { data: orgs } = orgIds.length ? await sb.from("cro_orgs").select("id, glp_certs, aaalac").in("id", orgIds) : { data: [] };
+  // 기관 정보·2차 회신·견적서 중 하나를 못 불러와도 표 전체를 막지 않는다. 그 칸만 "불러오지 못함" + 다시 시도 (시안 v7)
+  const orgRes = orgIds.length ? await sb.from("cro_orgs").select("id, glp_certs, aaalac").in("id", orgIds) : { data: [], error: null };
+  const orgs = orgRes.data;
+  if (orgRes.error) captureError(orgRes.error, "compare.orgs", { rfq: rfq.rfq_no });
   const certsOf = new Map((orgs ?? []).map((o) => [o.id as string, (o.glp_certs ?? []) as string[]]));
   const authorities = Array.isArray(rfq.payload.authority) ? (rfq.payload.authority as string[]) : [];
   // 행은 첫 견적이 아니라 모든 견적의 항목 합집합 (어느 기관이 항목을 빠뜨려도 행이 사라지지 않게)
@@ -70,11 +74,16 @@ export default async function Compare({ params }: { params: Promise<{ no: string
   const rows = [...rowMap.values()].sort((a, b) => a.seq - b.seq);
 
   // 2차 상세 견적 (0042): 요청한 기관의 열에 1차와 나란히 보인다
-  const detail = await loadDetail(rfq.id);
+  let detailFailed = false;
+  const detail = await loadDetail(rfq.id).catch((e) => {
+    detailFailed = true;
+    captureError(e, "compare.detail", { rfq: rfq.rfq_no });
+    return null;
+  });
   // 선정하면 2차 회신이 닫힌다 (기관 화면 lib/detail-data 의 closed 와 같은 조건). 답하지 않은 기관을 "회신 대기"로 두지 않는다
   const detailClosed = !!rfq.selected_quote_id || ["selected", "contracting", "closed", "cancelled"].includes(rfq.status);
   // 기관 견적서 툴로 만든 견적서가 제출한 견적과 같은지 (패널의 "기관 견적서" 링크)
-  const docs = await Promise.all(quotes.map((q) => submittedDoc(q).then((x) => !!x, () => false)));
+  const docs = await Promise.all(quotes.map((q) => submittedDoc(q).then((x): "yes" | "no" | "failed" => (x ? "yes" : "no"), (): "yes" | "no" | "failed" => "failed")));
   const cols: CompareCol[] = quotes.map((q, qi) => {
     const dt = detail?.targets.find((t) => t.quoteId === q.id);
     const cov = glpCoverage(authorities, certsOf.get(q.cro_org_id ?? "") ?? []);
@@ -100,7 +109,7 @@ export default async function Compare({ params }: { params: Promise<{ no: string
       conditional: items.filter((i) => i.avail === "조건부 가능").length,
       items: items.map((i) => ({ seq: i.seq, avail: i.avail ?? "", amount: i.amount, weeks: i.weeks, design: designOfStored(i.design), note: (() => { const t = [i.reason, i.design && typeof i.design.note === "string" ? i.design.note : ""].filter(Boolean).join(" · "); return (rfq.selected_quote_id === q.id ? t : maskedText(t)) || undefined; })(), explain: explainOf(rows.find((r) => r.seq === i.seq)?.category ?? "", i.design?.extra), includes: inclOf(i.design) })),
       hasPdf: !!q.pdf_path,
-      hasDoc: docs[qi],
+      hasDoc: docs[qi] === "yes",
       arrivedAt: q.first_submitted_at ?? q.submitted_at,
       revision: q.revision,
       blocked: quoteSelectable(q) ? null : q.valid_until && dday(q.valid_until).n < 0 ? "견적 유효기간이 지나 바로 선정할 수 없어요." : "정식 견적서와 착수일이 확인되면 선정할 수 있어요.",
@@ -108,6 +117,7 @@ export default async function Compare({ params }: { params: Promise<{ no: string
       selected: rfq.selected_quote_id === q.id,
       auto: !!q.auto,
       operator: q.entry_source === "operator",
+      failed: [orgRes.error && q.cro_org_id ? FAIL.glp : null, detailFailed ? FAIL.detail : null, docs[qi] === "failed" ? FAIL.doc : null].filter((x): x is (typeof FAIL)[keyof typeof FAIL] => !!x),
       detail: dt ? { at: dt.respondedAt, status: detailClosed && dt.status === "sent" ? "declined" : dt.status, total: dt.total, weeks: dt.weeks, note: (rfq.selected_quote_id === q.id ? dt.note : maskedText(dt.note)) || null, items: dt.items.map((i) => ({ ...i, reason: rfq.selected_quote_id === q.id ? i.reason : maskedText(i.reason) })) } : null,
     };
   });

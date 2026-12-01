@@ -147,8 +147,11 @@ export type Database = {
           responded_at: string | null;
           responded_by: string | null;
           created_at: string;
+          /** 0053: 보내기 전 자동 저장한 입력 {revise, picked, rows, weeks, note}. 보내면 비운다 */
+          draft: Json | null;
+          draft_at: string | null;
         };
-        Insert: Ins<Database["public"]["Tables"]["rfq_detail_targets"]["Row"], "id" | "cro_org_id" | "status" | "total_amount" | "total_weeks" | "items" | "note" | "responded_at" | "responded_by" | "created_at">;
+        Insert: Ins<Database["public"]["Tables"]["rfq_detail_targets"]["Row"], "id" | "cro_org_id" | "status" | "total_amount" | "total_weeks" | "items" | "note" | "responded_at" | "responded_by" | "created_at" | "draft" | "draft_at">;
         Update: Partial<Database["public"]["Tables"]["rfq_detail_targets"]["Row"]>;
         Relationships: [
           { foreignKeyName: "rfq_detail_targets_rfq_id_fkey"; columns: ["rfq_id"]; isOneToOne: false; referencedRelation: "rfq_details"; referencedColumns: ["rfq_id"] },
@@ -606,6 +609,13 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["cro_quote_docs"]["Row"]>;
         Relationships: [{ foreignKeyName: "cro_quote_docs_org_id_fkey"; columns: ["org_id"]; isOneToOne: false; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
       };
+      /** 0053: 지운 견적서 30일 보관. trash_quote_doc · restore_quote_doc 로만 쓴다 */
+      cro_quote_doc_trash: {
+        Row: { id: string; org_id: string; doc_no: string; title: string; row_data: Obj; links: Obj; deleted_by: string | null; deleted_at: string };
+        Insert: Ins<Database["public"]["Tables"]["cro_quote_doc_trash"]["Row"], "title" | "links" | "deleted_by" | "deleted_at">;
+        Update: Partial<Database["public"]["Tables"]["cro_quote_doc_trash"]["Row"]>;
+        Relationships: [{ foreignKeyName: "cro_quote_doc_trash_org_id_fkey"; columns: ["org_id"]; isOneToOne: false; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
+      };
       cro_quote_style: {
         Row: { org_id: string; brand_color: string | null; logo_data: string | null; logo_pos: string; supplier: Obj; terms: Obj; updated_at: string; /** 기관 기본 견적서 판 (0048) */ layout: string };
         Insert: Ins<Database["public"]["Tables"]["cro_quote_style"]["Row"], "brand_color" | "logo_data" | "logo_pos" | "supplier" | "terms" | "updated_at" | "layout">;
@@ -840,6 +850,10 @@ export type Database = {
       /** 0042: 의뢰자가 1차를 낸 기관 1~3곳에 상세 조건을 보낸다. { ok, targets } 또는 { ok: false, code: not_found·not_compared·closed·exists·bad_date·bad_detail·bad_targets } */
       send_detail_request: { Args: { p_rfq_id: string; p_user: string; p_quote_ids: string[]; p_detail: Json; p_reply_by: string; p_note: string }; Returns: Json };
       /** 0042: 기관의 2차 회신 (한 번). { ok, target_id, rfq_id, left } 또는 { ok: false, code: not_found·revoked·not_target·closed·done·expired·org_inactive·not_member·bad_body } */
+      /** 0053: 견적서를 지운 견적서로 옮긴다(30일 보관). { ok, id, doc_no } 또는 { ok: false, code: not_found } */
+      trash_quote_doc: { Args: { p_org: string; p_id: string; p_user: string | null }; Returns: Json };
+      /** 0053: 지운 견적서를 같은 id·번호로 되살린다. { ok, id, doc_no } 또는 { ok: false, code: not_found·doc_no_taken } */
+      restore_quote_doc: { Args: { p_org: string; p_id: string }; Returns: Json };
       save_detail_reply: { Args: { p_invite_id: string; p_token: string; p_actor: string | null; p_body: Json }; Returns: Json };
       /** 0045: 질의 보내기. { ok, id } 또는 { ok: false, code: not_found·operator_not_allowed·bad_body·closed·org_inactive·not_joined·compared·not_compared·no_quote·too_many } */
       ask_question: { Args: { p_invite_id: string; p_user: string | null; p_direction: string; p_topic: string; p_test_seq: number | null; p_body: string; p_has_contact: boolean }; Returns: Json };

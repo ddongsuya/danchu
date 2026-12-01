@@ -146,3 +146,48 @@ export function applyDetailEdits<T extends { seq: number; amount: number | null;
 export function detailExpired(replyBy: string, now = Date.now()): boolean {
   return now > new Date(`${replyBy.slice(0, 10)}T23:59:59+09:00`).getTime();
 }
+
+/**
+ * 2차 회신 자동 저장 (0053 rfq_detail_targets.draft). 보내기 전 입력을 그대로 담는다.
+ * 줄 번호를 키로 하는 칸은 문자열 그대로 두고(화면 입력값), 모양이 다른 값은 버린다.
+ */
+export type DetailDraft = {
+  revise: boolean;
+  picked: number[];
+  amt: Record<number, string>;
+  wk: Record<number, string>;
+  assumed: Record<number, boolean>;
+  reason: Record<number, string>;
+  totalWk: string;
+  note: string;
+};
+
+export function draftOf(raw: unknown, seqs?: Set<number>): DetailDraft | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
+  const ok = (k: unknown): number | null => {
+    const n = Number(k);
+    return Number.isInteger(n) && n >= 0 && n < 10000 && (!seqs || seqs.has(n)) ? n : null;
+  };
+  const map = <T,>(v: unknown, pick: (x: unknown) => T | undefined): Record<number, T> => {
+    const out: Record<number, T> = {};
+    if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+    for (const [k, x] of Object.entries(v as Record<string, unknown>).slice(0, 200)) {
+      const n = ok(k);
+      const val = pick(x);
+      if (n !== null && val !== undefined) out[n] = val;
+    }
+    return out;
+  };
+  const digitsOf = (max: number) => (x: unknown) => (typeof x === "string" ? x.replace(/[^\d]/g, "").slice(0, max) : undefined);
+  return {
+    revise: o.revise === true,
+    picked: (Array.isArray(o.picked) ? o.picked : []).slice(0, 200).flatMap((x) => (ok(x) === null ? [] : [Number(x)])),
+    amt: map(o.amt, digitsOf(13)),
+    wk: map(o.wk, digitsOf(3)),
+    assumed: map(o.assumed, (x) => (typeof x === "boolean" ? x : undefined)),
+    reason: map(o.reason, (x) => (typeof x === "string" ? x.slice(0, 300) : undefined)),
+    totalWk: typeof o.totalWk === "string" ? o.totalWk.replace(/[^\d]/g, "").slice(0, 3) : "",
+    note: typeof o.note === "string" ? o.note.slice(0, 500) : "",
+  };
+}

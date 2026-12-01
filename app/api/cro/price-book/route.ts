@@ -4,7 +4,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { featureError } from "@/lib/plan-usage";
 import { currentVia } from "@/lib/agent-context";
 import { parseItem, parseMargin } from "@/lib/price-book";
-import { archiveItem, createItem, loadPriceBook, setApplyTox, setMargin, updateItem } from "@/lib/price-book-db";
+import { archiveItem, createItem, loadPriceBook, restoreItem, setApplyTox, setMargin, updateItem } from "@/lib/price-book-db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
  * 효력시험 기관 단가표 (0047). 견적서 작성 툴(Pro) 요금제.
  *   GET                         단가표·관리비·이익 %·바꾼 기록
  *   POST   {category, name, attrs, unit, price, memo}  항목 추가
+ *   POST   {restore: id}        숨긴 항목 되살리기 (0053 시안 v7, 숨긴 뒤 실행 취소)
  *   PATCH  {id, ...같은 칸}      항목 고치기 (단가가 바뀌면 기록)
  *   DELETE {id}                  항목 숨기기 (옛 견적서가 가리킬 수 있어 지우지 않는다)
  *   PUT    {margin_pct}          관리비·이익 %
@@ -56,6 +57,15 @@ export async function POST(req: Request) {
   if ("err" in g) return g.err;
   const b = await body(req);
   if (!b) return bad("입력 모양이 맞지 않아요.");
+  if ("restore" in b) {
+    if (!isUuid(b.restore)) return bad("되살릴 항목을 찾지 못했어요.", 404);
+    try {
+      const it = await restoreItem(g.sb!, g.orgId, b.restore, g.userId, currentVia());
+      return it ? NextResponse.json({ item: it }) : bad("되살릴 항목을 찾지 못했어요.", 404);
+    } catch (e) {
+      return fail("restore", e);
+    }
+  }
   const p = parseItem(b);
   if (!p.ok) return bad(p.error);
   try {

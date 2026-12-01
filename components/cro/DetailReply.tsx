@@ -1,10 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Caret } from "@/components/app/ui";
-import { DETAIL_STATUS_LABEL, revisedTotal, type DetailLine, type DetailReplyItem, type DetailStatus } from "@/lib/detail-quote";
+import { DETAIL_STATUS_LABEL, revisedTotal, type DetailDraft, type DetailLine, type DetailReplyItem, type DetailStatus } from "@/lib/detail-quote";
 import { md } from "@/lib/format";
 import { Ban, testsLine } from "./CroStory";
 import "./layout-request.css";
@@ -29,6 +29,9 @@ export type DetailReplyView = {
   note?: string;
   first: { total: number; weeks: number | null; items: { seq: number; name: string; amount: number | null; weeks: number | null; avail: string }[] };
   reply: { total: number | null; weeks: number | null; items: DetailReplyItem[]; note: string } | null;
+  /** 보내기 전 자동 저장한 입력 (0053) */
+  draft?: DetailDraft | null;
+  draftAt?: string | null;
 };
 
 type Mode = "revise" | "keep" | "decline";
@@ -59,17 +62,43 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
 
   const open = view.status === "sent" && !view.expired && !view.closed;
   const [done, setDone] = useState<Mode | null>(open ? null : view.status === "submitted" ? "revise" : view.status === "kept" ? "keep" : view.status === "declined" ? "decline" : null);
-  const [revise, setRevise] = useState(false);
-  const [picked, setPicked] = useState<number[]>([]);
-  const [amt, setAmt] = useState<Record<number, string>>({});
-  const [wk, setWk] = useState<Record<number, string>>({});
-  const [assumed, setAssumed] = useState<Record<number, boolean>>({});
-  const [reason, setReason] = useState<Record<number, string>>({});
-  const [totalWk, setTotalWk] = useState("");
-  const [note, setNote] = useState("");
+  // 자동 저장한 입력이 있으면 그 자리에서 이어 쓴다 (0053)
+  const dr = open ? view.draft ?? null : null;
+  const [revise, setRevise] = useState(dr?.revise ?? false);
+  const [picked, setPicked] = useState<number[]>(dr?.picked ?? []);
+  const [amt, setAmt] = useState<Record<number, string>>(dr?.amt ?? {});
+  const [wk, setWk] = useState<Record<number, string>>(dr?.wk ?? {});
+  const [assumed, setAssumed] = useState<Record<number, boolean>>(dr?.assumed ?? {});
+  const [reason, setReason] = useState<Record<number, string>>(dr?.reason ?? {});
+  const [totalWk, setTotalWk] = useState(dr?.totalWk ?? "");
+  const [note, setNote] = useState(dr?.note ?? "");
+  const [saved, setSaved] = useState<{ state: "idle" | "saving" | "saved" | "error"; at: string | null }>({ state: view.draftAt ? "saved" : "idle", at: view.draftAt ?? null });
 
   const items = view.first.items;
   const live = open && !done;
+
+  // 입력이 멈추고 0.8초 뒤 저장한다. 첫 화면(불러온 값 그대로)은 저장하지 않는다
+  const draftJson = JSON.stringify({ revise, picked, amt, wk, assumed, reason, totalWk, note } satisfies DetailDraft);
+  const lastSaved = useRef(draftJson);
+  useEffect(() => {
+    if (!live || preview || draftJson === lastSaved.current) return;
+    const ctl = new AbortController();
+    const t = setTimeout(async () => {
+      setSaved((v) => ({ ...v, state: "saving" }));
+      try {
+        const r = await fetch(`/api/quote/${token}/detail`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ draft: JSON.parse(draftJson) }), signal: ctl.signal });
+        const j = (await r.json().catch(() => ({}))) as { at?: string };
+        if (!r.ok) throw new Error("save");
+        lastSaved.current = draftJson;
+        setSaved({ state: "saved", at: j.at ?? new Date().toISOString() });
+      } catch (e) {
+        if ((e as Error).name !== "AbortError") setSaved((v) => ({ ...v, state: "error" }));
+      }
+    }, 800);
+    return () => { clearTimeout(t); ctl.abort(); };
+  }, [draftJson, live, preview, token]);
+  const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Seoul" });
+  const savedText = saved.state === "saving" ? "저장 중" : saved.state === "error" ? "저장하지 못했어요" : saved.at ? `저장됨 ${hhmm(saved.at)}` : "";
   // 고른 줄만 2차 값이 된다. 비워 둔 칸은 1차 값 그대로
   const edited: DetailReplyItem[] = items.filter((it) => picked.includes(it.seq)).map((it) => {
     const a = digits(amt[it.seq] ?? "");
@@ -284,6 +313,7 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
         <div className="card lr-bar">
           <div className="lr-bar__sum">
             <span className="lr-bar__k tnum">2차 합계 {num(total)} (VAT 별도)</span>
+            {savedText && <span className="dr-saved tnum" role="status" data-state={saved.state}>{savedText}</span>}
           </div>
           <div className="lr-bar__acts">
             <button type="button" className="b2" disabled={preview} onClick={() => void send("keep")}>1차 그대로 보내기</button>

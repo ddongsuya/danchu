@@ -159,12 +159,26 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
       setItems((xs) => xs.filter((x) => x.id !== form.id));
       setForm(emptyForm(cat));
       setSheet(false);
-      setNote(gone ? `${gone.name} 숨겼어요.` : null);
+      setNote(null);
+      if (gone) toast(`${gone.name} 숨겼어요`, { undo: () => void unarchive(gone) });
       void refreshLog();
     } catch (e) {
       setErr((e as Error).message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** 숨기기 실행 취소 (시안 v7). 자리는 원래 순서대로 돌아온다 */
+  async function unarchive(gone: PriceItem) {
+    try {
+      const j = local ? { item: gone } : await call("POST", "/api/cro/price-book", { restore: gone.id });
+      const it = (j.item as PriceItem) ?? gone;
+      setItems((xs) => (xs.some((x) => x.id === it.id) ? xs : [...xs, it].sort((a, b) => a.category.localeCompare(b.category) || a.sort - b.sort)));
+      toast(`${it.name} 되살렸어요`);
+      void refreshLog();
+    } catch (e) {
+      toast((e as Error).message, { tone: "error" });
     }
   }
 

@@ -60,6 +60,16 @@ export async function archiveItem(sb: Admin, orgId: string, id: string, by: stri
   return true;
 }
 
+/** 숨긴 항목 되살리기. 다른 기관 행이거나 숨긴 항목이 아니면 null */
+export async function restoreItem(sb: Admin, orgId: string, id: string, by: string | null, via: Via): Promise<PriceItem | null> {
+  const { data } = await sb.from("cro_price_items").update({ archived: false }).eq("id", id).eq("org_id", orgId).eq("archived", true).select("*").maybeSingle();
+  if (!data) return null;
+  const it = itemFromDb(data as Record<string, unknown>);
+  if (!it) return null;
+  await writeLog(sb, [{ org_id: orgId, item_id: id, item_name: it.name, before: null, after: it.price, via, changed_by: by }]);
+  return it;
+}
+
 export async function setMargin(sb: Admin, orgId: string, pct: number): Promise<void> {
   const { error } = await sb.from("cro_price_settings").upsert({ org_id: orgId, margin_pct: pct, updated_at: new Date().toISOString() }, { onConflict: "org_id" });
   if (error) throw error;

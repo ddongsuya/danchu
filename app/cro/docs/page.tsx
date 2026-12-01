@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth";
 import { dbReady } from "@/lib/data";
-import { listDocs } from "@/lib/quote-doc-db";
+import { listDocs, listTrash } from "@/lib/quote-doc-db";
+import { DocTrash, TrashLink } from "@/components/cro/quote/DocTrash";
 import { PendingOrg } from "@/components/cro/PendingOrg";
 import { mmdd } from "@/lib/format";
 import "@/components/cro/quote/quote.css";
@@ -11,13 +12,29 @@ import { EmptyState } from "@/components/ui/EmptyState";
 export const dynamic = "force-dynamic";
 
 /** 견적서 목록 (0036). 단추 요청 회신용과 단추 밖 의뢰자용을 함께 둔다 */
-export default async function CroDocs({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function CroDocs({ searchParams }: { searchParams: Promise<{ q?: string; view?: string }> }) {
   const s = await requireSession("cro");
   const org = s.org;
   if (!org || org.status !== "approved") return <PendingOrg org={org} pendingOrg={s.pendingOrg} />;
-  const raw = (await searchParams).q;
+  const sp = await searchParams;
+  const raw = sp.q;
   const q = typeof raw === "string" ? raw.trim().slice(0, 60) : "";
-  const all = dbReady() ? await listDocs(org.id) : [];
+  const [all, trash] = dbReady() ? await Promise.all([listDocs(org.id), listTrash(org.id)]) : [[], []];
+  const trashView = sp.view === "trash";
+  if (trashView) {
+    return (
+      <>
+        <div className="ph">
+          <div>
+            <h1>지운 견적서</h1>
+            <p className="sub">삭제한 날부터 30일 보관</p>
+          </div>
+          <div className="ph__actions"><TrashLink count={trash.length} on /></div>
+        </div>
+        {trash.length === 0 ? <EmptyState title="지운 견적서가 없어요" action={<Link href="/cro/docs" className="b2 bsm">견적서 목록</Link>} /> : <DocTrash rows={trash} />}
+      </>
+    );
+  }
   // 검색은 견적번호 · 의뢰자 · 제목 · 단추 요청 번호 (시안 검토판 c-docs)
   const needle = q.toLowerCase();
   const list = needle ? all.filter((d) => `${d.docNo} ${d.client} ${d.title} ${d.rfqNo ?? ""}`.toLowerCase().includes(needle)) : all;
@@ -33,6 +50,7 @@ export default async function CroDocs({ searchParams }: { searchParams: Promise<
               <input name="q" defaultValue={q} className="inp" placeholder="견적번호·의뢰자" aria-label="견적번호·의뢰자 검색" />
             </form>
           )}
+          <TrashLink count={trash.length} on={false} />
           <Link href="/cro/docs/style" className="b2 bsm">견적서 양식</Link>
           <Link href="/cro/docs/new" className="b1 bsm">새 견적서</Link>
         </div>

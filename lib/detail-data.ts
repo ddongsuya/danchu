@@ -4,7 +4,7 @@
 import { getSupabaseAdmin } from "./supabase";
 import type { Tables } from "./db-types";
 import type { Values } from "./rfq-schema";
-import { detailExpired, detailLines, replyItemsOf, type DetailLine, type DetailReplyItem, type DetailStatus } from "./detail-quote";
+import { detailExpired, detailLines, draftOf, replyItemsOf, type DetailDraft, type DetailLine, type DetailReplyItem, type DetailStatus } from "./detail-quote";
 import { anonymousFileLabel } from "./request-policy";
 import { maskForCro } from "./agent-file-text";
 
@@ -29,9 +29,12 @@ export type DetailBundle = { replyBy: string; createdAt: string; values: Values;
 export async function loadDetail(rfqId: string): Promise<DetailBundle | null> {
   const sb = getSupabaseAdmin();
   if (!sb) return null;
-  const { data: d } = await sb.from("rfq_details").select("*").eq("rfq_id", rfqId).maybeSingle();
+  const { data: d, error: e1 } = await sb.from("rfq_details").select("*").eq("rfq_id", rfqId).maybeSingle();
+  // 읽기 실패는 "요청 없음"과 다르다: 던져서 부르는 쪽이 그 칸만 실패로 보이게 한다 (비교표)
+  if (e1) throw e1;
   if (!d) return null;
-  const { data: ts } = await sb.from("rfq_detail_targets").select("*").eq("rfq_id", rfqId).order("created_at");
+  const { data: ts, error: e2 } = await sb.from("rfq_detail_targets").select("*").eq("rfq_id", rfqId).order("created_at");
+  if (e2) throw e2;
   return {
     replyBy: d.reply_by,
     createdAt: d.created_at,
@@ -67,6 +70,9 @@ export type DetailForCro = {
   note: string;
   first: { total: number; weeks: number | null; items: { seq: number; name: string; amount: number | null; weeks: number | null; avail: string }[] };
   reply: { total: number | null; weeks: number | null; items: DetailReplyItem[]; note: string } | null;
+  /** 보내기 전 자동 저장한 입력 (0053). 보낸 뒤나 0053 전 DB 에서는 null */
+  draft: DetailDraft | null;
+  draftAt: string | null;
 };
 
 /** 이 초대가 받은 상세 견적 요청. 받지 않았으면 null. 예산처럼 기관에 보내지 않는 값은 뺀다 */
@@ -109,6 +115,9 @@ export async function loadDetailForInvite(inviteId: string, rfqId: string, rows:
       }),
     },
     reply: t.status === "sent" ? null : { total: t.total_amount, weeks: t.total_weeks, items: replyItemsOf(t.items), note: t.note },
+    // 0053 전 DB 에는 칸이 없다 (select * 라 undefined 로 온다)
+    draft: t.status === "sent" ? draftOf((t as { draft?: unknown }).draft, new Set(rows.map((x) => x.seq))) : null,
+    draftAt: t.status === "sent" ? ((t as { draft_at?: string | null }).draft_at ?? null) : null,
   };
 }
 

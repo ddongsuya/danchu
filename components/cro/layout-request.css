@@ -254,3 +254,6 @@
 .dr-unit { font-size: 13px; color: var(--muted); }
 .dr-props dd { white-space: nowrap; }
 .dr .lr-bar__k { font-size: 14px; color: var(--body); }
+/* 2차 회신 자동 저장 상태 (0053, 시안 v7 c-detail2) */
+.dr-saved { font-size: 13px; color: var(--muted); }
+.dr-saved[data-state="error"] { color: var(--error-fg); }

@@ -427,6 +427,8 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
           {!readOnly && status && <p role="status" className={`lr-sub lr-head__state${saved === "failed" ? " lr-head__state--err" : ""}`}>{status}</p>}
         </div>
         {docLink && !readOnly && <div className="lr-head__side"><Link href={docLink.href} className="b2" onClick={leave}>견적서 편집</Link></div>}
+        {/* 제출한 회신을 고칠 수 없게 된 뒤: 읽기 전용 한 장을 PDF로 저장 (시안 v7 c-reply) */}
+        {readOnly && isSubmitted && !preview && <div className="lr-head__side"><Link href={`/q/${token}/reply/print?back=${encodeURIComponent(backHref.replace(/\/$/, ""))}`} className="b2">PDF 저장</Link></div>}
       </header>
 
       {saved === "failed" && !readOnly && !isSubmitted && (

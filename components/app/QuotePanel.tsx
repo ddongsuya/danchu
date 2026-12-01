@@ -122,6 +122,12 @@ export function QuotePanel({ no, col, rows, canSelect, modal, onClose, onPrev, o
         </header>
 
         <div className="qp-b">
+          {!!col.failed?.length && (
+            <p className="qp-fail" role="status">
+              {eulReul(col.failed.join(", "))} 불러오지 못했어요.
+              <button type="button" className="b2 bsm" onClick={() => router.refresh()}>다시 시도</button>
+            </p>
+          )}
           {col.auto && <p className="qp-msg">기관 확인 전 예비 견적이에요. 정식 견적서와 착수일을 확인한 뒤 선정할 수 있어요.</p>}
           <div className="qp-big">
             <b className="tnum">{full(totalOf(col))}</b>

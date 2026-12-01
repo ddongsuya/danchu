@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { md } from "@/lib/format";
 import { useToast } from "@/components/ui/Toast";
 import { DETAIL_STATUS_LABEL } from "@/lib/detail-quote";
@@ -38,6 +39,7 @@ function arrivedLine(c: CompareCol): string {
  */
 export function CompareBoard({ no, cols, rows, canSelect }: { no: string; cols: CompareCol[]; rows: CompareRowDef[]; canSelect: boolean }) {
   const toast = useToast();
+  const router = useRouter();
   const [u, setU] = useState<BoardUrl>(START);
   const [openSame, setOpenSame] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -119,6 +121,7 @@ export function CompareBoard({ no, cols, rows, canSelect }: { no: string; cols: 
                 <small className="tnum">{arrivedLine(c)}</small>
                 <small>{c.hasPdf ? "견적서 PDF" : "견적서 PDF 없음"}</small>
                 {c.unavailable.length > 0 && <small className="tnum">{c.unavailable.length}건 제외 금액</small>}
+                {!!c.failed?.length && <small className="cb-fail">{c.failed.join(", ")} 불러오지 못함</small>}
                 <button type="button" className="cmp-open" data-open-quote={c.id} aria-expanded={c.id === cur?.id} onClick={() => (c.id === cur?.id ? close() : open(c.id))}>상세</button>
               </th>
             ))}
@@ -199,6 +202,13 @@ export function CompareBoard({ no, cols, rows, canSelect }: { no: string; cols: 
         <span className="cmp-tools__sp" />
         <button type="button" className="b2 bsm" onClick={copy}>링크 복사</button>
       </div>
+
+      {cols.some((c) => c.failed?.length) && (
+        <p className="cmp-fail" role="status">
+          <span className="tnum">{cols.filter((c) => c.failed?.length).length}곳</span>의 일부 정보를 불러오지 못했어요. 나머지는 그대로 볼 수 있어요.
+          <button type="button" className="b2 bsm" onClick={() => router.refresh()}>다시 시도</button>
+        </p>
+      )}
 
       {twoUp && (
         <div className="chips cmp-pick" role="group" aria-label="나란히 볼 기관 2곳">
