@@ -154,6 +154,10 @@ export function RequestView({ got, replyHref, fileToken, afterDeclineHref, after
           {rfq.confid && rfq.confid !== "일반" && <div><dt>CDA</dt><dd>{rfq.masked ? "체결 확인 대기" : "체결 확인"}</dd></div>}
           {submitted && <div><dt>제출 총액</dt><dd className="tnum">{won(total)}</dd></div>}
         </dl>
+        {/* 시안 v7 c-r: CDA 체결 확인 전이면 운영자에게 CDA 서명을 요청 (문의하기, 유형 CDA·기밀). 회신 링크는 로그인이 없어 빼고 */}
+        {portal && rfq.masked && rfq.confid && rfq.confid !== "일반" && !ended && (
+          <Link href={`/cro/support?rfq=${encodeURIComponent(rfq.no)}&type=${encodeURIComponent("CDA·기밀")}`} className="b2 bsm lr-cda">CDA 서명 요청</Link>
+        )}
       </section>
       {open && !submitted && <p className="lr-msg">제출 전에는 참여를 철회할 수 있고, 철회하면 이 요청에 다시 참여할 수 없어요. 철회한 요청은 청구하지 않아요.</p>}
     </>

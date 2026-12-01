@@ -47,6 +47,7 @@
 
 /* 오른쪽 열 상자 */
 .pt .card.lr-box, .pt .lr-box { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pt .lr-cda { align-self: flex-start; }
 .lr-box__h { font-size: 15px; font-weight: 700; }
 .lr-box__k { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 6px; }
 .lr-box__k--ink { color: var(--ink); }

@@ -55,7 +55,7 @@ export function SupportForm({ email: initialEmail, requests, initialRfq, initial
             <select id="rfq" className="sel" value={rfq} onChange={(e) => setRfq(e.target.value)}>
               <option value="">해당 없음</option>
               {requests.map((r) => (
-                <option key={r.no} value={r.no}>{r.no} · {r.substance}</option>
+                <option key={r.no} value={r.no}>{r.substance ? `${r.no} · ${r.substance}` : r.no}</option>
               ))}
             </select>
             <Caret dir="down" color="var(--muted)" />
