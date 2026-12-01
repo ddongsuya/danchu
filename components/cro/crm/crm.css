@@ -548,7 +548,7 @@
   .cx-hbar li { grid-template-columns: 96px minmax(0, 1fr) 24px; }
   .cx-funnel--q .cx-fr { grid-template-columns: 60px minmax(0, 1fr) 96px; }
   .cx-funnel--q .cx-conv { padding-left: 70px; }
-  .cx-table--ppl th:nth-child(3), .cx-table--ppl td:nth-child(3), .cx-table--ppl th:nth-child(6), .cx-table--ppl td:nth-child(6), .cx-table--ppl th:nth-child(7), .cx-table--ppl td:nth-child(7) { display: none; }
+  .cx-table--ppl th:nth-child(3), .cx-table--ppl td:nth-child(3), .cx-table--ppl th:nth-child(6), .cx-table--ppl td:nth-child(6), .cx-table--ppl th:nth-child(7), .cx-table--ppl td:nth-child(7), .cx-table--ppl th:nth-child(8), .cx-table--ppl td:nth-child(8) { display: none; }
   .cx-table--ppl { min-width: 0; }
   .cx-table--perf:not(.cx-table--perf-n) th:nth-child(5), .cx-table--perf:not(.cx-table--perf-n) td:nth-child(5) { display: none; }
   .cx-table--perf td:first-child { min-width: 7em; }
@@ -627,3 +627,6 @@
 .cx-mcols span:last-child { font-size: 12px; color: var(--muted); }
 .cx-seg { display: inline-flex; }
 @media (max-width: 959px) { .cx-rep--half { grid-template-columns: minmax(0, 1fr); } }
+
+/* 고객사 추가의 첫 담당자 (선택) 묶음 */
+.crm-fs { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }

@@ -43,7 +43,7 @@ begin
 
   perform pg_temp.t_assert(not has_table_privilege('authenticated', 'public.cro_crm_deals', 'select'), 'authenticated 는 안건을 못 읽음');
   perform pg_temp.t_assert(not has_table_privilege('anon', 'public.cro_crm_deal_history', 'insert'), 'anon 은 이력을 못 씀');
-  perform pg_temp.t_eq(public.danchu_schema_version(), 51, '판 51');
+  perform pg_temp.t_assert(public.danchu_schema_version() >= 51, '판 51 이상');
 end $$;
 
 -- 0051: 수주 이유(won_reason·won_note), 기록 첨부(files, 배열 10개까지), 비공개 버킷 crm-files
@@ -57,8 +57,8 @@ begin
   perform pg_temp.t_eq((select won_reason from public.cro_crm_deals where id = d), '', '수주 이유는 빈 값으로 시작');
   -- 수주 이유는 비어 있어도 된다 (단추가 저절로 수주로 바꾼 안건)
   update public.cro_crm_deals set status = 'won', closed_at = now(), stage = 'contract' where id = d;
-  update public.cro_crm_deals set won_reason = '시험 설계·전문성', won_note = '회복군 제외안' where id = d;
-  perform pg_temp.t_eq((select won_reason from public.cro_crm_deals where id = d), '시험 설계·전문성', '수주 이유 저장');
+  update public.cro_crm_deals set won_reason = '시험 역량', won_note = '회복군 제외안' where id = d;
+  perform pg_temp.t_eq((select won_reason from public.cro_crm_deals where id = d), '시험 역량', '수주 이유 저장');
   begin
     update public.cro_crm_deals set won_reason = repeat('가', 41) where id = d;
     raise exception 'ASSERT 실패: 41자 수주 이유';
@@ -80,4 +80,35 @@ begin
   exception when check_violation then null;
   end;
   perform pg_temp.t_assert(exists (select 1 from storage.buckets where id = 'crm-files' and not public), '비공개 버킷 crm-files');
+end $$;
+
+-- 0054: 선정 이유 여러 개(won_reasons, 7개까지), 실패의 선정된 기관·가격 차이, 담당자 선호 연락
+do $$
+declare
+  o uuid := pg_temp.t_org('CRM 기관 0054');
+  c uuid;
+  d uuid;
+  p uuid;
+begin
+  insert into public.cro_crm_deals (org_id, title) values (o, '선정 이유 안건') returning id into d;
+  perform pg_temp.t_eq((select cardinality(won_reasons) from public.cro_crm_deals where id = d), 0, '선정 이유는 빈 배열로 시작');
+  update public.cro_crm_deals set status = 'won', stage = 'contract', closed_at = now(), won_reason = '시험 역량', won_reasons = array['시험 역량', '일정'] where id = d;
+  perform pg_temp.t_eq((select array_to_string(won_reasons, ',') from public.cro_crm_deals where id = d), '시험 역량,일정', '선정 이유 두 개 저장');
+  begin
+    update public.cro_crm_deals set won_reasons = array['1','2','3','4','5','6','7','8'] where id = d;
+    raise exception 'ASSERT 실패: 선정 이유 8개';
+  exception when check_violation then null;
+  end;
+  update public.cro_crm_deals set status = 'lost', lost_reason = '가격', won_reason = '', won_reasons = '{}', lost_winner = '다른 기관', lost_gap = '약 10% 높음' where id = d;
+  perform pg_temp.t_eq((select lost_gap from public.cro_crm_deals where id = d), '약 10% 높음', '가격 차이 저장');
+  begin
+    update public.cro_crm_deals set lost_gap = repeat('가', 41) where id = d;
+    raise exception 'ASSERT 실패: 41자 가격 차이';
+  exception when check_violation then null;
+  end;
+
+  insert into public.cro_crm_companies (org_id, name) values (o, '선호 연락 고객사') returning id into c;
+  insert into public.cro_crm_contacts (org_id, company_id, name, preferred) values (o, c, '담당자', '메일 후 통화') returning id into p;
+  perform pg_temp.t_eq((select preferred from public.cro_crm_contacts where id = p), '메일 후 통화', '선호 연락 저장');
+  perform pg_temp.t_eq(public.danchu_schema_version(), 54, '판 54');
 end $$;

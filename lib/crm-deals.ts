@@ -29,14 +29,16 @@ export const STATUS_LABEL: Record<Status, string> = { open: "진행", won: "수�
 /** 실패 사유 (보고서의 실패 사유 막대). "다른 기관 선정"은 단추가 저절로 고르기도 한다 */
 export const LOST_REASONS = ["가격", "일정", "다른 기관 선정", "의뢰자 계획 변경", "응답 없음", "기타"] as const;
 export type LostReason = (typeof LOST_REASONS)[number];
-/** 수주 이유 (0051, 보고서의 수주 이유 막대). 기관 담당자가 수주로 바꿀 때 하나 고른다. 단추가 저절로 수주로 바꾼 안건은 비어 있고 나중에 적는다 */
-export const WON_REASONS = ["가격", "일정", "시험 설계·전문성", "기존 거래", "응답 속도", "기타"] as const;
+/** 수주(선정) 이유 (0051, 0054에서 시안 c-deal-won 목록·여러 개 선택으로). 단추가 저절로 수주로 바꾼 안건은 비어 있고 나중에 적는다 */
+export const WON_REASONS = ["시험 역량", "일정", "가격", "기존 거래", "보고서 품질", "응답 속도", "기타"] as const;
 export type WonReason = (typeof WON_REASONS)[number];
 export const isWonReason = (v: unknown): v is WonReason => typeof v === "string" && (WON_REASONS as readonly string[]).includes(v);
+/** 수주 이유 목록 (0054 won_reasons, 없으면 예전 won_reason 하나) */
+export const wonReasonsOf = (d: { won_reason: string; won_reasons?: string[] | null }): string[] => (d.won_reasons?.length ? d.won_reasons : d.won_reason ? [d.won_reason] : []);
 export const isLostReason = (v: unknown): v is LostReason => typeof v === "string" && (LOST_REASONS as readonly string[]).includes(v);
 /** 끝난 안건 한 줄: "수주 · 일정", "실패 · 가격", 이유가 없으면 "수주" */
-export function closedLabel(d: Pick<CrmDeal, "status" | "lost_reason" | "won_reason">): string {
-  const reason = d.status === "lost" ? d.lost_reason : d.status === "won" ? d.won_reason : "";
+export function closedLabel(d: Pick<CrmDeal, "status" | "lost_reason" | "won_reason"> & { won_reasons?: string[] }): string {
+  const reason = d.status === "lost" ? d.lost_reason : d.status === "won" ? wonReasonsOf(d).join(", ") : "";
   return `${STATUS_LABEL[d.status as Status] ?? d.status}${reason ? ` · ${reason}` : ""}`;
 }
 /** 시험 갈래 (견적 요청 네 갈래와 같은 말) */
@@ -658,7 +660,7 @@ export function buildReport(a: { deals: CrmDeal[]; history: DealHistory[]; activ
   const won = closed.filter((d) => d.status === "won");
   const lost = closed.filter((d) => d.status === "lost");
   const reasons = reasonCounts(lost.map((d) => d.lost_reason || "기타"), LOST_REASONS);
-  const wonReasons = reasonCounts(won.map((d) => d.won_reason || WON_UNSET), WON_REASONS);
+  const wonReasons = reasonCounts(won.flatMap((d) => { const r = wonReasonsOf(d); return r.length ? r : [WON_UNSET]; }), WON_REASONS);
   const src = (key: "danchu" | "direct") => {
     const cs = closed.filter((d) => (key === "danchu") === (d.source === "danchu"));
     const w = cs.filter((d) => d.status === "won").length;

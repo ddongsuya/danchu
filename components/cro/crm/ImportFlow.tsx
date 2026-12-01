@@ -31,7 +31,7 @@ const isMemoHeader = (h: string) => /비고|메모|특이|note|memo/i.test(h);
 
 export function ImportFlow({ companies, members, me, paths }: { companies: Co[]; members: Mem[]; me: string; paths: { deals: string; clients: string } }) {
   const hid = useId();
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [file, setFile] = useState<{ name: string; sheets: string[]; sheet: ReadSheet; bytes?: Uint8Array } | null>(null);
   const [map, setMap] = useState<ImportField[]>([]);
   const [vals, setVals] = useState<Record<string, string>>({});
@@ -61,6 +61,20 @@ export function ImportFlow({ companies, members, me, paths }: { companies: Co[];
     return o;
   }, [stageValues, vals]);
   const plan = useMemo(() => (file && map.includes("company") ? planImport({ header, rows: body, map, stageMap, mode, companies, members, defaultOwner: owner || null }) : null), [file, header, body, map, stageMap, mode, companies, members, owner]);
+  // 겹치는 고객사 (시안 c-import 4단계): 합치기 방식과 상관없이 이름·사업자번호가 같은 기존 고객사
+  const overlaps = useMemo(() => {
+    if (!file || !map.includes("company")) return [] as { name: string; to: string; n: number }[];
+    const p = planImport({ header, rows: body, map, stageMap, mode: "merge", companies, members, defaultOwner: null });
+    const by = new Map<string, { name: string; to: string; n: number }>();
+    for (const r of p.rows) {
+      const id = r.company.match;
+      if (!id) continue;
+      const cur = by.get(id);
+      if (cur) cur.n += 1;
+      else by.set(id, { name: r.company.name, to: companies.find((c) => c.id === id)?.name ?? "", n: 1 });
+    }
+    return [...by.values()];
+  }, [file, header, body, map, stageMap, companies, members]);
   const needMap = header.filter((h, i) => map[i] === "memo" && !isMemoHeader(h)).length;
   const unsetVals = stageValues.filter(({ v }) => !stageMap[v]).length;
 
@@ -121,8 +135,8 @@ export function ImportFlow({ companies, members, me, paths }: { companies: Co[];
 
   const Steps = (
     <ol className="cx-steps" aria-label="가져오기 단계">
-      {(["파일", "칸 맞추기", "확인"] as const).map((t, i) => {
-        const n = (i + 1) as 1 | 2 | 3;
+      {(["파일 고르기", "칸 맞추기", "가져올 내용", "겹치는 고객사"] as const).map((t, i) => {
+        const n = (i + 1) as 1 | 2 | 3 | 4;
         const st = done ? "done" : n < step ? "done" : n === step ? "on" : "next";
         return <li key={t} data-state={st} aria-current={st === "on" ? "step" : undefined}><i className="tnum">{st === "done" ? <Check size={12} weight="bold" aria-hidden="true" /> : n}</i>{t}</li>;
       })}
@@ -253,6 +267,28 @@ export function ImportFlow({ companies, members, me, paths }: { companies: Co[];
                 </div>
               </>
             )}
+
+            {step === 4 && (
+              <>
+                <div className="cx-sec__h"><h2>겹치는 고객사</h2><span className="cx-muted tnum">{overlaps.length}곳</span></div>
+                {overlaps.length ? (
+                  <div className="cx-tablewrap">
+                    <table className="cx-table">
+                      <thead><tr><th>엑셀의 고객사</th><th>이미 있는 고객사</th><th className="r">줄</th></tr></thead>
+                      <tbody>
+                        {overlaps.map((o) => (
+                          <tr key={`${o.to}-${o.name}`}>
+                            <td>{o.name}</td>
+                            <td>{o.to}</td>
+                            <td className="r tnum">{o.n}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : <p className="cx-none">이미 있는 고객사와 겹치는 줄이 없어요</p>}
+              </>
+            )}
           </div>
 
           <aside className="cx-rail" aria-label="가져오기 설정">
@@ -278,17 +314,21 @@ export function ImportFlow({ companies, members, me, paths }: { companies: Co[];
                 </ul>
               </section>
             )}
-            {step === 2 && (
+            {step === 4 && (overlaps.length > 0 || members.length > 1) && (
               <section className="cx-panel">
-                <h2>이미 있는 고객사와 겹치면</h2>
-                <div className="cx-opts" role="radiogroup" aria-label="겹칠 때">
-                  {(Object.keys(MODES) as ImportMode[]).map((m) => (
-                    <label key={m} data-on={mode === m ? "1" : "0"}>
-                      <input type="radio" name={`${hid}-mode`} checked={mode === m} onChange={() => setMode(m)} />
-                      <span><b>{MODES[m].t}</b><small>{MODES[m].s}</small></span>
-                    </label>
-                  ))}
-                </div>
+                {overlaps.length > 0 && (
+                  <>
+                    <h2>이미 있는 고객사와 겹치면</h2>
+                    <div className="cx-opts" role="radiogroup" aria-label="겹칠 때">
+                      {(Object.keys(MODES) as ImportMode[]).map((m) => (
+                        <label key={m} data-on={mode === m ? "1" : "0"}>
+                          <input type="radio" name={`${hid}-mode`} checked={mode === m} onChange={() => setMode(m)} />
+                          <span><b>{MODES[m].t}</b><small>{MODES[m].s}</small></span>
+                        </label>
+                      ))}
+                    </div>
+                  </>
+                )}
                 {members.length > 1 && (
                   <label className="fld">
                     <span className="fld__lab">담당 영업 칸이 비면</span>
@@ -302,7 +342,7 @@ export function ImportFlow({ companies, members, me, paths }: { companies: Co[];
             )}
             {plan && (
               <section className="cx-panel cx-sum">
-                <h2>{step === 3 ? "이대로 가져올까요?" : "가져오면"}</h2>
+                <h2>{step === 4 ? "이대로 가져올까요?" : "가져오면"}</h2>
                 <dl className="cx-result">
                   <div><dt>새 고객사</dt><dd className="tnum">{plan.newCompanies}곳</dd></div>
                   <div><dt>기존 고객사에 합침</dt><dd className="tnum">{plan.mergedCompanies}곳</dd></div>
@@ -313,10 +353,15 @@ export function ImportFlow({ companies, members, me, paths }: { companies: Co[];
                 {unsetVals > 0 && step === 2 && <p className="cx-cap cx-warnline">진행상태 값 {unsetVals}개를 아직 고르지 않았어요. 고르지 않으면 문의 단계로 들어가요.</p>}
                 {step === 2 ? (
                   <button type="button" className="b1 cx-wide" disabled={!map.includes("company")} onClick={() => setStep(3)}>다음</button>
+                ) : step === 3 ? (
+                  <>
+                    <button type="button" className="b1 cx-wide" onClick={() => setStep(4)}>다음</button>
+                    <button type="button" className="btxt cx-wide" onClick={() => setStep(2)}>칸 다시 맞추기</button>
+                  </>
                 ) : (
                   <>
                     <button type="button" className="b1 cx-wide" disabled={busy || (!plan.deals && !plan.newCompanies && !plan.contacts)} onClick={run}>{busy ? "가져오는 중" : "가져오기"}</button>
-                    <button type="button" className="btxt cx-wide" onClick={() => setStep(2)}>칸 다시 맞추기</button>
+                    <button type="button" className="btxt cx-wide" onClick={() => setStep(3)}>가져올 내용 다시 보기</button>
                     <p className="cx-cap">24시간 안에 한 번 되돌릴 수 있어요.</p>
                   </>
                 )}

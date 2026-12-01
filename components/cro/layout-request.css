@@ -258,3 +258,19 @@
 /* 2차 회신 자동 저장 상태 (0053, 시안 v7 c-detail2) */
 .dr-saved { font-size: 13px; color: var(--muted); }
 .dr-saved[data-state="error"] { color: var(--error-fg); }
+
+/* 의뢰자 화면 미리보기 (시안 c-detail2 · q-detail): 비교표 기관 상세와 같은 줄 모양 */
+.pt .dr-pv { width: min(520px, calc(100vw - 32px)); }
+.dr-pv .ix-dialog__in { gap: 12px; }
+.dr-pv__sub { margin: -4px 0 0; font-size: 13px; color: var(--muted); }
+.dr-pv__big b { display: block; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+.dr-pv__big span { font-size: 13px; color: var(--muted); }
+.pt .dr-pv__h { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.dr-pv__props { margin: 0; max-height: 44dvh; overflow: auto; }
+.dr-pv__props > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--cline); font-size: 14px; }
+.dr-pv__props dt { color: var(--ink-2, var(--ink)); min-width: 0; }
+.dr-pv__props dd { margin: 0; text-align: right; white-space: nowrap; }
+.dr-pv__props small { display: block; font-size: 12px; color: var(--muted); }
+.dr-pv__note { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--tint, var(--bg-2)); font-size: 14px; overflow-wrap: anywhere; }
+/* 휴대폰: 아래 막대는 보내기 두 개만, 미리보기는 머리 줄 버튼 */
+@media (max-width: 640px) { .lr-bar__pv { display: none; } }

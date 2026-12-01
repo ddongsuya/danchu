@@ -13,8 +13,9 @@ export const dynamic = "force-dynamic";
 /**
  * 기관 CRM 쓰기 (0038). /api/cro/crm/<kind>
  *   companies · contacts · deals · activities · events · tasks : POST(만들기) · PATCH({id, ...바꿀 칸}) · DELETE({id})
- *   move          : POST({id, stage?, status?, reason?, note?, won_amount?}) 안건 단계·수주·실패 (이력 한 줄).
- *                   수주는 수주 이유(WON_REASONS), 실패는 실패 사유(LOST_REASONS)가 있어야 한다. 이미 수주한 안건에 status won + reason 이면 이유만 고친다
+ *   move          : POST({id, stage?, status?, reason?, reasons?, note?, won_amount?, contract_on?, winner?, gap?}) 안건 단계·수주·실패 (이력 한 줄).
+ *                   수주는 수주 이유(WON_REASONS, reasons 로 여러 개), 실패는 실패 사유(LOST_REASONS)가 있어야 한다. 이미 수주한 안건에 status won + 이유면 이유만 고친다.
+ *                   계약 예정일(contract_on)은 예상 계약(expected_on)에, 실패의 선정된 기관(winner)·가격 차이(gap)는 0054 칸에 남는다
  *   quotes        : PATCH({id, deal_id?, sent_on?}) 견적서를 안건에 묶고 보낸 날을 남긴다
  *   task-actions  : POST({task_id, body}) 할 일에 한 일 한 줄
  *   merge         : POST({keep, drop}) 고객사 둘을 하나로
@@ -110,13 +111,17 @@ export async function POST(req: Request, { params }: Ctx) {
     const stage = b.stage === undefined ? undefined : isStage(b.stage) ? b.stage : null;
     const status = b.status === undefined ? undefined : isStatus(b.status) ? b.status : null;
     if (stage === null || status === null) return bad("단계를 골라 주세요.");
-    const reason = typeof b.reason === "string" ? b.reason.trim().slice(0, 40) : "";
+    const reasons = Array.isArray(b.reasons) ? [...new Set(b.reasons.filter((x): x is string => typeof x === "string").map((x) => x.trim()))].slice(0, 7) : [];
+    const reason = reasons[0] ?? (typeof b.reason === "string" ? b.reason.trim().slice(0, 40) : "");
     if (status === "lost" && !isLostReason(reason)) return bad("실패 사유를 하나 골라 주세요.");
-    if (status === "won" && !isWonReason(reason)) return bad("수주 이유를 하나 골라 주세요.");
+    if (status === "won" && (!isWonReason(reason) || !reasons.every(isWonReason))) return bad("선정 이유를 하나 이상 골라 주세요.");
+    const contractOn = typeof b.contract_on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.contract_on) ? b.contract_on : null;
+    const winner = typeof b.winner === "string" ? b.winner.trim().slice(0, 60) : "";
+    const gap = typeof b.gap === "string" ? b.gap.trim().slice(0, 40) : "";
     const wonAmount = b.won_amount === undefined || b.won_amount === null || b.won_amount === "" ? null : parseWon(b.won_amount);
     if (b.won_amount && wonAmount == null) return bad("계약 금액은 숫자로 적어 주세요.");
     const note = typeof b.note === "string" ? b.note.trim().slice(0, 2000) : "";
-    const err = await moveDeal(sb, orgId, deal as CrmDeal, { stage, status, reason, note, won_amount: wonAmount }, s.userId);
+    const err = await moveDeal(sb, orgId, deal as CrmDeal, { stage, status, reason, reasons: reasons.length ? reasons : reason ? [reason] : [], note, won_amount: wonAmount, contract_on: contractOn, winner, gap }, s.userId);
     if (err) return bad(err, 500);
     // 실패 메모에 다시 연락할 날이 있으면 할 일로 (예: "내년 상반기에 다시 문의")
     if (status === "lost" && typeof b.follow_up_on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.follow_up_on)) {

@@ -167,15 +167,21 @@ export function CloseButtons({ deal }: { deal: { id: string; title: string; sub:
   const { busy, err, setErr, send } = useSend();
   const toast = useToast();
   const [reason, setReason] = useState<string>("");
+  const [reasons, setReasons] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [follow, setFollow] = useState("");
+  const [contractOn, setContractOn] = useState("");
+  const [winner, setWinner] = useState("");
+  const [gap, setGap] = useState("");
   const [amount, setAmount] = useState(deal.amount != null ? deal.amount.toLocaleString("ko-KR") : "");
   const hid = useId();
-  const open = (m: "won" | "lost") => { setMode(m); setReason(""); setErr(""); requestAnimationFrame(() => ref.current?.showModal()); };
+  const open = (m: "won" | "lost") => { setMode(m); setReason(""); setReasons([]); setErr(""); requestAnimationFrame(() => ref.current?.showModal()); };
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!reason) return setErr(mode === "won" ? "수주 이유를 하나 골라 주세요." : "실패 사유를 하나 골라 주세요.");
-    const r = await send("move", "POST", mode === "won" ? { id: deal.id, status: "won", stage: "contract", won_amount: amount, reason, note } : { id: deal.id, status: "lost", reason, note, follow_up_on: follow || undefined });
+    if (mode === "won" ? !reasons.length : !reason) return setErr(mode === "won" ? "선정 이유를 하나 이상 골라 주세요." : "실패 사유를 하나 골라 주세요.");
+    const r = await send("move", "POST", mode === "won"
+      ? { id: deal.id, status: "won", stage: "contract", won_amount: amount, reasons, note, contract_on: contractOn || undefined }
+      : { id: deal.id, status: "lost", reason, note, winner, gap, follow_up_on: follow || undefined });
     // 실패는 창 안에서 알리고 상태는 그대로 (시안 검토판 c-deal-won~err · c-deal-lost~err)
     if (!r) return setErr(mode === "won" ? "수주로 처리하지 못했어요. 안건 상태는 바뀌지 않았어요." : "실패로 처리하지 못했어요. 안건 상태는 바뀌지 않았어요.");
     ref.current?.close();
@@ -196,22 +202,35 @@ export function CloseButtons({ deal }: { deal: { id: string; title: string; sub:
           <form onSubmit={save} className="cx-dialog__in">
             <header>
               <h2 id={hid}>{mode === "won" ? "수주로 처리할까요?" : "실패로 처리할까요?"}</h2>
-              <p>{mode === "won" ? "처리하면 안건이 수주로 바뀌고, 수주 이유는 분석의 수주 이유에 모입니다." : "처리하면 안건이 진행 중 목록에서 빠지고, 실패 사유는 분석에 모입니다."}</p>
+              <p>{mode === "won" ? "처리하면 안건이 수주로 바뀌고, 선정 이유는 분석의 선정 이유에 모입니다." : "처리하면 안건이 진행 중 목록에서 빠지고, 실패 사유는 분석에 모입니다."}</p>
               <button type="button" className="crm-x" aria-label="닫기" onClick={() => ref.current?.close()}><X size={20} aria-hidden="true" /></button>
             </header>
             {mode === "won" ? (
               <>
-                <ReasonPicker label="수주 이유 (하나)" list={WON_REASONS} value={reason} onChange={setReason} />
+                <ReasonChecks label="선정 이유 (여러 개 선택)" list={WON_REASONS} value={reasons} onChange={setReasons} />
+                <div className="cx-pair">
+                  <Field label="계약 금액 (VAT 별도)" htmlFor={`${hid}-a`}>
+                    <input id={`${hid}-a`} className="inp tnum" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
+                  </Field>
+                  <Field label="계약 예정일" htmlFor={`${hid}-c`}>
+                    <input id={`${hid}-c`} className="inp tnum" type="date" value={contractOn} onChange={(e) => setContractOn(e.target.value)} />
+                  </Field>
+                </div>
                 <Field label="메모 (선택)" htmlFor={`${hid}-wn`}>
-                  <textarea id={`${hid}-wn`} className="ta" rows={2} value={note} maxLength={2000} placeholder="예: 회복군 제외안으로 일정을 2주 당길 수 있어서 선택" onChange={(e) => setNote(e.target.value)} />
-                </Field>
-                <Field label="계약 금액" htmlFor={`${hid}-a`} help="분석 화면의 수주 금액이 돼요. 단추 요청은 계약 결과 보고 금액이 따로 남아요.">
-                  <input id={`${hid}-a`} className="inp tnum" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
+                  <textarea id={`${hid}-wn`} className="ta" rows={2} value={note} maxLength={2000} placeholder="예: 회복군 1군 줄이는 조건으로 확정" onChange={(e) => setNote(e.target.value)} />
                 </Field>
               </>
             ) : (
               <>
                 <ReasonPicker label="실패 사유" list={LOST_REASONS} value={reason} onChange={setReason} />
+                <div className="cx-pair">
+                  <Field label="선정된 기관 (알면)" htmlFor={`${hid}-w`}>
+                    <input id={`${hid}-w`} className="inp" value={winner} maxLength={60} onChange={(e) => setWinner(e.target.value)} />
+                  </Field>
+                  <Field label="가격 차이 (알면)" htmlFor={`${hid}-g`}>
+                    <input id={`${hid}-g`} className="inp" value={gap} maxLength={40} placeholder="약 10% 높음" onChange={(e) => setGap(e.target.value)} />
+                  </Field>
+                </div>
                 <Field label="메모 (선택)" htmlFor={`${hid}-n`}>
                   <textarea id={`${hid}-n`} className="ta" rows={2} value={note} maxLength={2000} placeholder="예: 예산이 2,500만 원 안쪽이라고 함. 내년 상반기에 다시 문의 예정." onChange={(e) => setNote(e.target.value)} />
                 </Field>
@@ -246,32 +265,45 @@ function ReasonPicker({ label, list, value, onChange }: { label: string; list: r
   );
 }
 
+/** 이유 여러 개 고르기 (선정 이유, 시안 c-deal-won) */
+function ReasonChecks({ label, list, value, onChange }: { label: string; list: readonly string[]; value: string[]; onChange: (v: string[]) => void }) {
+  return (
+    <fieldset className="cx-reasons">
+      <legend className="fld__lab">{label}</legend>
+      {list.map((r) => {
+        const on = value.includes(r);
+        return <label key={r} data-on={on ? "1" : "0"}><input type="checkbox" value={r} checked={on} onChange={() => onChange(on ? value.filter((x) => x !== r) : [...value, r])} /> {r}</label>;
+      })}
+    </fieldset>
+  );
+}
+
 /** 수주한 안건의 수주 이유 적기·고치기 (단추가 저절로 수주로 바꾼 안건은 비어 있다) */
-export function WonReasonButton({ dealId, reason: cur, note: curNote }: { dealId: string; reason: string; note: string }) {
+export function WonReasonButton({ dealId, reasons: cur, note: curNote }: { dealId: string; reasons: string[]; note: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [show, setShow] = useState(false);
   const { busy, err, setErr, send } = useSend();
-  const [reason, setReason] = useState(cur);
+  const [reasons, setReasons] = useState(cur);
   const [note, setNote] = useState(curNote);
   const hid = useId();
-  const open = () => { setReason(cur); setNote(curNote); setErr(""); setShow(true); requestAnimationFrame(() => ref.current?.showModal()); };
+  const open = () => { setReasons(cur); setNote(curNote); setErr(""); setShow(true); requestAnimationFrame(() => ref.current?.showModal()); };
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!reason) return setErr("수주 이유를 하나 골라 주세요.");
-    if (await send("move", "POST", { id: dealId, status: "won", reason, note })) ref.current?.close();
+    if (!reasons.length) return setErr("선정 이유를 하나 이상 골라 주세요.");
+    if (await send("move", "POST", { id: dealId, status: "won", reasons, note })) ref.current?.close();
   }
   return (
     <>
-      <button type="button" className="cx-lk" onClick={open}>{cur ? "고치기" : "이유 적기"}</button>
+      <button type="button" className="cx-lk" onClick={open}>{cur.length ? "고치기" : "이유 적기"}</button>
       <dialog ref={ref} className="cx-dialog" aria-labelledby={hid} onClose={() => setShow(false)} onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
         {show && (
           <form onSubmit={save} className="cx-dialog__in">
             <header>
-              <h2 id={hid}>수주 이유</h2>
+              <h2 id={hid}>선정 이유</h2>
               <p>남긴 이유는 분석 화면에서 이유별로 모여요.</p>
               <button type="button" className="crm-x" aria-label="닫기" onClick={() => ref.current?.close()}><X size={20} aria-hidden="true" /></button>
             </header>
-            <ReasonPicker label="수주 이유" list={WON_REASONS} value={reason} onChange={setReason} />
+            <ReasonChecks label="선정 이유 (여러 개 선택)" list={WON_REASONS} value={reasons} onChange={setReasons} />
             <Field label="자세히 (선택)" htmlFor={`${hid}-n`}>
               <textarea id={`${hid}-n`} className="ta" rows={2} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
             </Field>

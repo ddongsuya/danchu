@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, CaretRight, Check, EnvelopeSimple, FileText, Handshake, LockSimple, NotePencil, PencilSimple, Phone, Plus } from "@phosphor-icons/react/dist/ssr";
-import { DEAL_KIND, STAGE_LABEL, STATUS_LABEL, amountLabel, buildTimeline, byDay, stageSpans, type Stage, type Status, type TimelineItem, closedLabel } from "@/lib/crm-deals";
+import { DEAL_KIND, STAGE_LABEL, STATUS_LABEL, amountLabel, buildTimeline, byDay, stageSpans, type Stage, type Status, type TimelineItem, closedLabel, wonReasonsOf } from "@/lib/crm-deals";
 import { CONTACT_ROLE, EVENT_MODE, hmKst, mdW, personLabel, todayKst, wonKo, ymdKst } from "@/lib/crm-shape";
 import { ActivityDelete, ContactForm, SheetButton } from "./forms";
 import { CloseButtons, Composer, CopyText, DealDelete, DealForm, DoneButton, StageBar, WonReasonButton } from "./deal-ui";
@@ -191,12 +191,16 @@ export function DealView({ c, id, m = "log", v = "acts" }: { c: CrmCtx; id: stri
               {d.status === "won" && d.won_amount != null && d.amount != null && d.won_amount !== d.amount && <div><dt>견적 금액</dt><dd className="tnum">{wonKo(d.amount)}</dd></div>}
               {d.status === "won" && (
                 <div>
-                  <dt>수주 이유</dt>
-                  <dd>{d.won_reason || <span className="cx-muted">적지 않음</span>}<WonReasonButton dealId={d.id} reason={d.won_reason} note={d.won_note} />{d.won_note && <small className="cx-muted cx-facts__note">{d.won_note}</small>}</dd>
+                  <dt>선정 이유</dt>
+                  <dd>{wonReasonsOf(d).join(", ") || <span className="cx-muted">적지 않음</span>}<WonReasonButton dealId={d.id} reasons={wonReasonsOf(d)} note={d.won_note} />{d.won_note && <small className="cx-muted cx-facts__note">{d.won_note}</small>}</dd>
                 </div>
               )}
               {d.status === "lost" && <div><dt>실패 사유</dt><dd>{d.lost_reason || "기타"}{d.lost_note && <small className="cx-muted cx-facts__note">{d.lost_note}</small>}</dd></div>}
-              <div><dt>예상 계약</dt><dd className="tnum">{d.expected_on ? `${d.expected_on.slice(0, 4)}년 ${+d.expected_on.slice(5, 7)}월` : <span className="cx-muted">정하지 않음</span>}</dd></div>
+              {d.status === "lost" && d.lost_winner && <div><dt>선정된 기관</dt><dd>{d.lost_winner}</dd></div>}
+              {d.status === "lost" && d.lost_gap && <div><dt>가격 차이</dt><dd>{d.lost_gap}</dd></div>}
+              {d.status === "won"
+                ? <div><dt>계약 예정일</dt><dd className="tnum">{d.expected_on && d.expected_on.slice(8, 10) !== "01" ? d.expected_on : d.expected_on ? `${d.expected_on.slice(0, 4)}년 ${+d.expected_on.slice(5, 7)}월` : <span className="cx-muted">정하지 않음</span>}</dd></div>
+                : <div><dt>예상 계약</dt><dd className="tnum">{d.expected_on ? `${d.expected_on.slice(0, 4)}년 ${+d.expected_on.slice(5, 7)}월` : <span className="cx-muted">정하지 않음</span>}</dd></div>}
               <div><dt>시험 갈래</dt><dd>{d.kind ? DEAL_KIND[d.kind] : <span className="cx-muted">-</span>}{src?.cats.length ? <span className="cx-muted"> · {src.cats.slice(0, 2).join(", ")}</span> : null}</dd></div>
               {d.substance && <div><dt>대상 물질</dt><dd>{d.substance}</dd></div>}
               {d.submit_to && <div><dt>제출처</dt><dd>{d.submit_to}</dd></div>}

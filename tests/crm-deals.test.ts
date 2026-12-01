@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   board, buildForecast, buildReport, buildTimeline, danchuNext, danchuPatch, danchuSrcOf, danchuTarget, dealRows, filterDeals, guessField, guessStage, monthClosed, parseDeal, parseWon, parseYmd,
-  planImport, stageSpans, todayList, isWonReason, WON_REASONS, WON_UNSET, type DanchuSrc,
+  planImport, stageSpans, todayList, isWonReason, wonReasonsOf, closedLabel, WON_REASONS, WON_UNSET, type DanchuSrc,
 } from "@/lib/crm-deals";
 import { buildQuoteFunnel, contactStats, forContact } from "@/lib/crm-analysis";
 import { CRM_FILES_PER_ACTIVITY, CRM_FILE_MAX, activityFilePaths, cleanFiles, crmFileError, crmFilePath, isAudioFile, isCrmFilePath, sizeLabel } from "@/lib/crm-files";
@@ -256,8 +256,15 @@ describe("수주 이유 · 견적 성과 (0051)", () => {
     const won = (n: number, reason: string) => deal({ id: U(n), stage: "contract", status: "won", won_reason: reason, closed_at: iso("2026-11-05T10:00:00") });
     const r = buildReport({ deals: [won(1, "일정"), won(2, "가격"), won(3, "일정"), won(4, "")], history: [], activities: [], tasks: [], members: [], from: "2026-11-01", to: "2026-11-30", now: NOW });
     expect(r.wonReasons).toEqual([{ reason: "일정", count: 2 }, { reason: "가격", count: 1 }, { reason: WON_UNSET, count: 1 }]);
-    expect(WON_REASONS).toContain("시험 설계·전문성");
+    expect(WON_REASONS).toEqual(["시험 역량", "일정", "가격", "기존 거래", "보고서 품질", "응답 속도", "기타"]);
     expect(isWonReason("다른 기관 선정")).toBe(false);
+  });
+  it("선정 이유 여러 개 (0054): 이유마다 한 번씩 센다, won_reasons 가 비면 won_reason 하나", () => {
+    const won = (n: number, o: { won_reason: string; won_reasons?: string[] }) => deal({ id: U(n), stage: "contract", status: "won", closed_at: iso("2026-11-05T10:00:00"), ...o });
+    const r = buildReport({ deals: [won(1, { won_reason: "시험 역량", won_reasons: ["시험 역량", "일정"] }), won(2, { won_reason: "일정" })], history: [], activities: [], tasks: [], members: [], from: "2026-11-01", to: "2026-11-30", now: NOW });
+    expect(r.wonReasons).toEqual([{ reason: "일정", count: 2 }, { reason: "시험 역량", count: 1 }]);
+    expect(wonReasonsOf({ won_reason: "가격", won_reasons: [] })).toEqual(["가격"]);
+    expect(closedLabel({ status: "won", lost_reason: "", won_reason: "시험 역량", won_reasons: ["시험 역량", "일정"] })).toBe("수주 · 시험 역량, 일정");
   });
   it("보낸 견적 → 선정 → 계약: 안건 하나에 견적서 두 장이어도 한 건, 단추 선정은 계약 전에도 선정", () => {
     const won = deal({ id: U(1), company_id: U(50), contact_ids: [U(60)], stage: "contract", status: "won", won_amount: 70, closed_at: iso("2026-11-20T10:00:00") });

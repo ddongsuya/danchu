@@ -111,6 +111,7 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
   const shownEdits = view.reply ? view.reply.items : edited;
   const shownWeeks = view.reply ? view.reply.weeks : weeks;
 
+  const [showPreview, setShowPreview] = useState(false);
   const toggle = (seq: number) => setPicked((p) => (p.includes(seq) ? p.filter((x) => x !== seq) : [...p, seq]));
 
   // 2차 회신은 한 번이라 보내기 전에 확인 창에서 결과를 알리고, 창 안에서 보낸다 (시안 검토판 c-detail2~send · ~keep · q-detail~keep)
@@ -159,7 +160,21 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
           <h1><span className="tnum">{view.no}</span><span className="lr-tail"> / {testsLine(items.map((i) => i.name)) || view.substance} · 2차 회신</span></h1>
           <p className="lr-sub tnum">2차 회신 기한 {md(view.replyBy)}</p>
         </div>
+        <div className="lr-head__side">
+          <button type="button" className="b2" onClick={() => setShowPreview(true)}>의뢰자 화면 미리보기</button>
+        </div>
       </header>
+      {showPreview && (
+        <SponsorPreview
+          name={view.no}
+          total={view.reply?.total ?? (done === "keep" ? view.first.total : total)}
+          weeks={shownWeeks}
+          items={items}
+          edits={done === "keep" ? [] : shownEdits}
+          note={view.reply?.note ?? note}
+          onClose={() => setShowPreview(false)}
+        />
+      )}
       {!live && <Ban tone="end" action={<Link href={backHref} className="b2">요청으로 돌아가기</Link>}>{endText}</Ban>}
 
       <div className="dr-grid">
@@ -317,10 +332,63 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
           </div>
           <div className="lr-bar__acts">
             <button type="button" className="b2" disabled={preview} onClick={() => void send("keep")}>1차 그대로 보내기</button>
+            <button type="button" className="b2 lr-bar__pv" onClick={() => setShowPreview(true)}>의뢰자 화면 미리보기</button>
             <button type="button" className="b1" disabled={preview || !revise || !edited.length} onClick={() => void send("revise")}>2차 회신 보내기</button>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * 의뢰자 화면 미리보기 (시안 c-detail2 · q-detail): 보내면 의뢰자 비교표의 기관 상세에 보이는 모양 그대로.
+ * 총액·소요 기간, 시험별 금액(고친 줄은 1차 금액과 가정 조건 표시)과 남길 말. 기관 이름 대신 요청 번호를 둔다.
+ */
+function SponsorPreview({ name, total, weeks, items, edits, note, onClose }: {
+  name: string; total: number; weeks: number | null;
+  items: DetailReplyView["first"]["items"]; edits: DetailReplyItem[]; note: string; onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+  }, []);
+  const s2 = edits.length > 0;
+  return (
+    <dialog ref={ref} className="ix-dialog dr-pv" aria-labelledby="dr-pv-t" onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="ix-dialog__in">
+        <h2 id="dr-pv-t" className="ix-dialog__title">의뢰자 화면 미리보기</h2>
+        <p className="dr-pv__sub tnum">비교표 기관 상세 · {name}</p>
+        <div className="dr-pv__big">
+          <b className="tnum">{num(total)}</b>
+          <span className="tnum">{s2 ? "2차 · " : ""}VAT 별도 · 소요 기간 {weeks ? `${weeks}주` : "미입력"}</span>
+        </div>
+        <h3 className="dr-pv__h">시험별 금액</h3>
+        <dl className="dr-pv__props">
+          {items.map((it) => {
+            const e = edits.find((x) => x.seq === it.seq);
+            const amount = e ? e.amount : it.amount;
+            const w = e?.weeks ?? it.weeks;
+            const sub = [
+              w ? `${w}주` : "",
+              it.avail === "조건부 가능" ? "조건부" : "",
+              e && e.amount !== it.amount ? `1차 ${it.amount == null ? "미입력" : num(it.amount)}` : "",
+              e?.mode === "assumed" ? "기관 가정 조건" : "",
+            ].filter(Boolean).join(", ");
+            return (
+              <div key={it.seq}>
+                <dt>{it.name}</dt>
+                <dd className="tnum">{it.avail === "불가" && !e ? "수행 불가" : amount == null ? "미입력" : num(amount)}{sub && <small>{sub}</small>}</dd>
+              </div>
+            );
+          })}
+        </dl>
+        {note.trim() && <p className="dr-pv__note">{note.trim()}</p>}
+        <div className="ix-dialog__acts">
+          <button type="button" className="b2" onClick={onClose}>닫기</button>
+        </div>
+      </div>
+    </dialog>
   );
 }

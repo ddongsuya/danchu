@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CaretRight, EnvelopeSimple, MagnifyingGlass, PencilSimple, Phone, Plus, UploadSimple } from "@phosphor-icons/react/dist/ssr";
-import { COMPANY_FILTERS, STAGE_LABEL, amountLabel, buildTimeline, byDay, companyRows, filterCompanies, nextLabel, type CompanyFilter, type Stage, closedLabel } from "@/lib/crm-deals";
+import { COMPANY_FILTERS, STAGE_LABEL, amountLabel, buildTimeline, byDay, companyRows, filterCompanies, nextLabel, type CompanyFilter, type Stage, closedLabel, wonReasonsOf } from "@/lib/crm-deals";
 import { CONTACT_ROLE, agoLabel, duplicatePairs, mdW, personLabel, todayKst, wonKo, ymdKst } from "@/lib/crm-shape";
 import { buildQuoteFunnel, contactStats, forContact, quoteRows } from "@/lib/crm-analysis";
 import { QuoteTable } from "./quotes-ui";
@@ -127,6 +127,13 @@ export function CompanyView({ c, id, t, p, v }: { c: CrmCtx; id: string; t?: str
   const contactHref = (cid: string) => `${paths.clients}/${co.id}/contacts/${cid}`;
   const tabHref = (k: CoTab) => qs(`${paths.clients}/${co.id}`, { tab: k === "info" ? null : k });
   const recent = tl.slice(0, 5);
+  // 선정 · 실패 이유 (시안 c-client): 이 고객사의 끝난 안건에서 이유별 건수
+  const tally = (xs: string[]) => [...xs.reduce((m, r) => m.set(r, (m.get(r) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]).map(([r, n]) => `${r} ${n}`).join(" · ");
+  const wonWhy = tally(coDeals.filter((d) => d.status === "won").flatMap((d) => wonReasonsOf(d)));
+  const lostWhy = tally(coDeals.filter((d) => d.status === "lost").map((d) => d.lost_reason || "기타"));
+  // 담당자 탭 오른쪽 패널 (시안 c-client-contacts): 고른 담당자, 없으면 첫 사람
+  const picked = person ?? contacts[0] ?? null;
+  const ways = (x: (typeof contacts)[number]) => [x.email ? "메일" : "", x.phone || x.mobile ? "전화" : ""].filter(Boolean).join(" · ");
   const sub = [co.industry, row.owner ? `담당 영업 ${row.owner}` : ""].filter(Boolean).join(" · ");
   return (
     <div className="cx cx-co">
@@ -186,7 +193,7 @@ export function CompanyView({ c, id, t, p, v }: { c: CrmCtx; id: string; t?: str
               </section>
 
               <section className="cx-grp" aria-labelledby="co-recent">
-                <div className="cx-grp__h"><h2 id="co-recent">최근 기록</h2><span className="cx-grp__end"><Link href={tabHref("acts")} scroll={false} className="cx-lk">전체 기록</Link></span></div>
+                <div className="cx-grp__h"><h2 id="co-recent">최근 활동</h2><span className="cx-grp__end"><Link href={tabHref("acts")} scroll={false} className="cx-lk">전체 기록</Link></span></div>
                 {recent.length ? (
                   <div className="cx-tl cx-tl--compact">
                     {byDay(recent).map((g) => (
@@ -226,6 +233,15 @@ export function CompanyView({ c, id, t, p, v }: { c: CrmCtx; id: string; t?: str
                   </ul>
                 ) : <p className="cx-muted cx-small">담당자가 없어요.</p>}
               </section>
+              <section className="cx-grp" aria-labelledby="co-why">
+                <div className="cx-grp__h"><h2 id="co-why">선정 · 실패 이유</h2></div>
+                {wonWhy || lostWhy ? (
+                  <dl className="cx-props">
+                    <div><dt>선정</dt><dd>{wonWhy || <span className="cx-muted">-</span>}</dd></div>
+                    <div><dt>실패</dt><dd>{lostWhy || <span className="cx-muted">-</span>}</dd></div>
+                  </dl>
+                ) : <p className="cx-muted cx-small">끝난 안건이 없어요.</p>}
+              </section>
               <section className="cx-grp" aria-labelledby="co-info">
                 <div className="cx-grp__h"><h2 id="co-info">회사 정보</h2></div>
                 <dl className="cx-props">
@@ -247,14 +263,15 @@ export function CompanyView({ c, id, t, p, v }: { c: CrmCtx; id: string; t?: str
 
       {tab === "people" && (
         contacts.length ? (
+          <div className="cx-2col">
           <div className="cx-tablewrap">
             <table className="cx-table cx-table--ppl">
-              <thead><tr><th>담당자</th><th className="r">보낸 견적</th><th className="r">진행</th><th className="r">수주 · 실패</th><th className="r">계약</th><th className="r">계약 금액</th><th>마지막 연락</th><th><span className="sr-only">기록</span></th></tr></thead>
+              <thead><tr><th>담당자</th><th className="r">보낸 견적</th><th className="r">진행</th><th className="r">수주 · 실패</th><th className="r">계약</th><th className="r">계약 금액</th><th>마지막 연락</th><th>연락 방법</th><th><span className="sr-only">보기</span></th></tr></thead>
               <tbody>
                 {contacts.map((x) => {
                   const s = stats.get(x.id)!;
                   return (
-                    <tr key={x.id}>
+                    <tr key={x.id} data-on={picked?.id === x.id ? "1" : "0"}>
                       <td><Link href={contactHref(x.id)} className="cx-tlink">{personLabel(x.name, x.title)}</Link>{x.role && <small className="cx-muted"> · {CONTACT_ROLE[x.role]}</small>}{x.dept && <small className="cx-muted cx-cellsub">{x.dept}</small>}</td>
                       <td className="r tnum">{s.quotes ? `${s.quotes}건` : <span className="cx-muted">0</span>}</td>
                       <td className="r tnum">{s.open ? `${s.open}건` : <span className="cx-muted">0</span>}</td>
@@ -262,12 +279,31 @@ export function CompanyView({ c, id, t, p, v }: { c: CrmCtx; id: string; t?: str
                       <td className="r tnum">{s.contracted ? `${s.contracted}건` : <span className="cx-muted">0</span>}</td>
                       <td className="r tnum">{s.wonSum ? wonKo(s.wonSum) : <span className="cx-muted">-</span>}</td>
                       <td className="tnum">{s.lastAt ? agoLabel(s.lastAt, now) : <span className="cx-muted">기록 없음</span>}</td>
-                      <td className="r"><Link href={tlHref("all", x.id)} scroll={false} className="cx-lk">기록 보기</Link></td>
+                      <td>{ways(x) || <span className="cx-muted">-</span>}</td>
+                      <td className="r"><Link href={qs(`${paths.clients}/${co.id}`, { tab: "people", p: x.id })} scroll={false} className="cx-lk" aria-current={picked?.id === x.id ? "true" : undefined}>보기</Link></td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+          </div>
+          {picked && (
+            <aside className="cx-aside" aria-labelledby="co-pick">
+              <section className="cx-grp">
+                <div className="cx-grp__h"><h2 id="co-pick">{personLabel(picked.name, picked.title)}</h2></div>
+                <dl className="cx-props">
+                  <div><dt>메일</dt><dd>{picked.email ? <a href={`mailto:${picked.email}`} className="cx-lk">{picked.email}</a> : <span className="cx-muted">-</span>}</dd></div>
+                  <div><dt>전화</dt><dd className="tnum">{picked.phone || picked.mobile ? <a href={`tel:${(picked.mobile || picked.phone).replace(/[^0-9+]/g, "")}`} className="cx-lk">{picked.phone || picked.mobile}</a> : <span className="cx-muted">-</span>}</dd></div>
+                  <div><dt>선호 연락</dt><dd>{picked.preferred || <span className="cx-muted">-</span>}</dd></div>
+                  {picked.memo && <div><dt>메모</dt><dd className="cx-pre">{picked.memo}</dd></div>}
+                </dl>
+                <div className="cx-ph__acts">
+                  <Link href={contactHref(picked.id)} className="b1 bsm">상세 보기</Link>
+                  <Link href={tlHref("all", picked.id)} scroll={false} className="cx-lk">기록 보기</Link>
+                </div>
+              </section>
+            </aside>
+          )}
           </div>
         ) : (
           <section className="cx-empty">

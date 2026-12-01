@@ -10,6 +10,7 @@ import { canUse } from "@/lib/plans";
 import { todaySeoul } from "@/lib/format";
 import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import "@/components/cro/layout-quote.css";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,12 @@ export default async function CroOrgPage() {
   const org = s.org;
   const [members, pending] = org && dbReady() ? await Promise.all([listOrgMembers(org.id), listPendingMembers(org.id)]) : [[], []];
   const isOwner = s.profile.org_role === "owner";
+  // 마지막 접속 (시안 c-set-members): 로그인 기록. 못 읽으면 칸만 비운다
+  const sbA = getSupabaseAdmin();
+  const seen = new Map<string, string | null>(
+    sbA ? await Promise.all(members.slice(0, 50).map(async (m) => [m.id, (await sbA.auth.admin.getUserById(m.id).catch(() => null))?.data?.user?.last_sign_in_at ?? null] as const)) : [],
+  );
+  const withSeen = members.map((m) => ({ ...m, last_seen: seen.get(m.id) ?? null }));
   const st = STATUS[org?.status ?? "pending"];
 
   return (
@@ -62,7 +69,7 @@ export default async function CroOrgPage() {
           <EmptyState title="소속 기관이 없어요">support@danchu.kr로 알려주세요.</EmptyState>
         )}
         {/* 설정 사이드바 "구성원"(/cro/org#members) 이 여기로 온다 */}
-        <div id="members"><OrgMembers members={members} pending={pending} isOwner={isOwner} selfId={s.userId} /></div>
+        <div id="members"><OrgMembers members={withSeen} pending={pending} isOwner={isOwner} selfId={s.userId} /></div>
         <ThemeSettings />
         <nav className="card card--rows lq-set__links" aria-label="바로가기">
           {canUse(s.org, "tests", todaySeoul()) && (

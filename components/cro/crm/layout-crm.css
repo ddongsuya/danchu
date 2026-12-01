@@ -228,3 +228,7 @@
 .cx-split--act .cx-aside > .b1 { justify-self: start; }
 /* 휴대폰: 줄을 누르면 그 줄의 내용이 목록 위에 열린다 */
 @media (max-width: 899px) { .cx-split--act { grid-template-columns: 1fr; } .cx-split--act .cx-aside { display: none; } .cx-split--act .cx-aside--picked { display: grid; order: -1; position: static; border-left: 0; padding: 0 0 16px; border-bottom: 1px solid var(--card-line); } }
+
+/* 대화상자 안 두 칸 나란히 (수주: 계약 금액 · 계약 예정일, 실패: 선정된 기관 · 가격 차이). 좁으면 한 줄씩 */
+.cx-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 480px) { .cx-pair { grid-template-columns: minmax(0, 1fr); } }

@@ -207,6 +207,16 @@ export async function listAllRequests(status?: string, q?: string, page = 1, opt
   };
 }
 
+/** 이번 달(서울 기준 1일부터) 기관별로 받은 참여 안내 수 (시안 a-r-dist "이번 달 받은 요청"). 철회한 안내는 뺀다 */
+export async function monthInviteCounts(): Promise<Map<string, number>> {
+  const now = new Date(Date.now() + 9 * 3600_000);
+  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) - 9 * 3600_000).toISOString();
+  const { data } = await sb().from("rfq_invites").select("cro_org_id").gte("sent_at", from).is("revoked_at", null).not("cro_org_id", "is", null).limit(5000);
+  const cnt = new Map<string, number>();
+  for (const r of data ?? []) if (r.cro_org_id) cnt.set(r.cro_org_id, (cnt.get(r.cro_org_id) ?? 0) + 1);
+  return cnt;
+}
+
 export async function listCroOrgs(status?: string, search?: string): Promise<(CroOrg & { members: number })[]> {
   const c = sb();
   let q = c.from("cro_orgs").select("*").order("created_at", { ascending: false }).limit(500);

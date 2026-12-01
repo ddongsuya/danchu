@@ -4,7 +4,7 @@
  */
 import Link from "next/link";
 import { dealOutcome, type QuoteRow } from "@/lib/crm-analysis";
-import { amountLabel, type DanchuSrc } from "@/lib/crm-deals";
+import { amountLabel, wonReasonsOf, type DanchuSrc } from "@/lib/crm-deals";
 import { mdW, wonKo, ymdKst, type CrmDeal, type DealHistory } from "@/lib/crm-shape";
 
 const ymdDot = (iso: string) => ymdKst(iso).replaceAll("-", ".");
@@ -98,7 +98,7 @@ export function ContractBox({ deal: d, src, history }: { deal: CrmDeal; src: Dan
         <dl className="cx-props">
           <div><dt>상태</dt><dd>{d.status === "lost" ? `실패 · ${d.lost_reason || "기타"}` : o.contracted ? "계약" : aw?.contractStatus === "not_signed" ? "계약 안 함" : "선정, 계약 전"}</dd></div>
           {o.contracted && <div><dt>계약 금액</dt><dd className="tnum">{amountLabel(amount)}</dd></div>}
-          {d.status === "won" && <div><dt>수주 이유</dt><dd>{d.won_reason || <span className="cx-muted">적지 않음</span>}</dd></div>}
+          {d.status === "won" && <div><dt>선정 이유</dt><dd>{wonReasonsOf(d).join(", ") || <span className="cx-muted">적지 않음</span>}</dd></div>}
           {d.lost_note && d.status === "lost" && <div><dt>메모</dt><dd className="cx-pre">{d.lost_note}</dd></div>}
           {aw && <div><dt>선정일</dt><dd className="tnum">{ymdDot(aw.awardedAt)}</dd></div>}
           {aw?.contractReportedAt && <div><dt>계약 보고</dt><dd className="tnum">{mdW(ymdKst(aw.contractReportedAt))} · 단추</dd></div>}

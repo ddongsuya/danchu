@@ -136,3 +136,6 @@
 .adm-memo { margin-top: 16px; }
 .adm-memo h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; }
 .adm-head-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* 숫자 칸 오른쪽 정렬 (참여 안내 "이번 달 받은 요청", 접수 표 "전달 · 참여 · 경과") */
+.pt .tbl th.r, .pt .tbl td.r { text-align: right; white-space: nowrap; }

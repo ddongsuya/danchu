@@ -12,11 +12,15 @@ export type CrmCompany = {
 };
 export type CrmContact = {
   id: string; org_id: string; company_id: string; name: string; dept: string; title: string; role: string | null; email: string; phone: string; mobile: string; memo: string;
+  /** 0054 선호 연락 */
+  preferred?: string;
   source: string; danchu_key: string | null; created_by: string | null; created_at: string; updated_at: string;
 };
 export type CrmDeal = {
   id: string; org_id: string; company_id: string | null; contact_ids: string[]; title: string; kind: string; substance: string; submit_to: string; report_lang: string;
   amount: number | null; expected_on: string | null; stage: string; status: string; stage_at: string; lost_reason: string; lost_note: string; won_reason: string; won_note: string; won_amount: number | null; closed_at: string | null;
+  /** 0054: 선정 이유 여러 개, 실패할 때 선정된 기관·가격 차이 (적용 전 DB 에서는 없음) */
+  won_reasons?: string[]; lost_winner?: string; lost_gap?: string;
   owner: string | null; source: string; invite_id: string | null; rfq_no: string; memo: string; import_id: string | null; created_by: string | null; created_at: string; updated_at: string;
 };
 export type DealHistory = {
@@ -176,7 +180,7 @@ export function parseCompany(b: Record<string, unknown>, partial = false): Parse
   return { ok: true, value: v };
 }
 
-export type ContactInput = { company_id: string; name: string; dept: string; title: string; role: string | null; email: string; phone: string; mobile: string; memo: string };
+export type ContactInput = { company_id: string; name: string; dept: string; title: string; role: string | null; email: string; phone: string; mobile: string; memo: string; preferred: string };
 export function parseContact(b: Record<string, unknown>, partial = false): Parsed<Partial<ContactInput>> {
   const name = strOr(b.name, 100);
   if (!partial && !name) return { ok: false, error: "담당자 이름을 적어 주세요." };
@@ -186,7 +190,7 @@ export function parseContact(b: Record<string, unknown>, partial = false): Parse
   if (email && !EMAIL.test(email)) return { ok: false, error: "이메일 형식을 확인해 주세요." };
   const v = pick({
     company_id: partial ? undefined : (b.company_id as string), name, dept: strOr(b.dept, 100), title: strOr(b.title, 60),
-    role: b.role === undefined ? undefined : oneOf(b.role, CONTACT_ROLES), email, phone: strOr(b.phone, 40), mobile: strOr(b.mobile, 40), memo: strOr(b.memo, 2000),
+    role: b.role === undefined ? undefined : oneOf(b.role, CONTACT_ROLES), email, phone: strOr(b.phone, 40), mobile: strOr(b.mobile, 40), memo: strOr(b.memo, 2000), preferred: strOr(b.preferred, 40),
   });
   return { ok: true, value: v };
 }

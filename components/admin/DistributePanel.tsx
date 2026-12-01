@@ -7,7 +7,7 @@ import { md } from "@/lib/format";
 import { ManagedBadge } from "./ManagedBadge";
 import { adminPost } from "./act";
 
-type Org = { id: string; name: string; categories: string[]; glp: string[]; email: string | null; members: number; invited: boolean; managed?: boolean; sentAt?: string | null; openedAt?: string | null };
+type Org = { id: string; name: string; categories: string[]; glp: string[]; email: string | null; members: number; invited: boolean; managed?: boolean; sentAt?: string | null; openedAt?: string | null; month?: number };
 type Sent = { sent?: number; mailed?: number; skipped?: string[]; blocked?: string };
 
 /**
@@ -73,7 +73,7 @@ export function DistributePanel({ no, categories, defaultReplyBy, replyByLocked 
       {shown.length > 0 && (
         <div className="card tbl-wrap">
           <table className="tbl tbl--stack">
-            <thead><tr><th><span className="sr-only">포함</span></th><th>기관</th><th>수행 분야</th><th>안내</th></tr></thead>
+            <thead><tr><th><span className="sr-only">포함</span></th><th>기관</th><th>수행 분야</th><th className="r">이번 달 받은 요청</th><th>안내</th></tr></thead>
             <tbody>
               {shown.map((o) => {
                 const on = picked.includes(o.id) || o.invited;
@@ -87,6 +87,7 @@ export function DistributePanel({ no, categories, defaultReplyBy, replyByLocked 
                     </td>
                     <td><span className="strong">{o.name}</span>{o.managed && <ManagedBadge />}<span className="sub">{o.glp.join(" · ") || "GLP 미등록"}{o.email ? ` · ${o.email}` : ""}</span></td>
                     <td data-label="수행 분야" className="adm-small">{o.categories.join(" · ") || "-"}</td>
+                    <td data-label="이번 달 받은 요청" className="adm-small tnum r">{o.month ?? 0}</td>
                     <td data-label="안내" className="adm-small tnum">{o.invited ? `안내함 ${md(o.sentAt)} · ${o.openedAt ? `${md(o.openedAt)} 열람` : "열지 않음"}` : match(o) ? "-" : "분야 불일치"}</td>
                   </tr>
                 );

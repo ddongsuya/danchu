@@ -143,12 +143,19 @@ export function CompanyForm({ company, members = [] }: { company?: CrmCompany; m
   });
   const set = (p: Partial<typeof v>) => setV({ ...v, ...p });
   const [tried, setTried] = useState(false);
+  // 새 고객사의 첫 담당자 (선택, 시안 c-client-new): 이름을 적으면 고객사를 만든 뒤 담당자로 넣는다
+  const [first, setFirst] = useState({ name: "", email: "" });
   async function save(e: React.FormEvent) {
     e.preventDefault();
     // 칸 오류는 칸 바로 아래 (시안 검토판 c-client-new~ferr)
     if (!v.name.trim()) { setTried(true); document.getElementById("co-name")?.focus(); return; }
+    if (!company && first.email.trim() && !first.name.trim()) { setTried(true); document.getElementById("co-fc-name")?.focus(); return; }
     const r = await send("companies", company ? "PATCH" : "POST", { ...(company ? { id: company.id } : {}), ...v, owner: v.owner || null });
     if (!r) return;
+    if (!company && r.id && first.name.trim()) {
+      // 담당자를 넣지 못해도 고객사는 만들어졌으니 상세로 간다. 담당자 탭에서 다시 추가할 수 있다
+      await send("contacts", "POST", { company_id: r.id, name: first.name.trim(), email: first.email.trim() });
+    }
     close();
     if (!company && r.id) router.push(`${location.pathname.replace(/\/$/, "")}/${r.id}`);
   }
@@ -176,6 +183,15 @@ export function CompanyForm({ company, members = [] }: { company?: CrmCompany; m
           </Field>
         )}
       </div>
+      {!company && (
+        <fieldset className="crm-fs">
+          <legend className="fld__lab">첫 담당자 (선택)</legend>
+          <div className="grid2">
+            <Field label="이름" htmlFor="co-fc-name" error={!first.name.trim() && first.email.trim() && tried ? "담당자 이름을 입력해 주세요." : undefined}><input id="co-fc-name" className="inp" value={first.name} maxLength={100} onChange={(e) => setFirst({ ...first, name: e.target.value })} /></Field>
+            <Field label="메일" htmlFor="co-fc-mail"><input id="co-fc-mail" className="inp" type="email" value={first.email} maxLength={200} onChange={(e) => setFirst({ ...first, email: e.target.value })} /></Field>
+          </div>
+        </fieldset>
+      )}
       <Err msg={err} />
       <Actions busy={busy} label={company ? "고객사 저장" : "고객사 추가"} />
     </form>
@@ -188,7 +204,7 @@ export function ContactForm({ companyId, contact, dealId }: { companyId: string;
   const { busy, err, send } = useSend();
   const [v, setV] = useState({
     name: contact?.name ?? "", dept: contact?.dept ?? "", title: contact?.title ?? "", role: contact?.role ?? "", email: contact?.email ?? "",
-    phone: contact?.phone ?? "", mobile: contact?.mobile ?? "", memo: contact?.memo ?? "",
+    phone: contact?.phone ?? "", mobile: contact?.mobile ?? "", memo: contact?.memo ?? "", preferred: contact?.preferred ?? "",
   });
   const set = (p: Partial<typeof v>) => setV({ ...v, ...p });
   const [tried, setTried] = useState(false);
@@ -221,6 +237,7 @@ export function ContactForm({ companyId, contact, dealId }: { companyId: string;
         <Field label="전화" htmlFor="ct-tel"><input id="ct-tel" className="inp tnum" type="tel" value={v.phone} maxLength={40} onChange={(e) => set({ phone: e.target.value })} /></Field>
         <Field label="휴대폰" htmlFor="ct-mob"><input id="ct-mob" className="inp tnum" type="tel" value={v.mobile} maxLength={40} onChange={(e) => set({ mobile: e.target.value })} /></Field>
       </div>
+      <Field label="선호 연락" htmlFor="ct-pref"><input id="ct-pref" className="inp" value={v.preferred} maxLength={40} placeholder="메일 후 통화" onChange={(e) => set({ preferred: e.target.value })} /></Field>
       <Field label="메모" htmlFor="ct-memo"><textarea id="ct-memo" className="ta" rows={2} value={v.memo} maxLength={2000} onChange={(e) => set({ memo: e.target.value })} /></Field>
       <Err msg={err} />
       <Actions busy={busy} label={contact ? "담당자 저장" : "담당자 추가"}>

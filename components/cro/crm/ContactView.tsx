@@ -42,6 +42,8 @@ export function ContactView({ c, companyId, contactId }: { c: CrmCtx; companyId:
   const name = personLabel(person.name, person.title);
   const sub = [person.dept, person.role ? CONTACT_ROLE[person.role] : ""].filter(Boolean).join(" · ");
   const tel = person.mobile || person.phone;
+  // 첫 연락: 이 담당자와 남긴 가장 이른 기록 (시안 c-contact)
+  const firstAt = only.activities.map((a) => a.occurred_at).sort()[0] ?? null;
   return (
     <div className="cx cx-ct">
       <nav className="crumb cx-crumb" aria-label="위치">
@@ -98,6 +100,8 @@ export function ContactView({ c, companyId, contactId }: { c: CrmCtx; companyId:
               {person.email && <div><dt>메일</dt><dd><a href={`mailto:${person.email}`} className="cx-lk">{person.email}</a></dd></div>}
               {person.mobile && <div><dt>휴대폰</dt><dd className="tnum">{person.mobile}</dd></div>}
               {person.phone && <div><dt>전화</dt><dd className="tnum">{person.phone}</dd></div>}
+              <div><dt>선호 연락</dt><dd>{person.preferred || <span className="cx-muted">-</span>}</dd></div>
+              <div><dt>첫 연락</dt><dd className="tnum">{firstAt ? ymdKst(firstAt) : <span className="cx-muted">기록 없음</span>}</dd></div>
               {person.dept && <div><dt>부서</dt><dd>{person.dept}</dd></div>}
               {person.role && <div><dt>역할</dt><dd>{CONTACT_ROLE[person.role]}</dd></div>}
               <div><dt>들어온 곳</dt><dd>{SRC[person.source] ?? "직접 추가"} · {mdW(ymdKst(person.created_at))}</dd></div>

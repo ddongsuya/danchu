@@ -4,7 +4,7 @@ import { CdaPanel } from "@/components/admin/CdaPanel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
-import { getRfqByNo, getRfqDetail, listCroOrgs } from "@/lib/data";
+import { getRfqByNo, getRfqDetail, listCroOrgs, monthInviteCounts } from "@/lib/data";
 import { contractConfirmState, inviteStageLabel, statusLabel, statusTone } from "@/lib/status";
 import { proxyEntryAllowed } from "@/lib/concierge";
 import { StatusPill } from "@/components/app/ui";
@@ -43,7 +43,7 @@ export default async function AdminRfq({ params, searchParams }: { params: Promi
   const tests = testNamesOf(rfq.payload as Values) || rfq.substance;
   const frame = { no: rfq.rfq_no, substance: tests, company: rfq.company, createdAt: rfq.created_at, showCda: needsCda(rfq.confidentiality) };
   // 불러오기 실패는 제목 줄과 탭을 둔 채 본문 자리에만 알린다 (시안 a-r~err)
-  const loaded = await Promise.all([getRfqDetail(rfq), listCroOrgs("approved")]).catch((e: unknown) => { captureError(e, "admin:request-detail", { no }); return null; });
+  const loaded = await Promise.all([getRfqDetail(rfq), listCroOrgs("approved"), tab === "dist" ? monthInviteCounts().catch(() => new Map<string, number>()) : Promise.resolve(new Map<string, number>())]).catch((e: unknown) => { captureError(e, "admin:request-detail", { no }); return null; });
   if (!loaded) {
     return (
       <RequestFrame {...frame} tags={null} stuck={[]} tab={tab === "cda" && !frame.showCda ? "" : tab}>
@@ -51,7 +51,7 @@ export default async function AdminRfq({ params, searchParams }: { params: Promi
       </RequestFrame>
     );
   }
-  const [d, orgs] = loaded;
+  const [d, orgs, monthCnt] = loaded;
   const p = rfq.payload;
   const labels = labelMap();
   const submitted = d.invites.filter((i) => i.status === "submitted");
@@ -229,7 +229,7 @@ export default async function AdminRfq({ params, searchParams }: { params: Promi
           defaultReplyBy={defaultReplyBy}
           replyByLocked={!!rfq.reply_by}
           nomineesOnly={!!rfq.nominees_only}
-          orgs={orgs.map((o) => ({ id: o.id, name: o.name, categories: o.categories, glp: o.glp_certs, email: o.contact_email, members: o.members, invited: invitedOrgIds.has(o.id), managed: !!o.managed, sentAt: inviteOf.get(o.id)?.sent_at ?? null, openedAt: inviteOf.get(o.id)?.opened_at ?? null }))}
+          orgs={orgs.map((o) => ({ id: o.id, name: o.name, categories: o.categories, glp: o.glp_certs, email: o.contact_email, members: o.members, invited: invitedOrgIds.has(o.id), managed: !!o.managed, sentAt: inviteOf.get(o.id)?.sent_at ?? null, openedAt: inviteOf.get(o.id)?.opened_at ?? null, month: monthCnt.get(o.id) ?? 0 }))}
           today={today}
           autoDistribute={rfq.auto_distribute !== false}
         />
