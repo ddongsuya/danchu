@@ -30,7 +30,7 @@ export const viewport: Viewport = {
   ],
 };
 
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({ children, modal }: { children: React.ReactNode; modal: React.ReactNode }) {
   const session = await requireSession("requester", "/app");
   const prereg = await sessionInPrereg(session);
   const live = dbReady() && !prereg;
@@ -66,6 +66,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       />
       <Shell session={session} nav={nav} tabs={tabs} chat={{ side: <ReqThreads items={threads} />, top: <ReqTop items={threads} /> }}>
         <ReqColumn>{prereg ? <PreregGate role="req" days={daysToPilot()} reserved={await reserved(session.email, "req")}>{children}</PreregGate> : children}</ReqColumn>
+        {/* 문의하기 · 계정 삭제 창 (시안 v7 r-support · r-delete). 사전예약 기간에는 창 대신 화면으로 */}
+        {prereg ? null : modal}
       </Shell>
     </AppState>
   );

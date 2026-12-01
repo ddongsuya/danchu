@@ -1906,3 +1906,22 @@ button.pt__baric { border: 0; background: none; padding: 0; cursor: pointer; col
 .rq-srch__h.on { background: var(--track); }
 .rq-srch__none { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 12px; font-size: 14px; }
 @media (max-width: 639px) { .pt .rq-srch { margin: auto 0 0; width: 100%; } }
+
+/* 주소가 있는 창 (components/ui/RouteModal.tsx): 문의하기 · 계정 삭제. 확인 창보다 넓고, 제목 줄 오른쪽에 닫기 */
+.pt .ix-dialog--form { width: min(520px, calc(100vw - 32px)); }
+.pt .ix-dialog--form .ix-dialog__in { gap: 16px; max-height: calc(100dvh - 48px); overflow: auto; }
+.pt .ix-dialog__hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pt .ix-dialog__x { display: inline-grid; place-items: center; width: 32px; height: 32px; margin: -6px -6px -6px 0; border: 0; border-radius: var(--r-sm, 8px); background: none; color: var(--muted); cursor: pointer; transition: background-color 150ms ease, transform 160ms var(--ease-out); }
+.pt .ix-dialog__x:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .pt .ix-dialog__x:hover { background: var(--line-soft, rgba(27, 27, 25, .06)); color: var(--ink); } }
+.pt .ix-dialog__list { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.7; color: var(--muted); }
+.pt .ix-dialog__chk { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+@media (max-width: 639px) { .pt .ix-dialog--form { width: 100%; } .pt .ix-dialog--form .ix-dialog__in { max-height: none; } }
+/* 요청 내용의 첨부 줄 (시안 v7 r-req): 파일 이름은 내려받기 링크, 크기는 옆에. 올라가지 않은 파일만 오류 줄 */
+.kv--files { align-items: flex-start; border-top: 1px solid var(--track); }
+.kv--files .kv__v { font-weight: 500; }
+.kv--files .rq-files { border: 0; border-radius: 0; overflow: visible; display: grid; gap: 6px; }
+.kv--files .rq-file { padding: 0; grid-template-columns: auto auto; justify-content: end; }
+.kv--files .rq-file + .rq-file { border-top: 0; }
+.kv--files .rq-file--bad { grid-template-columns: auto auto auto; }
+.kv--files .rq-file__msg { grid-column: 1 / -1; text-align: right; }

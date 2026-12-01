@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 
 /**
  * POST { confirm, password? } — 본인 계정 삭제(회원 탈퇴).
- * confirm 에 계정 이메일을 그대로 적어야 한다. 비밀번호를 쓰는 계정이면 비밀번호도 확인한다.
+ * confirm 은 확인 칸을 고른 true (또는 계정 이메일). password 를 보내면 맞는지도 확인한다.
  * 진행 중인 요청은 취소하고, 요청서는 익명화한 뒤 계정을 지운다 (lib/account.ts).
  */
 export async function POST(req: Request) {
@@ -23,9 +23,10 @@ export async function POST(req: Request) {
   if (await rateLimited("account-delete", s.userId, 5, 3600)) return NextResponse.json({ error: TOO_MANY }, { status: 429 });
 
   const b = (await req.json().catch(() => ({}))) as { confirm?: unknown; password?: unknown };
-  const confirm = typeof b.confirm === "string" ? b.confirm.trim().toLowerCase() : "";
+  // 확인 칸(시안 v7 r-delete "위 내용을 확인했습니다")을 고르면 true. 예전 화면처럼 계정 이메일을 보내도 받는다
+  const confirmed = b.confirm === true || (typeof b.confirm === "string" && b.confirm.trim().toLowerCase() === s.email.toLowerCase());
   const password = typeof b.password === "string" ? b.password : "";
-  if (confirm !== s.email.toLowerCase()) return NextResponse.json({ error: "확인을 위해 계정 이메일을 정확히 입력해 주세요." }, { status: 400 });
+  if (!confirmed) return NextResponse.json({ error: "안내를 확인했다고 표시해 주세요." }, { status: 400 });
 
   if (password) {
     // 비밀번호가 주어졌으면 맞는지 본다. 세션을 건드리지 않도록 별도 익명 클라이언트로 확인한다

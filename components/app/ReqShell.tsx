@@ -16,6 +16,18 @@ import { searchThreads } from "@/lib/req-search";
 export type ReqThread = { no: string; substance: string; title?: string; categories: string[]; done: boolean; /** 검색 창의 상태 이름 (lib/status statusLabel) */ status?: string; /** 접수일 (YYYY-MM-DD 또는 ISO) */ at?: string };
 
 /** /app/r/DC-2026-0001/... → DC-2026-0001 */
+/** 창으로 뜨는 주소 (app/app/@modal). 창이 떠 있는 동안 사이드바·제목·폭은 창 뒤 화면 기준 */
+const MODAL_PATHS = new Set(["/app/support", "/app/profile/delete"]);
+let lastBase: string | null = null;
+/** 지금 주소, 창이 떠 있으면 창을 연 화면의 주소. 주소로 바로 연 창 화면은 그 주소 그대로 */
+function useBasePath(): string {
+  const p = usePathname();
+  // 서버에서는 요청끼리 값을 나누면 안 되므로 늘 지금 주소
+  if (typeof window === "undefined") return p;
+  if (!MODAL_PATHS.has(p)) { lastBase = p; return p; }
+  return lastBase ?? p;
+}
+
 function currentNo(pathname: string): string | null {
   const m = pathname.match(/^\/app\/r\/([^/]+)/);
   return m ? decodeURIComponent(m[1]) : null;
@@ -38,7 +50,7 @@ function Group({ label, items, on }: { label: string; items: ReqThread[]; on: st
 
 /** path: 주소 대신 쓸 경로 (디자인 검토 화면 전용) */
 export function ReqThreads({ items, path }: { items: ReqThread[]; path?: string }) {
-  const pathname = usePathname();
+  const pathname = useBasePath();
   const on = currentNo(path ?? pathname);
   return (
     <>
@@ -132,7 +144,7 @@ function ReqSearch({ items }: { items: ReqThread[] }) {
 /** 하위 경로별 제목. 없는 경로는 요청 제목만 */
 const SUB: Record<string, string> = { compare: "비교 보고서", q: "견적", select: "선정", qna: "질의응답", contract: "계약", detail: "상세 조건" };
 // 시안 검토판: 홈과 새 요청은 "새 견적 요청", 필요한 시험 찾아보기(?start=advisor)는 그 이름
-const PAGE: Record<string, string> = { "/app": "새 견적 요청", "/app/new": "새 견적 요청", "/app/new/done": "요청 접수", "/app/notifications": "알림", "/app/profile": "설정", "/app/profile/notifications": "설정", "/app/profile/company": "설정", "/app/profile/account": "설정", "/app/profile/delete": "회원 탈퇴", "/app/support": "문의하기" };
+const PAGE: Record<string, string> = { "/app": "새 견적 요청", "/app/new": "새 견적 요청", "/app/new/done": "요청 접수", "/app/notifications": "알림", "/app/profile": "설정", "/app/profile/notifications": "설정", "/app/profile/company": "설정", "/app/profile/account": "설정", "/app/profile/delete": "계정 삭제", "/app/support": "문의하기" };
 
 /** 넓게 보는 화면 (비교·상세). 나머지는 읽기 폭 */
 function isWide(pathname: string): boolean {
@@ -141,7 +153,7 @@ function isWide(pathname: string): boolean {
 }
 
 export function ReqTop({ items, path }: { items: ReqThread[]; path?: string }) {
-  const real = usePathname();
+  const real = useBasePath();
   const advisor = useSearchParams().get("start") === "advisor";
   const pathname = path ?? real;
   const no = currentNo(pathname);
@@ -161,7 +173,7 @@ export function ReqTop({ items, path }: { items: ReqThread[]; path?: string }) {
 }
 
 export function ReqColumn({ children, path }: { children: React.ReactNode; path?: string }) {
-  const pathname = usePathname();
+  const pathname = useBasePath();
   const wide = isWide(path ?? pathname);
   return <div className={wide ? "rq-col rq-col--wide" : "rq-col"}>{children}</div>;
 }

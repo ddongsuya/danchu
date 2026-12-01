@@ -123,7 +123,6 @@ export default async function RequestDetail({ params, searchParams }: { params: 
     ["GLP", fx.glp.join(", ")],
     ["지명 기관", Array.isArray(p.nominees) && p.nominees.length ? (p.nominees as string[]).join(", ") : ""],
     ["공개 범위", CONFID_LABEL[rfq.confidentiality ?? ""] ?? ""],
-    ["첨부", d.files.length ? `${d.files.length}건` : ""],
     ["회신 기한", rfq.reply_by ? md(rfq.reply_by) : ""],
   ].filter(([, v]) => v);
   const fullRows = Object.entries(labels).filter(([id]) => {
@@ -163,6 +162,7 @@ export default async function RequestDetail({ params, searchParams }: { params: 
         outcomeAt={rfq.outcome_at}
         confirmedAt={confirmedAt}
         autoAt={dueAt}
+        fileAction={canEditFiles ? <AttachmentRetry no={rfq.rfq_no} compact /> : undefined}
         manage={canEnd ? <OutcomeForm no={rfq.rfq_no} compared={canCompare} initialOpen={endAsk === "1"} className={noJoinPastDue ? "b2" : "b2 bsm"} /> : undefined}
         next={
           canEditFiles && missingFiles > 0 ? (
@@ -242,6 +242,13 @@ export default async function RequestDetail({ params, searchParams }: { params: 
                   </div>
                 ))}
               </div>
+              {/* 첨부는 요청 내용의 한 줄 (시안 v7 r-req 에 따로 칸이 없다). 추가는 바로 가기의 "첨부 추가" */}
+              {d.files.length > 0 && (
+                <div id="files" className="kv kv--files">
+                  <span className="kv__k">첨부</span>
+                  <span className="kv__v"><AttachmentRows no={rfq.rfq_no} canRetry={canEditFiles} files={d.files.map((f) => ({ id: f.id, name: f.file_name, size: f.size_bytes, uploaded: !!f.uploaded_at }))} /></span>
+                </div>
+              )}
               {needsCda(rfq.confidentiality) && d.files.length > 0 && <p className="rq-card__p">첨부는 기관별 CDA 체결을 운영자가 확인한 뒤 공개돼요.</p>}
               <details className="rq-card__full">
                   <summary>전체 보기 <span className="tnum">{fullRows.length}개 항목</span></summary>
@@ -255,13 +262,6 @@ export default async function RequestDetail({ params, searchParams }: { params: 
                   </div>
                 </details>
             </section>
-            {(d.files.length > 0 || canEditFiles) && (
-              <section id="files" className="card rq-card" aria-labelledby="files-title">
-                <h2 id="files-title" className="rq-card__h">첨부</h2>
-                {d.files.length > 0 && <AttachmentRows no={rfq.rfq_no} canRetry={canEditFiles} files={d.files.map((f) => ({ id: f.id, name: f.file_name, size: f.size_bytes, uploaded: !!f.uploaded_at }))} />}
-                {canEditFiles && <div className={d.files.length ? "rq-card__more" : undefined}><AttachmentRetry no={rfq.rfq_no} /></div>}
-              </section>
-            )}
             {/* 의뢰자 계약 결과 알림 (0034). 시안에 없는 카드라 요청 내용 아래에 둔다 */}
             {canTellResult && d.award && (
               <SponsorContractResult no={rfq.rfq_no} cro={d.award.cro_name} minDate={new Date(d.award.awarded_at).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })} today={todayKst} current={sponsorNow} />

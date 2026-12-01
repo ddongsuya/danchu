@@ -48,6 +48,8 @@ export type StoryProps = {
   nomineesOnly?: boolean;
   /** "요청 마무리" 단추 (확인창). 기한 지남이면 상태 띠에, 아니면 바로 가기에 둔다 */
   manage?: ReactNode;
+  /** 바로 가기의 "첨부 추가" (요청이 끝나기 전, 선정 전) */
+  fileAction?: ReactNode;
   /** 선정 없이 마무리한 날 */
   outcomeAt?: string | null;
   /** 계약이 확정된 날 (의뢰자 확인·자동·운영자) */
@@ -251,6 +253,7 @@ export function RequestStory(p: StoryProps) {
               {p.qna && <Link href={`/app/r/${p.no}/qna`} className="b2 bsm">질의응답</Link>}
               {p.croMail && <a href={p.croMail} className="b2 bsm">기관 담당자에게 메일</a>}
               <Link href={`/app/support?rfq=${p.no}`} className="b2 bsm">문의</Link>
+              {p.fileAction}
               {!p.stuck && p.manage}
             </div>
             {p.qna && p.qna.pending > 0 && <p className="rq-card__p tnum">질의응답 · 답변 대기 {p.qna.pending}</p>}

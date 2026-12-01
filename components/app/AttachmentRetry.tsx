@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { uploadToSigned } from "@/lib/upload";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ui/Toast";
 export async function retryAttachment(
   no: string,
   file: File,
@@ -92,11 +93,39 @@ export function AttachmentRows({ no, files, canRetry }: { no: string; files: Att
   );
 }
 
-export function AttachmentRetry({ no }: { no: string }) {
+export function AttachmentRetry({ no, compact = false }: { no: string; compact?: boolean }) {
   const router = useRouter();
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setBusy(true);
+    try {
+      if (!(await retryAttachment(no, file))) throw new Error(`첨부를 올리지 못했어요: ${file.name}. 다시 골라 주세요.`);
+      setMsg(`첨부를 올렸어요: ${file.name}`);
+      if (compact) toast(`첨부를 올렸어요: ${file.name}`);
+      router.refresh();
+    } catch (error) {
+      const m = error instanceof Error ? error.message : "다시 시도해 주세요.";
+      setMsg(m);
+      if (compact) toast(m, { tone: "error" });
+    } finally {
+      setBusy(false);
+    }
+  };
+  // 바로 가기 칸 (시안 v7 r-req): 작은 버튼 하나. 결과는 토스트 (크기·개수 제한은 서버 오류 문구로 알린다)
+  if (compact) {
+    return (
+      <>
+        <button type="button" className="b2 bsm" disabled={busy} aria-busy={busy || undefined} onClick={() => fileRef.current?.click()}>{busy ? "올리는 중" : "첨부 추가"}</button>
+        <input ref={fileRef} type="file" hidden aria-label="첨부파일 고르기" disabled={busy} accept={ACCEPT} onChange={onPick} />
+      </>
+    );
+  }
   return (
     <div className="stack" style={{ gap: 8 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>

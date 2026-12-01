@@ -77,7 +77,7 @@ export function SettingsView({ s, section, notice: noticeKey, noti }: { s: Sessi
           </div>
           <Row label="비밀번호 설정·변경"><Link href="/reset-password" className="b2 bsm">바꾸기</Link></Row>
           <Row label="로그아웃"><LogoutButton className="b2 bsm" style={{ alignSelf: "center", padding: "0 12px" }} /></Row>
-          <Row label="회원 탈퇴"><Link href="/app/profile/delete" className="b2 bsm">탈퇴</Link></Row>
+          <Row label="계정 삭제"><Link href="/app/profile/delete" className="b2 bsm">삭제</Link></Row>
         </div>
       );
     else body = <div className="set-rows"><ThemeRow /></div>;
@@ -112,7 +112,7 @@ export function SettingsView({ s, section, notice: noticeKey, noti }: { s: Sessi
         <div className="set-rows">
           <Row label="비밀번호 설정·변경"><Link href="/reset-password" className="b2 bsm">바꾸기</Link></Row>
           <Row label="로그인 이메일"><Link href="/cro/profile" className="b2 bsm">바꾸기</Link></Row>
-          <Row label="회원 탈퇴"><Link href="/cro/profile/delete" className="b2 bsm">탈퇴</Link></Row>
+          <Row label="계정 삭제"><Link href="/cro/profile/delete" className="b2 bsm">삭제</Link></Row>
         </div>
       </div>
     );

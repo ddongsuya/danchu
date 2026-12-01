@@ -11,14 +11,16 @@ const FAIL = "문의를 보내지 못했어요. 입력한 내용은 그대로 �
 
 /**
  * 문의하기 (시안 r-support · c-support). 칸은 관련 요청 · 유형 · 내용 · 답변 받을 이메일.
- * 시안은 어느 화면에서든 뜨는 창이지만 주소(/app/support?rfq=&type=)로 여는 곳이 있어 화면으로 둔다.
+ * 의뢰자 쪽은 어느 화면에서든 뜨는 창이다 (app/app/@modal/(.)support, 시안 v7). 주소로 바로 열면 화면으로 열린다.
  * 보내면 "문의를 보냈어요" 토스트를 띄우고 온 화면으로 돌아간다.
  */
-export function SupportForm({ email: initialEmail, requests, initialRfq, initialType }: { email: string; initialRfq?: string; initialType?: string; requests: { no: string; substance: string }[] }) {
+export function SupportForm({ email: initialEmail, requests, initialRfq, initialType, modal = false }: { email: string; initialRfq?: string; initialType?: string; requests: { no: string; substance: string }[]; modal?: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [rfq, setRfq] = useState(requests.some((r) => r.no === initialRfq) ? initialRfq! : "");
-  const [type, setType] = useState(initialType && TYPES.includes(initialType) ? initialType : "견적 문의");
+  // 창(시안 r-support)에는 유형 칸이 없다: 연 곳이 정한 유형, 없으면 관련 요청이 있을 때 견적 문의, 없을 때 기타
+  const [pickedType, setType] = useState(initialType && TYPES.includes(initialType) ? initialType : "견적 문의");
+  const type = modal && !(initialType && TYPES.includes(initialType)) ? (rfq ? "견적 문의" : "기타") : pickedType;
   const [text, setText] = useState("");
   const [email, setEmail] = useState(initialEmail);
   const [textErr, setTextErr] = useState("");
@@ -45,7 +47,7 @@ export function SupportForm({ email: initialEmail, requests, initialRfq, initial
   };
 
   return (
-    <div className="card card--pad stack" style={{ gap: 18, maxWidth: 560 }}>
+    <div className={modal ? "stack" : "card card--pad stack"} style={modal ? { gap: 16 } : { gap: 18, maxWidth: 560 }}>
       {requests.length > 0 && (
         <div className="fld">
           <label className="fld__lab" htmlFor="rfq">관련 요청</label>
@@ -60,7 +62,7 @@ export function SupportForm({ email: initialEmail, requests, initialRfq, initial
           </div>
         </div>
       )}
-      <div className="fld">
+      {!modal && <div className="fld">
         <label className="fld__lab" htmlFor="type">유형</label>
         <div className="selwrap">
           <select id="type" className="sel" value={type} onChange={(e) => setType(e.target.value)}>
@@ -70,10 +72,10 @@ export function SupportForm({ email: initialEmail, requests, initialRfq, initial
           </select>
           <Caret dir="down" color="var(--muted)" />
         </div>
-      </div>
+      </div>}
       <div className="fld">
         <label className="fld__lab" htmlFor="text">내용<span className="req">*</span></label>
-        <textarea id="text" className="ta" rows={6} value={text} onChange={(e) => setText(e.target.value)} aria-invalid={!!textErr} aria-describedby={textErr ? "text-err" : undefined} />
+        <textarea id="text" className="ta" rows={modal ? 4 : 6} value={text} onChange={(e) => setText(e.target.value)} aria-invalid={!!textErr} aria-describedby={textErr ? "text-err" : undefined} />
         {textErr && <p id="text-err" className="fld__err">{textErr}</p>}
       </div>
       <div className="fld">
