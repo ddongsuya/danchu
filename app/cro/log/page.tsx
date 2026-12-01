@@ -25,7 +25,7 @@ export default async function CroLog({ searchParams }: { searchParams: Promise<S
   if (!got) return <PendingOrg org={s.org} pendingOrg={s.pendingOrg} />;
   const { c } = got;
   const sp = await searchParams;
-  if (sp.new !== "1" && !sp.deal) return <ActivityView c={c} q={parseFeedQuery(sp)} />;
+  if (sp.new !== "1" && !sp.deal) return <ActivityView c={c} q={parseFeedQuery(sp)} sel={typeof sp.sel === "string" ? sp.sel.slice(0, 64) : ""} />;
   const { data, now, me, paths } = c;
   const rows = rowsOf(c).filter((r) => r.deal.status === "open").sort((x, y) => Number(y.mine) - Number(x.mine) || y.deal.updated_at.localeCompare(x.deal.updated_at));
   const ct = (id: string) => data.contacts.find((x) => x.id === id);

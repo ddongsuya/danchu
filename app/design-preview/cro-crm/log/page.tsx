@@ -19,7 +19,7 @@ export default async function CrmLogPreview({ searchParams }: { searchParams: Pr
   if (!previewEnabled()) notFound();
   const c = previewCtx();
   const sp = await searchParams;
-  if (sp.new !== "1" && !sp.deal) return <Frame><ActivityView c={c} q={parseFeedQuery(sp)} /></Frame>;
+  if (sp.new !== "1" && !sp.deal) return <Frame><ActivityView c={c} q={parseFeedQuery(sp)} sel={sp.sel ?? ""} /></Frame>;
   const deals = rowsOf(c).filter((r) => r.deal.status === "open").map((r) => ({
     id: r.deal.id, title: r.deal.title, stage: STAGE_LABEL[r.deal.stage as Stage], who: [r.company ?? (r.danchuNo ? `단추 ${r.danchuNo}` : ""), r.contact ?? ""].filter(Boolean).join(" · "),
     companyId: r.deal.company_id, contacts: c.data.contacts.filter((x) => x.company_id === r.deal.company_id).map((x) => ({ id: x.id, name: personLabel(x.name, x.title) })),
