@@ -12,7 +12,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { hm } from "@/lib/cro-due";
 import { Ban } from "./CroStory";
 
-export type LeaveOpts = { dirty: boolean; what: string; savedAt?: string | null; manual?: boolean };
+export type LeaveOpts = { dirty: boolean; what: string; savedAt?: string | number | null; manual?: boolean };
 
 /** 확인 창 문구 (테스트용으로 따로) */
 export function leaveCopy({ what, savedAt, manual }: Omit<LeaveOpts, "dirty">): { title: string; body: string; confirmLabel: string } {
@@ -57,7 +57,7 @@ export function useOnline(): boolean {
 }
 
 /** 연결 끊김 띠: 저장이 멈춘 시각 뒤로 고친 내용은 저장 전이라고 알린다. 다시 연결을 누르면 onRetry */
-export function OfflineBan({ savedAt, verb = "입력한", onRetry }: { savedAt?: string | null; verb?: string; onRetry: () => void }) {
+export function OfflineBan({ savedAt, verb = "입력한", onRetry }: { savedAt?: string | number | null; verb?: string; onRetry: () => void }) {
   return (
     <Ban tone="bad" action={<button type="button" className="b2" onClick={onRetry}>다시 연결</button>}>
       연결이 끊겼어요. {savedAt ? `${hm(savedAt)} 뒤에 ${verb} 내용은 저장 전이에요.` : `${verb} 내용은 저장 전이에요.`}

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ruleAmountError, saveStatus } from "@/lib/cro-due";
+import { OfflineBan, useLeaveGuard, useOnline } from "@/components/cro/leave-guard";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Trash, X } from "@phosphor-icons/react";
@@ -122,6 +123,9 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
   const pdFix = pdx && !readOnly && <div className="qed__pdfix"><Link className="b2 bsm" href={`/cro/docs/${head.id}/fill?step=detail`}>요청 반영에서 고치기</Link></div>;
   const section = pdx ? (page === "cover" ? "1부 · 표지" : page === "quote" ? "2부 · 견적서" : page === "schedule" ? "4부 · 평가항목" : "3부 · 시험 구성") : page === "cover" ? "1부 · 표지" : page === "quote" ? "2부 · 견적서" : page === "schedule" ? "4부 · 시험 수행 일정표" : gk >= 0 ? "5부 · 시험 안내" : `3부 · 시험 ${data.tests.findIndex((t) => t.uid === test?.uid) + 1} / ${data.tests.length}`;
   const savedLabel = readOnly ? "읽기 전용" : saveStatus(saved, savedAt);
+  // 나가기 확인 · 연결 끊김 띠 (시안 c-doc~leave · c-doc~off)
+  useLeaveGuard({ dirty: !readOnly && saved !== "saved" && saved !== "idle", what: "견적서", savedAt });
+  const online = useOnline();
 
   return (
     <div className="qed" data-pane={pane}>
@@ -135,13 +139,13 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
         </div>
         <div className="qed__actions">
           <span role="status" className="qed__saved" data-s={saved}>{savedLabel}</span>
-          {saved === "failed" && <button type="button" className="b2 bsm" onClick={() => queue(head, data)}>다시 연결</button>}
           {!readOnly && <Link className="b2 bsm" href={`/cro/docs/${head.id}/fill`}>질문으로 채우기</Link>}
           <a className="b2 bsm" href={`/api/cro/docs/${head.id}/xlsx`}>엑셀</a>
           <Link className="b2 bsm" href={`/cro/docs/${head.id}/print`}>PDF</Link>
           {replyHref && <Link className="b1 bsm" href={replyHref}>회신 보내기</Link>}
         </div>
       </header>
+      {!readOnly && (saved === "failed" || !online) && <OfflineBan savedAt={savedAt} onRetry={() => queue(head, data)} />}
 
       <div className="qed__panes" role="tablist" aria-label="화면 나누기">
         {([["rail", "구성"], ["desk", "문서"], ["ledger", "금액"]] as [Pane, string][]).map(([k, label]) => (
