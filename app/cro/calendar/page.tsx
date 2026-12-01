@@ -45,6 +45,7 @@ export default async function CroCalendar({ searchParams }: { searchParams: Prom
       opts={crm ? buildOpts({ ...data, me: s.userId }) : { ...buildOpts({ ...data, companies: [], contacts: [], quotes: [], deals: [], me: s.userId }), lite: true }}
       companies={crm ? new Map(data.companies.map((c) => [c.id, c.name])) : new Map()}
       quotes={crm ? new Map(data.quotes.map((q) => [q.id, q])) : new Map()}
+      recorded={new Set(data.activities.flatMap((a) => (a.event_id ? [a.event_id] : [])))}
     />
   );
 }

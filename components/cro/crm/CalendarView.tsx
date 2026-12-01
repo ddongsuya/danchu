@@ -48,9 +48,12 @@ function lanes(list: AgendaItem[]): Map<string, { lane: number; of: number }> {
  * 캘린더 (0038). 미팅·통화는 시간 칸에, 할 일 기한·견적 유효기간·단추 요청 기한은 종일 칸에 저절로 올라온다.
  * 넓은 화면: 주(시간 칸) 또는 월 + 오른쪽 일정 상세. 휴대폰: 날짜 줄 → 그날 목록 → 일정 상세(?e=) 한 화면씩.
  */
-export function CalendarView({ view, anchor, day, items, sel, mine, paths, opts, companies, quotes, now = Date.now() }: {
+export function CalendarView({ view, anchor, day, items, sel, mine, paths, opts, companies, quotes, recorded = new Set(), now = Date.now() }: {
   view: CalView; anchor: string; day: string; items: AgendaItem[]; sel: CrmEvent | null; mine: boolean; paths: CrmPaths; opts: CrmOpts;
-  companies: Map<string, string>; quotes: Map<string, CrmQuote>; now?: number;
+  companies: Map<string, string>; quotes: Map<string, CrmQuote>;
+  /** 미팅 기록(회의록)을 남긴 일정 id (활동의 event_id) */
+  recorded?: Set<string>;
+  now?: number;
 }) {
   const today = ymdKst(new Date(now));
   const { from, to } = calRange(view, anchor);
@@ -67,6 +70,9 @@ export function CalendarView({ view, anchor, day, items, sel, mine, paths, opts,
   const count = (k: AgendaItem["kind"][]) => inWeek.filter((x) => k.includes(x.kind)).length;
   const summary = [`미팅 ${count(["meeting"])}`, `통화 ${count(["call"])}`, `기한 ${count(["deadline", "task", "quote", "danchu"])}`].join(" · ");
   const itemHref = (it: AgendaItem) => (it.eventId ? link({ e: it.eventId, d: it.date }) : it.href ?? link({ d: it.date }));
+  // 이번 주에 이미 끝난 미팅 (끝 시각, 없으면 시작 시각 기준)
+  const nowHm = new Date(now).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Seoul" });
+  const ended = inWeek.filter((x) => x.kind === "meeting" && x.eventId && (x.date < today || (x.date === today && (x.end ?? x.start ?? "99") <= nowHm))).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
   const dayItems = (byDay.get(day) ?? []).sort((a, b) => (a.start ?? "99").localeCompare(b.start ?? "99"));
 
   const add = (cls: string) => <SheetButton label="일정 잡기" title="일정 잡기" className={cls}><EventForm opts={opts} preset={{ date: day >= today ? day : today }} /></SheetButton>;
@@ -211,7 +217,22 @@ export function CalendarView({ view, anchor, day, items, sel, mine, paths, opts,
                   ))}
                 </ul>
               ) : <p className="crm-hint">이번 주에 다가오는 기한이 없어요.</p>}
-              <p className="crm-hint">할 일 기한, 보낸 견적의 유효기간, 단추 요청의 참여·회신 기한이 자동으로 들어와요.</p>
+              {/* 끝난 미팅 (시안 v7 c-cal): 회의록을 남겼는지와 함께 */}
+              {ended.length > 0 && (
+                <>
+                  <h2 className="cal-side__h cal-side__h--gap">끝난 미팅</h2>
+                  <ul className="cal-list">
+                    {ended.map((it) => (
+                      <li key={it.key}>
+                        <Link href={itemHref(it)} data-k={it.kind}>
+                          <time className="tnum">{mdW(it.date)}</time>
+                          <span><b>{it.title}</b><small>{recorded.has(it.eventId as string) ? "회의록 있음" : "회의록 없음"}</small></span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
           )}
         </aside>

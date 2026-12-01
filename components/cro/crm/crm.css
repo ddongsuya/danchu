@@ -610,3 +610,20 @@
 
 /* 엑셀 가져오기: 실패한 파일 줄 (시안 검토판 c-import~badfile) */
 .cx-badfile { width: min(100%, 460px); text-align: left; }
+
+/* 분석 개요 (시안 v7 c-reports): 두 칸 같은 너비, 막대 3개, 사유 목록, 월별 두 막대 */
+.cx-rep--half { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.cx-dwell--3 { grid-template-columns: repeat(3, 1fr); }
+.cx-rlist { display: grid; }
+.cx-rlist li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; font-size: 14px; color: var(--ink); }
+.cx-rlist li + li { border-top: 1px solid var(--card-line); }
+.cx-rlist li > span:last-child { color: var(--muted); }
+.cx-mcols { display: grid; gap: 8px; align-items: end; }
+.cx-mcols > div { display: grid; justify-items: center; gap: 4px; }
+.cx-mcols__bars { display: flex; align-items: flex-end; gap: 3px; height: 92px; }
+.cx-mcols__bars i { display: block; width: 18px; background: var(--input-line); border-radius: 2px 2px 0 0; }
+.cx-mcols__bars i[data-hi="1"] { background: var(--brand); }
+.cx-mcols b { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--ink); }
+.cx-mcols span:last-child { font-size: 12px; color: var(--muted); }
+.cx-seg { display: inline-flex; }
+@media (max-width: 959px) { .cx-rep--half { grid-template-columns: minmax(0, 1fr); } }

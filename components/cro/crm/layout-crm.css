@@ -121,6 +121,7 @@
   .cal .cal__body { grid-template-columns: minmax(0, 1fr) 320px; }
   .cal .cal__side { border: 1px solid var(--card-line); padding: 14px 16px 16px; }
   .cal .cal-side__h { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .cal .cal-side__h--gap { margin-top: 20px; }
   .cal .cal__side .cal-list { gap: 0; }
   .cal .cal__side .cal-list a { background: transparent; border-radius: 0; padding: 10px 0; }
   .cal .cal__side .cal-list li + li { border-top: 1px solid var(--card-line); }

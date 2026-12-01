@@ -26,6 +26,10 @@ export type QuoteUnit = {
   contracted: boolean;
   /** 수주 금액 (수주한 안건만) */
   wonSum: number;
+  /** 안건 담당 영업 (안건에 묶지 않은 견적서는 null) */
+  owner: string | null;
+  /** 처음 보낸 날부터 수주까지 걸린 날 (수주한 안건만) */
+  winDays: number | null;
 };
 export type PerfRow = { id: string | null; sent: number; selected: number; contracted: number; wonSum: number; rate: number | null };
 export type QuoteFunnel = {
@@ -42,10 +46,16 @@ export type QuoteFunnel = {
   overallRate: number | null;
   byCompany: PerfRow[];
   byContact: (PerfRow & { companyId: string | null })[];
+  /** 담당 영업별 (시안 v7 c-reports) */
+  byOwner: PerfRow[];
+  /** 달마다 보낸 견적·선정 (기간 안의 달, 오래된 달부터) */
+  byMonth: { ym: string; sent: number; selected: number }[];
+  /** 처음 보낸 날부터 수주까지 평균 일수. 수주가 없으면 null */
+  avgWinDays: number | null;
   units: QuoteUnit[];
 };
 
-type Deal = Pick<CrmDeal, "id" | "company_id" | "contact_ids" | "status" | "stage" | "won_amount" | "amount" | "owner" | "invite_id">;
+type Deal = Pick<CrmDeal, "id" | "company_id" | "contact_ids" | "status" | "stage" | "won_amount" | "amount" | "owner" | "invite_id"> & { closed_at?: string | null };
 
 /** 수주한 안건이 계약 단계까지 갔는지 (지금 단계 또는 이력) */
 const reachedContract = (d: Deal, hist: Pick<DealHistory, "deal_id" | "to_stage">[]) => d.stage === "contract" || hist.some((h) => h.deal_id === d.id && h.to_stage === "contract");
@@ -74,6 +84,7 @@ export function buildQuoteFunnel(a: {
       units.set(key, {
         key, dealId: deal?.id ?? null, companyId: deal?.company_id ?? companyId, contactId: contactId ?? deal?.contact_ids[0] ?? null, sentAt: at,
         ...o, wonSum: deal?.status === "won" ? deal.won_amount ?? deal.amount ?? 0 : 0,
+        owner: deal?.owner ?? null, winDays: null,
       });
       return;
     }
@@ -93,7 +104,11 @@ export function buildQuoteFunnel(a: {
     const at = a.danchu.get(d.invite_id)?.quote?.firstSubmittedAt;
     if (at) touch(d.id, d, at, null, null);
   }
-  const cohort = [...units.values()].filter((u) => inR(u.sentAt));
+  const day = 864e5;
+  const cohort = [...units.values()].filter((u) => inR(u.sentAt)).map((u) => {
+    const d = u.dealId ? dealBy.get(u.dealId) : undefined;
+    return d?.status === "won" && d.closed_at ? { ...u, winDays: Math.max(0, Math.round((Date.parse(d.closed_at) - Date.parse(u.sentAt)) / day)) } : u;
+  });
   const sum = (xs: QuoteUnit[]) => {
     const selected = xs.filter((u) => u.selected).length;
     return { sent: xs.length, selected, contracted: xs.filter((u) => u.contracted).length, wonSum: xs.reduce((s, u) => s + u.wonSum, 0), rate: pct(selected, xs.length) };
@@ -106,11 +121,23 @@ export function buildQuoteFunnel(a: {
   const order = (x: PerfRow, y: PerfRow) => (x.id === null ? 1 : 0) - (y.id === null ? 1 : 0) || y.sent - x.sent || y.wonSum - x.wonSum;
   const byCompany = groupBy((u) => u.companyId).map(([id, xs]) => ({ id, ...sum(xs) })).sort(order);
   const byContact = groupBy((u) => u.contactId).filter(([id]) => id !== null).map(([id, xs]) => ({ id, companyId: xs[0].companyId, ...sum(xs) })).sort(order);
+  const byOwner = groupBy((u) => u.owner).map(([id, xs]) => ({ id, ...sum(xs) })).sort(order);
+  const months: string[] = [];
+  for (let m = a.from.slice(0, 7); m <= a.to.slice(0, 7) && months.length < 12; ) {
+    months.push(m);
+    const [y, mo] = m.split("-").map(Number);
+    m = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`;
+  }
+  const byMonth = months.map((ym) => {
+    const xs = cohort.filter((u) => ymdKst(u.sentAt).slice(0, 7) === ym);
+    return { ym, sent: xs.length, selected: xs.filter((u) => u.selected).length };
+  });
+  const wins = cohort.flatMap((u) => (u.winDays == null ? [] : [u.winDays]));
   const t = sum(cohort);
   return {
     docs, sent: t.sent, selected: t.selected, contracted: t.contracted,
     selectRate: pct(t.selected, t.sent), contractRate: pct(t.contracted, t.selected), overallRate: pct(t.contracted, t.sent),
-    byCompany, byContact, units: cohort,
+    byCompany, byContact, byOwner, byMonth, avgWinDays: wins.length ? Math.round(wins.reduce((s, x) => s + x, 0) / wins.length) : null, units: cohort,
   };
 }
 

@@ -10,14 +10,16 @@ import "./layout-crm.css";
 
 export const PERIODS = { m1: "이번 달", m3: "최근 3개월", m6: "최근 6개월", y: "올해" } as const;
 type Period = keyof typeof PERIODS;
-const TABS = { p: "파이프라인", q: "견적 성과", w: "수주·실패", f: "매출 예측", a: "활동" } as const;
+const TABS = { o: "개요", p: "파이프라인", q: "견적 성과", w: "수주·실패", f: "매출 예측", a: "활동" } as const;
+/** 머리의 기간 고르기 (시안 v7 c-reports). 최근 6개월은 주소로만 */
+const SEG: Period[] = ["m1", "m3", "y"];
 type Tab = keyof typeof TABS;
 export type ReportsQuery = { tab: Tab; p: Period; owner: string };
 
 export function parseReportsQuery(sp: Record<string, string | undefined>): ReportsQuery {
   return {
-    tab: sp.tab && sp.tab in TABS ? (sp.tab as Tab) : "p",
-    p: sp.p && sp.p in PERIODS ? (sp.p as Period) : "m6",
+    tab: sp.tab && sp.tab in TABS ? (sp.tab as Tab) : "o",
+    p: sp.p && sp.p in PERIODS ? (sp.p as Period) : "m3",
     owner: sp.owner && /^[0-9a-f-]{36}$/.test(sp.owner) ? sp.owner : "",
   };
 }
@@ -44,7 +46,7 @@ export function ReportsView({ c, q }: { c: CrmCtx; q: ReportsQuery }) {
   const { data, paths, now } = c;
   const [from, to] = periodRange(q.p, now);
   const r = buildReport({ deals: data.deals, history: data.history, activities: data.activities, tasks: data.tasks, members: data.members, from, to, owner: q.owner || null, now });
-  const link = (p: Partial<ReportsQuery>) => qs(paths.reports, { tab: (p.tab ?? q.tab) === "p" ? null : p.tab ?? q.tab, p: (p.p ?? q.p) === "m6" ? null : p.p ?? q.p, owner: p.owner ?? q.owner });
+  const link = (p: Partial<ReportsQuery>) => qs(paths.reports, { tab: (p.tab ?? q.tab) === "o" ? null : p.tab ?? q.tab, p: (p.p ?? q.p) === "m3" ? null : p.p ?? q.p, owner: p.owner ?? q.owner });
   const ownerName = q.owner ? data.members.find((m) => m.id === q.owner)?.name ?? "" : "";
   const top = r.funnel[0]?.count ?? 0;
   const maxDwell = Math.max(1, ...r.dwell.map((x) => x.days ?? 0));
@@ -68,10 +70,9 @@ export function ReportsView({ c, q }: { c: CrmCtx; q: ReportsQuery }) {
         </div>
         <div className="cx-ph__acts">
           {q.tab !== "f" && (
-            <details className="cx-dd">
-              <summary>{PERIODS[q.p]}<CaretDown size={14} aria-hidden="true" /></summary>
-              <ul>{(Object.keys(PERIODS) as Period[]).map((p) => <li key={p}><Link href={link({ p })} aria-current={q.p === p ? "true" : undefined}>{PERIODS[p]}</Link></li>)}</ul>
-            </details>
+            <nav className="cal__seg cx-seg" aria-label="기간">
+              {SEG.map((p) => <Link key={p} href={link({ p })} aria-current={q.p === p ? "page" : undefined}>{PERIODS[p]}</Link>)}
+            </nav>
           )}
           {data.members.length > 1 && (
             <details className="cx-dd">
@@ -89,13 +90,72 @@ export function ReportsView({ c, q }: { c: CrmCtx; q: ReportsQuery }) {
         {(Object.keys(TABS) as Tab[]).map((t) => <Link key={t} href={link({ tab: t })} aria-current={q.tab === t ? "page" : undefined}>{TABS[t]}</Link>)}
       </nav>
 
-      {sent && (
+      {sent && q.tab === "o" && (
+        <dl className="cx-stats" aria-label="기간 요약">
+          <div><dt>보낸 견적</dt><dd className="tnum">{sent.sent}건</dd></div>
+          <div><dt>선정</dt><dd className="tnum">{sent.selected}건{sent.selectRate != null && <small>{sent.selectRate}%</small>}</dd></div>
+          <div><dt>계약</dt><dd className="tnum">{sent.contracted}건{sent.overallRate != null && <small>{sent.overallRate}%</small>}</dd></div>
+          <div><dt>평균 수주 기간</dt><dd className="tnum">{sent.avgWinDays != null ? `${sent.avgWinDays}일` : "-"}</dd></div>
+        </dl>
+      )}
+      {sent && q.tab !== "o" && (
         <dl className="cx-stats" aria-label="기간 요약">
           <div><dt>보낸 견적</dt><dd className="tnum">{sent.sent}건</dd></div>
           <div><dt>선정</dt><dd className="tnum">{sent.selected}건{sent.selectRate != null && <small>{sent.selectRate}%</small>}</dd></div>
           <div><dt>수주 · 실패</dt><dd className="tnum">{r.won} · {r.lost}건{r.winRate != null && <small>수주율 {r.winRate}%</small>}</dd></div>
           <div><dt>수주 금액</dt><dd className="tnum">{r.wonSum ? wonKo(r.wonSum) : "0원"}</dd></div>
         </dl>
+      )}
+
+      {q.tab === "o" && sent && (
+        <div className="cx-rep cx-rep--half">
+          <div className="cx-rep__col">
+            <section className="cx-panel" aria-labelledby="r-o-flow">
+              <div><h2 id="r-o-flow">보낸 견적 → 선정 → 계약</h2></div>
+              {sent.sent ? (
+                <div className="cx-dwell cx-dwell--3">
+                  {([["보낸 견적", sent.sent], ["선정", sent.selected], ["계약", sent.contracted]] as const).map(([nm, n]) => (
+                    <div key={nm}><b className="tnum">{n}</b><i style={{ height: `${Math.max(4, (n / sent.sent) * 96)}px` }} data-hi={nm === "보낸 견적" ? "1" : "0"} /><span>{nm}</span></div>
+                  ))}
+                </div>
+              ) : <p className="cx-none">이 기간에 보낸 견적이 없어요.</p>}
+            </section>
+            <section className="cx-panel" aria-labelledby="r-o-lost">
+              <div><h2 id="r-o-lost">실패 사유</h2><p className="cx-cap tnum">{r.lost}건</p></div>
+              {r.reasons.length ? (
+                <ul className="cx-rlist">{r.reasons.map((x) => <li key={x.reason}><span>{x.reason}</span><span className="tnum">{x.count}건</span></li>)}</ul>
+              ) : <p className="cx-none">이 기간에 실패한 안건이 없어요.</p>}
+            </section>
+            <section className="cx-panel" aria-labelledby="r-o-won">
+              <div><h2 id="r-o-won">선정 이유</h2><p className="cx-cap tnum">{r.won}건</p></div>
+              {r.wonReasons.length ? (
+                <ul className="cx-rlist">{r.wonReasons.map((x) => <li key={x.reason}><span>{x.reason}</span><span className="tnum">{x.count}건</span></li>)}</ul>
+              ) : <p className="cx-none">이 기간에 수주한 안건이 없어요.</p>}
+            </section>
+          </div>
+          <div className="cx-rep__col">
+            <PerfTable title="고객사별" id="r-o-co" rows={sent.byCompany} name={(id) => (id ? co.get(id) ?? "고객사" : "단추 요청 · 고객사 없음")} href={(id) => (id ? `${paths.clients}/${id}` : null)} cols="company" />
+            <PerfTable title="담당 영업별" id="r-o-own" rows={sent.byOwner} name={(id) => (id ? mem.get(id) ?? "담당 영업" : "담당 정하지 않음")} cols="owner" />
+            <section className="cx-panel" aria-labelledby="r-o-month">
+              <div><h2 id="r-o-month">월별 보낸 견적 · 선정</h2></div>
+              <div className="cx-mcols" style={{ gridTemplateColumns: `repeat(${sent.byMonth.length}, minmax(0, 1fr))` }}>
+                {sent.byMonth.map((m) => {
+                  const max = Math.max(1, ...sent.byMonth.map((x) => x.sent));
+                  return (
+                    <div key={m.ym} aria-label={`${+m.ym.slice(5)}월 보낸 견적 ${m.sent}건, 선정 ${m.selected}건`}>
+                      <span className="cx-mcols__bars" aria-hidden="true">
+                        <i style={{ height: `${Math.max(2, (m.sent / max) * 88)}px` }} />
+                        <i data-hi="1" style={{ height: `${Math.max(2, (m.selected / max) * 88)}px` }} />
+                      </span>
+                      <b className="tnum">{m.sent} · {m.selected}</b>
+                      <span>{+m.ym.slice(5)}월</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+        </div>
       )}
 
       {q.tab === "p" && (
@@ -285,9 +345,40 @@ function bucketLabel(b: ForecastBucket): string {
 }
 
 /** 고객사별·담당자별 견적 성과 표 */
-function PerfTable({ title, id, rows, name, sub, href, narrow = false }: {
+function PerfTable({ title, id, rows, name, sub, href, narrow = false, cols }: {
   title: string; id: string; rows: PerfRow[]; name: (id: string | null) => string; sub?: (x: PerfRow) => string; href?: (id: string | null) => string | null; narrow?: boolean;
+  /** 개요 탭(시안 v7): company = 보낸 견적·선정·계약·선정률, owner = 보낸 견적·선정·계약 금액 */
+  cols?: "company" | "owner";
 }) {
+  if (cols) {
+    return (
+      <section className="cx-panel" aria-labelledby={id}>
+        <div><h2 id={id}>{title}</h2></div>
+        {rows.length ? (
+          <div className="cx-tablewrap cx-tablewrap--flat">
+            <table className="cx-table cx-table--perf cx-table--perf-n">
+              <thead><tr><th>{cols === "company" ? "고객사" : "담당"}</th><th className="r">보낸 견적</th><th className="r">선정</th>{cols === "company" ? <><th className="r">계약</th><th className="r">선정률</th></> : <th className="r">계약 금액</th>}</tr></thead>
+              <tbody>
+                {rows.slice(0, 20).map((x) => {
+                  const link = href?.(x.id);
+                  return (
+                    <tr key={x.id ?? "none"}>
+                      <td>{link ? <Link href={link} className="cx-tlink">{name(x.id)}</Link> : name(x.id)}</td>
+                      <td className="r tnum">{x.sent}</td>
+                      <td className="r tnum">{x.selected}</td>
+                      {cols === "company"
+                        ? <><td className="r tnum">{x.contracted}</td><td className="r tnum">{x.rate != null ? `${x.rate}%` : "-"}</td></>
+                        : <td className="r tnum">{x.wonSum ? wonKo(x.wonSum) : <span className="cx-muted">-</span>}</td>}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : <p className="cx-none">이 기간에 보낸 견적이 없어요.</p>}
+      </section>
+    );
+  }
   return (
     <section className="cx-panel" aria-labelledby={id}>
       <div><h2 id={id}>{title}</h2><p className="cx-cap tnum">{rows.length ? `${rows.length}${title === "담당자별" ? "명" : "곳"} · 보낸 견적이 많은 순` : ""}</p></div>
