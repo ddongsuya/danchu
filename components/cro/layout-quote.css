@@ -108,7 +108,7 @@
 /* 설정 · 구성원 (시안 c-set-members): 구성원 · 연결 요청 탭과 표 */
 .om { display: flex; flex-direction: column; gap: 4px; }
 .pt .om-tabs { margin-bottom: 4px; }
-.om-tbl { min-width: 560px; }
+@media (min-width: 640px) { .om-tbl { min-width: 560px; } }
 .om-tbl td b { display: block; font-weight: 600; }
 .om-tbl td small { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .om-tbl td .pill + .pill { margin-left: 6px; }
