@@ -154,7 +154,7 @@ export type ReplyLoaded = {
 export type DocFill = { docNo: string; href: string; printHref: string; auto?: boolean; lines: { seq: number; amount: number; weeks: number | null; extra?: Record<string, string | string[]> }[] };
 
 /** catalogHref: 시험 목록 링크. null 이면 그 요금제에 시험 목록이 없어 링크를 두지 않는다. preview: 검토 화면(/design-preview)용 예시 데이터. 주면 불러오지 않는다 */
-export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLink, catalogHref = "/cro/catalog", preview }: { token: string; backHref: string; doneHref: string; orgCerts?: string[]; docFill?: DocFill; docLink?: { href: string; label: string }; catalogHref?: string | null; preview?: ReplyLoaded }) {
+export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLink, catalogHref = "/cro/catalog", preview, proxy = false }: { token: string; backHref: string; doneHref: string; orgCerts?: string[]; docFill?: DocFill; docLink?: { href: string; label: string }; catalogHref?: string | null; preview?: ReplyLoaded; /** 운영자 대신 입력 (시안 v7 a-offer): 제목 줄은 운영자 화면이 그린다 */ proxy?: boolean }) {
   const router = useRouter();
   const [data, setData] = useState<ReplyLoaded | null>(null);
   const [items, setItems] = useState<ReplyItem[]>([]);
@@ -418,6 +418,9 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
 
   return (
     <div className="lr lr-reply">
+      {proxy ? (
+        !readOnly && status ? <p role="status" className={`lr-sub lr-head__state${saved === "failed" ? " lr-head__state--err" : ""}`}>{status}</p> : null
+      ) : <>
       <Link href={backHref} onClick={leave} className="crumb lr-crumb">
         <Caret size={14} /> 요청서
       </Link>
@@ -430,6 +433,7 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
         {/* 제출한 회신을 고칠 수 없게 된 뒤: 읽기 전용 한 장을 PDF로 저장 (시안 v7 c-reply) */}
         {readOnly && isSubmitted && !preview && <div className="lr-head__side"><a href={`/q/${token}/reply/print?back=${encodeURIComponent(backHref.replace(/\/$/, ""))}`} className="b2">PDF 저장</a></div>}
       </header>
+      </>}
 
       {saved === "failed" && !readOnly && !isSubmitted && (
         <Ban tone="bad" action={<button id="reply-resave" type="button" className="b2" onClick={saveNow}>다시 연결</button>}>

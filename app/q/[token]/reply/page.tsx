@@ -22,11 +22,10 @@ export default async function TokenReply({ params }: { params: Promise<{ token: 
           <Crumb href={`/admin/r/${got.rfq.no}`} label={`${got.rfq.no} 요청으로`} />
           <div className="ph">
             <div>
-              <h1>{got.croName} 견적 대신 입력</h1>
-              <p className="tnum">{got.rfq.no} · 기관이 참여한 뒤에만</p>
+              <h1>{got.croName} 견적 대신 입력 <small className="tnum ph__no">{got.rfq.no}</small></h1>
             </div>
           </div>
-          <p className="note note--tint q-note">기관이 메일로 보낸 견적서 PDF 기준 · 기관 열람으로 기록하지 않음</p>
+          <p className="note note--tint q-note">기관이 보낸 견적서 PDF 기준 · 기관 열람으로 기록하지 않음</p>
         </>
       )}
       <ReplyForm token={token} backHref={`/q/${token}`} doneHref={`/q/${token}/reply/done`} />

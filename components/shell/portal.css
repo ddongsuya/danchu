@@ -1925,3 +1925,4 @@ button.pt__baric { border: 0; background: none; padding: 0; cursor: pointer; col
 .kv--files .rq-file + .rq-file { border-top: 0; }
 .kv--files .rq-file--bad { grid-template-columns: auto auto auto; }
 .kv--files .rq-file__msg { grid-column: 1 / -1; text-align: right; }
+.ph h1 .ph__no { display: inline-block; white-space: nowrap; margin-left: 8px; font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0; vertical-align: middle; }
