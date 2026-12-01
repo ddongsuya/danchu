@@ -38,7 +38,7 @@ export function VoiceRecordView({ c, id }: { c: CrmCtx; id: string }) {
     </section>
   );
   const todo = tasks.length ? (
-    <ul className="cx-reasons" aria-label="할 일">
+    <ul className="cx-counts" aria-label="할 일">
       {tasks.map((t) => (
         <li key={t.id}><span>할 일</span><span>{[t.title, t.assignee ? mem.get(t.assignee) : "", t.due_on ? t.due_on.slice(5) : ""].filter(Boolean).join(" · ")}</span></li>
       ))}

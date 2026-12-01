@@ -159,7 +159,7 @@ function FeedDetail({ x, href, record, owner }: { x: FeedItem; href: string | nu
         <div><dt>일시</dt><dd className="tnum">{ymdKst(x.at).slice(5)}{x.allDay ? "" : ` ${hmKst(x.at)}`}</dd></div>
         <div><dt>내용</dt><dd>{x.title}</dd></div>
         {x.people.length > 0 && <div><dt>{x.kind === "meeting" || x.kind === "event" ? "참석" : "담당자"}</dt><dd>{[...x.people, owner ?? ""].filter(Boolean).join(", ")}</dd></div>}
-        {x.sub && <div><dt>안건</dt><dd>{x.sub}</dd></div>}
+        {x.sub && <div><dt>{record ? "안건" : "관련"}</dt><dd>{x.sub}</dd></div>}
         {record && <div><dt>회의록</dt><dd>{[x.body ? "작성함" : "없음", x.files ? `${x.audio ? "녹음 포함 " : ""}첨부 ${x.files}개` : ""].filter(Boolean).join(" · ")}</dd></div>}
       </dl>
       {x.body && !record && <p className="cx-pre cx-small">{x.body}</p>}

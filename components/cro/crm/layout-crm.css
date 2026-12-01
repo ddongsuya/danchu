@@ -202,9 +202,9 @@
 /* 분석 (시안 c-reports): 두 칸 같은 너비, 사유 목록 */
 .cx-rep--half { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 @media (max-width: 959px) { .cx-rep--half { grid-template-columns: minmax(0, 1fr); } }
-.cx-reasons { display: grid; }
-.cx-reasons li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; font-size: 13.5px; color: var(--ink); }
-.cx-reasons li + li { border-top: 1px solid var(--card-line); }
+.cx-counts { display: grid; }
+.cx-counts li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; font-size: 13.5px; color: var(--ink); }
+.cx-counts li + li { border-top: 1px solid var(--card-line); }
 
 /* 미팅 기록 (시안 c-voice): 왼쪽 녹음 · 연결, 오른쪽 회의록 */
 .cx-back { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
@@ -231,3 +231,5 @@
   .cx-act__split[data-sel="0"] .cx-act__side { display: none; }
   .cx-feed__row[data-on="1"] > .cx-feed__a { background: none; }
 }
+.cx-hbar--wide li { grid-template-columns: 56px minmax(0, 1fr) auto; }
+.cx-rep--half .cx-table { min-width: 0; }

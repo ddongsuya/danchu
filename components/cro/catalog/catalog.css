@@ -264,3 +264,4 @@
 .td__rates--del { grid-template-columns: 1fr 150px 150px 48px; }
 .td__end { display: flex; justify-content: flex-end; }
 @media (max-width: 767px) { .td__rates--del { grid-template-columns: 1fr 1fr; } .td__rates--del .td__end { grid-column: 1 / -1; justify-content: flex-start; } }
+.tx__sec[hidden] { display: none; }

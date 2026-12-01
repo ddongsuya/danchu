@@ -20,7 +20,7 @@
 @media(prefers-reduced-motion:reduce) { .advisor__progress > div { transition:none; } }
 
 /* 시안 r-advisor · r-advisor2: 질문 단계 줄, 대화 줄, 아래 버튼 줄, 해당 · 시험 · 근거 표 */
-.adv-steps { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin:0 0 20px; padding:0; list-style:none; counter-reset:none; }
+.adv-steps { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin:20px 0 20px; padding:0; list-style:none; counter-reset:none; }
 .adv-steps li { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); padding-top:8px; border-top:2px solid var(--track); min-width:0; }
 .adv-steps li span { flex:none; width:20px; height:20px; display:grid; place-items:center; border-radius:var(--r-pill); font-size:11.5px; background:var(--track); color:var(--body); }
 .adv-steps li[aria-current] { color:var(--ink); font-weight:600; border-top-color:var(--ink); }
@@ -34,7 +34,7 @@
 .adv-me { align-self:flex-end; cursor:pointer; }
 .adv-cur { display:flex; flex-direction:column; gap:10px; padding-top:4px; }
 .adv-sub { margin:0; font-size:13.5px; color:var(--body); }
-.adv-bar { position:sticky; bottom:0; display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:24px; padding:12px 0; background:var(--bg, var(--white)); border-top:1px solid var(--card-line); }
+.adv-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:24px; padding-top:16px; border-top:1px solid var(--card-line); }
 .adv-bar__sp { flex:1; }
 .adv-bar__n { flex:1; font-size:13.5px; color:var(--body); }
 .adv-tw { overflow-x:auto; border:1px solid var(--card-line); border-radius:var(--r-lg); background:var(--white); }

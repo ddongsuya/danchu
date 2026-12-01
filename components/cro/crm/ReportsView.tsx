@@ -128,7 +128,7 @@ export function ReportsView({ c, q }: { c: CrmCtx; q: ReportsQuery }) {
               </section>
               <section className="cx-panel" aria-labelledby="r-month">
                 <h2 id="r-month">월별 보낸 견적 · 수주</h2>
-                <Bars rows={x.monthly.map((m) => [`${+m.ym.slice(5)}월`, m.sent, `수주 ${m.selected}`] as const)} />
+                <Bars wide rows={x.monthly.map((m) => [`${+m.ym.slice(5)}월`, m.sent, `수주 ${m.selected}`] as const)} />
               </section>
             </div>
           </div>
@@ -140,10 +140,10 @@ export function ReportsView({ c, q }: { c: CrmCtx; q: ReportsQuery }) {
 }
 
 /** 가로 막대 (최댓값 기준 길이) */
-function Bars({ rows }: { rows: readonly (readonly [string, number, string?])[] }) {
+function Bars({ rows, wide = false }: { rows: readonly (readonly [string, number, string?])[]; wide?: boolean }) {
   const max = Math.max(1, ...rows.map((r) => r[1]));
   return (
-    <ul className="cx-hbar">
+    <ul className={wide ? "cx-hbar cx-hbar--wide" : "cx-hbar"}>
       {rows.map(([label, n, sub]) => (
         <li key={label}><span>{label}</span><span className="cx-hbar__trk"><i style={{ width: `${(n / max) * 100}%` }} /></span><span className="tnum cx-muted">{n}{sub ? ` · ${sub}` : ""}</span></li>
       ))}
@@ -156,7 +156,7 @@ function ReasonPanel({ id, title, rows, none }: { id: string; title: string; row
     <section className="cx-panel" aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
       {rows.length ? (
-        <ul className="cx-reasons">
+        <ul className="cx-counts">
           {rows.map((r) => <li key={r.reason}><span>{r.reason}</span><span className="tnum">{r.count}건</span></li>)}
         </ul>
       ) : <p className="cx-none">{none}</p>}
