@@ -200,6 +200,8 @@ export type QuoteRow = {
   result: { tone: "open" | "won" | "lost" | "old" | "none"; label: string; reason: string };
   /** 계약: 가장 최근 차수에만 */
   contract: { label: string; amount: number | null } | null;
+  /** 열람: 단추에 낸 견적이면 비교표를 공개한 때 (단추 밖으로 보낸 견적서는 열람을 알 수 없어 null) */
+  seenAt: string | null;
 };
 
 type QDeal = Deal & Pick<CrmDeal, "won_reason" | "lost_reason">;
@@ -241,7 +243,7 @@ export function quoteRows(a: { quotes: QDoc[]; deals: QDeal[]; history: Pick<Dea
       at: q.created_at,
       row: {
         key: q.id, docId: q.id, docNo: q.doc_no, href: `${a.docs}/${q.id}`, version: d ? `${i + 1}차` : "", dealId: d?.id ?? null, companyId: q.company_id ?? d?.company_id ?? null,
-        contactId: q.contact_id ?? d?.contact_ids[0] ?? null, sentAt: q.sent_at, amount: q.supply, ...o,
+        contactId: q.contact_id ?? d?.contact_ids[0] ?? null, sentAt: q.sent_at, amount: q.supply, seenAt: null, ...o,
       },
     });
   }
@@ -253,7 +255,7 @@ export function quoteRows(a: { quotes: QDoc[]; deals: QDeal[]; history: Pick<Dea
       at: sent,
       row: {
         key: `d:${d.id}`, docId: null, docNo: `단추 ${s.rfqNo}`, href: `/cro/r/${s.inviteId}/reply`, version: `${s.quote.revision}차`, dealId: d.id, companyId: d.company_id,
-        contactId: d.contact_ids[0] ?? null, sentAt: sent, amount: s.quote.total, ...quoteOutcome(d, s, a.history),
+        contactId: d.contact_ids[0] ?? null, sentAt: sent, amount: s.quote.total, seenAt: s.comparedAt, ...quoteOutcome(d, s, a.history),
       },
     });
   }

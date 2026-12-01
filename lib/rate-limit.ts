@@ -29,6 +29,20 @@ export async function rateLimited(scope: string, id: string, limit: number, wind
   return data === true;
 }
 
+/** 지금 창에서 더 할 수 있는 횟수 (rateLimited 로 이미 센 뒤에 읽는다). 알 수 없으면 null */
+export async function rateLeft(scope: string, id: string, limit: number, windowSec: number): Promise<number | null> {
+  const key = `${scope}:${(id || "unknown").toLowerCase().slice(0, 200)}`;
+  const sb = getSupabaseAdmin();
+  if (!sb) {
+    const arr = (WINDOWS.get(key) ?? []).filter((t) => Date.now() - t < windowSec * 1000);
+    return Math.max(0, limit - arr.length);
+  }
+  const { data } = await sb.from("rate_limits").select("count, window_start").eq("key", key).maybeSingle();
+  if (!data) return null;
+  if (Date.parse(data.window_start) < Date.now() - windowSec * 1000) return limit;
+  return Math.max(0, limit - data.count);
+}
+
 /** 프록시 뒤의 클라이언트 IP. 없으면 "unknown" */
 export function clientIp(req: Request): string {
   const xf = req.headers.get("x-forwarded-for") || "";

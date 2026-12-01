@@ -9,7 +9,7 @@ import { mdW, wonKo, ymdKst, type CrmDeal, type DealHistory } from "@/lib/crm-sh
 
 const ymdDot = (iso: string) => ymdKst(iso).replaceAll("-", ".");
 
-export function QuoteTable({ rows, people, personHref, deals, empty, noPerson = false }: {
+export function QuoteTable({ rows, people, personHref, deals, empty, noPerson = false, deal = false }: {
   rows: QuoteRow[];
   people: Map<string, string>;
   personHref?: (contactId: string) => string;
@@ -18,8 +18,35 @@ export function QuoteTable({ rows, people, personHref, deals, empty, noPerson = 
   empty: React.ReactNode;
   /** 담당자 화면: 받은 사람 칸을 뺀다 */
   noPerson?: boolean;
+  /** 안건 화면 (시안 v7 c-deal-quotes): 견적서 · 버전 · 받은 사람 · 금액 · 보낸 날 · 열람 · 상태. 계약은 아래 칸에 따로 */
+  deal?: boolean;
 }) {
   if (!rows.length) return <p className="cx-none">{empty}</p>;
+  if (deal) return (
+    <div className="cx-tablewrap cx-tablewrap--flat">
+      <table className="cx-table cx-table--qt">
+        <thead>
+          <tr><th>견적서</th><th>버전</th><th>받은 사람</th><th className="r">금액</th><th>보낸 날</th><th>열람</th><th>상태</th></tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const who = r.contactId ? people.get(r.contactId) ?? null : null;
+            return (
+              <tr key={r.key} data-past={r.result.tone === "old" ? "1" : "0"}>
+                <td><Link href={r.href} className="cx-tlink tnum">{r.docNo}</Link></td>
+                <td className="tnum">{r.version || <span className="cx-muted">-</span>}</td>
+                <td>{who ? personHref && r.contactId ? <Link href={personHref(r.contactId)} className="cx-lk">{who}</Link> : who : <span className="cx-muted">-</span>}</td>
+                <td className="r tnum">{amountLabel(r.amount)}</td>
+                <td className="tnum">{r.sentAt ? ymdKst(r.sentAt).slice(5) : <span className="cx-muted">보내기 전</span>}</td>
+                <td className="tnum">{r.seenAt ? `비교표 공개 · ${ymdKst(r.seenAt).slice(5)}` : <span className="cx-muted">-</span>}</td>
+                <td><Result r={r} /></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
   return (
     <div className="cx-tablewrap cx-tablewrap--flat">
       <table className="cx-table cx-table--qt">
