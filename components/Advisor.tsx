@@ -6,7 +6,6 @@ import { ADVISOR_DISCLAIMER, advise, toRequestValues, visibleQuestions, type Ans
 import type { Values } from "@/lib/rfq-schema";
 import "./advisor.css";
 
-const STEP_TITLES = ["무엇을, 어느 단계에", "임상 계획", "이미 가진 자료"];
 
 const answered = (a: Answers, q: Question) => {
   const v = a[q.id];
@@ -199,33 +198,27 @@ export function Advisor({ onApply, onManual }: { onApply: (v: Values) => void; o
     );
   }
 
-  /* One current question; completed answers remain compact and editable. */
+  /* 대화 줄 (시안 v7 r-advisor): 지난 질문은 고른 답이 눌린 채로 남고, 다른 답을 누르면 바로 바뀐다. 지금 질문은 맨 아래 */
   const current = qs.find((q) => q.id === activeId) ?? qs.find((q) => !done.includes(q.id)) ?? qs[0];
-  const index = qs.findIndex((q) => q.id === current.id);
-  const previous = qs.filter((q) => done.includes(q.id) && q.id !== current.id);
-  const value = a[current.id];
-  const selected = (o: string) => Array.isArray(value) ? value.includes(o) : value === o;
-  return <div className="advisor" style={{ maxWidth: 640, margin: "0 auto" }}>
-    <div className="advisor__top">
-      <button type="button" className="crumb" onClick={onManual}><Caret size={14} /> 직접 고르기</button>
-      <span className="tnum">{STEP_TITLES[current.step - 1]} · {index + 1} / {qs.length}</span>
+  const lines = qs.filter((q) => q.id === current.id || done.includes(q.id));
+  const isOn = (q: Question, o: string) => { const v = a[q.id]; return Array.isArray(v) ? v.includes(o) : v === o; };
+  return <div className="advisor advisor--chat">
+    <ol className="advisor__lines">
+      {lines.map((q) => {
+        const now = q.id === current.id;
+        return <li key={q.id} className="advisor__line" aria-current={now ? "step" : undefined}>
+          <p id={`aq-${q.id}`} className="advisor__q" ref={now ? heading : undefined} tabIndex={now ? -1 : undefined}>{q.q}{!q.required && <span className="advisor__opt"> (선택)</span>}</p>
+          {now && q.sub && <p className="advisor__sub">{q.sub}</p>}
+          <div className="chips" role="group" aria-labelledby={`aq-${q.id}`}>
+            {q.options.map((o) => <button key={o} type="button" className="chip" aria-pressed={isOn(q, o)} onClick={() => pick(q, o)}>{o}</button>)}
+          </div>
+        </li>;
+      })}
+    </ol>
+    <div className="advisor__bar">
+      <button type="button" className="b2" onClick={onManual}>직접 고르기</button>
+      {!current.required && <button className="b2" type="button" onClick={() => { const next = clean({ ...a, [current.id]: undefined }); setA(next); setOff(new Set()); setOn(new Set()); advance(next, current.id); }}>건너뛰기</button>}
+      {current.multi && <button className="b1" type="button" disabled={current.required && !answered(a, current)} onClick={() => advance(a, current.id)}>다음</button>}
     </div>
-    <div className="advisor__progress" aria-hidden="true"><div style={{ transform: `scaleX(${done.filter((id) => qs.some((q) => q.id === id)).length / qs.length})` }} /></div>
-    <div className="ph"><div><h1>필요한 시험 찾아보기</h1><p>개발 상황을 고르면 해당하는 가이드라인 기준을 보여 줘요.</p></div></div>
-    {summary(previous)}
-    <section key={current.id} className="dcard advisor__question" role="group" aria-labelledby="advisor-question">
-      <div>
-        <p className="advisor__eyebrow">{current.multi ? "복수 선택" : "하나 선택"}{!current.required && " · 선택 질문"}</p>
-        <h2 id="advisor-question" ref={heading} tabIndex={-1}>{current.q}</h2>
-        {current.sub && <p className="dcard__desc">{current.sub}</p>}
-      </div>
-      <div className="chips">{current.options.map((o) => <button key={o} type="button" className="chip" aria-pressed={selected(o)} onClick={() => pick(current, o)}>{o}</button>)}</div>
-      {(current.multi || !current.required) && <div className="advisor__actions">
-        {!current.required && <button className="b2" type="button" onClick={() => { const next = clean({ ...a, [current.id]: undefined }); setA(next); setOff(new Set()); setOn(new Set()); advance(next, current.id); }}>건너뛰기</button>}
-        {current.multi && <button className="b1" type="button" disabled={current.required && !answered(a, current)} onClick={() => advance(a, current.id)}>다음</button>}
-      </div>}
-    </section>
-    {index > 0 && <button type="button" className="btxt advisor__back" onClick={() => edit(qs[index - 1].id)}><Caret size={14} /> 이전 질문</button>}
-    <p className="advisor__hint">{current.multi ? "여러 답을 고른 뒤 ‘다음’을 눌러 주세요." : "답을 선택하면 다음 질문으로 이동해요."}</p>
   </div>;
 }

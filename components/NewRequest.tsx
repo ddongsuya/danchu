@@ -470,10 +470,6 @@ export function NewRequest({
   if (phase === "advisor")
     return (
       <div className="request">
-        <p className="fld__help">
-          시험 찾기의 답변은 화면을 닫으면 사라져요. 선택한 시험을 요청서에
-          담으면 임시 저장돼요.
-        </p>
         <Advisor
           onManual={() => {
             setPhase("edit");
