@@ -1940,3 +1940,6 @@ button.pt__baric { border: 0; background: none; padding: 0; cursor: pointer; col
   @starting-style { .crm-sheet--modal[open] { opacity: 0; transform: translateY(16px); } }
 }
 @media (min-width: 640px) { .pt .grid2.crm-dt { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+
+/* 계약 내용 다름 알리기 창 (시안 r-dispute): 설명 아래 칸 묶음 */
+.rq-dispute { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }

@@ -18,26 +18,43 @@ export function ContractConfirm({ no, cro, date, amount, amountWon, gap }: { no:
   const router = useRouter();
   const confirm = useConfirm();
   const note = useRef("");
+  const fix = useRef({ amount: "", date: "" });
 
   const dispute = useCallback(async () => {
     note.current = "";
+    fix.current = { amount: "", date: "" };
     const sent = await confirm({
       title: "계약 내용이 다르다고 알릴까요?",
       body: (
         <>
           <p>보내면 운영자가 기관과 확인한 뒤 알려 주고, 그동안 자동 확정은 멈춥니다.</p>
+          {/* 시안 r-dispute: 계약 금액 · 계약일 · 메모 (모두 선택, 하나는 적어야 보낸다). 운영자에게는 한 줄씩 묶어 보낸다 */}
+          <div className="rq-dispute">
+          <div className="grid2">
+            <label className="fld">
+              <span className="fld__label">계약 금액 (VAT 별도, 선택)</span>
+              <input className="inp tnum" inputMode="numeric" maxLength={20} onChange={(e) => { fix.current.amount = e.currentTarget.value; }} />
+            </label>
+            <label className="fld">
+              <span className="fld__label">계약일 (선택)</span>
+              <input className="inp tnum" type="date" onChange={(e) => { fix.current.date = e.currentTarget.value; }} />
+            </label>
+          </div>
           <label className="fld">
-            <span className="fld__label">실제와 다른 부분</span>
-            <textarea className="ta" rows={3} maxLength={1000} onChange={(e) => { note.current = e.currentTarget.value; }} />
+            <span className="fld__label">메모 (선택)</span>
+            <textarea className="ta" rows={3} maxLength={400} onChange={(e) => { note.current = e.currentTarget.value; }} />
           </label>
+          </div>
         </>
       ),
       confirmLabel: "운영자에게 보내기",
       cancelLabel: "돌아가기",
       pendingLabel: "보내는 중",
       action: async () => {
-        if (!note.current.trim()) throw new Error("실제와 다른 부분을 적어 주세요.");
-        await post(`/api/rfq/${encodeURIComponent(no)}/contract`, { action: "dispute", note: note.current }).catch(() => {
+        const won = Number(fix.current.amount.replace(/[^\d]/g, ""));
+        const text = [won > 0 ? `계약 금액: ${won.toLocaleString("ko-KR")}원 (VAT 별도)` : "", fix.current.date ? `계약일: ${fix.current.date}` : "", note.current.trim()].filter(Boolean).join("\n");
+        if (!text) throw new Error("실제와 다른 부분을 하나 이상 적어 주세요.");
+        await post(`/api/rfq/${encodeURIComponent(no)}/contract`, { action: "dispute", note: text }).catch(() => {
           throw new Error("운영자에게 보내지 못했어요. 입력한 내용은 그대로 있어요.");
         });
       },
