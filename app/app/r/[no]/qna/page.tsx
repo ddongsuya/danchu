@@ -22,6 +22,7 @@ export default async function SponsorQna({ params, searchParams }: { params: Pro
       backHref={`/app/r/${rfq.rfq_no}`}
       items={d.items}
       targets={d.targets}
+      tests={d.tests}
       audience={d.audience}
       canAsk={d.canAsk}
       canAnswer={d.canAnswer}

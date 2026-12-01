@@ -28,6 +28,7 @@ export default async function CroQna({ params, searchParams }: { params: Promise
       backHref={`/cro/r/${id}`}
       mine={d.mine}
       shared={d.shared}
+      tests={d.tests}
       canAsk={d.canAsk && !stopped}
       canAnswer={d.canAnswer && !stopped}
       closed={d.closed}

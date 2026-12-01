@@ -389,6 +389,8 @@ export const STEP2: Group[] = [
         placeholder: "PDF, 이미지, 문서 · 파일당 20MB 이하",
         help: "파일은 임시 저장되지 않아, 화면을 닫으면 다시 선택해야 해요.",
       },
+      // 요청서와 함께 또는 참여한 기관에 따로 보낼 자료 (시안 v7 r-new3 "함께 보낼 자료"). 요청서 3단계에서만 보인다
+      { id: "sendWith", type: "chips", label: "함께 보낼 자료", options: ["시험물질 CoA", "분석법 자료"] },
     ],
   },
 ];

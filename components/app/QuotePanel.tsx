@@ -162,7 +162,11 @@ export function QuotePanel({ no, col, rows, canSelect, modal, onClose, onPrev, o
             <h3>기관 메모</h3>
             <p className="qp-memo">{col.note?.trim() || "없음"}</p>
           </section>
-          {col.hasDoc && <p><Link href={`/app/r/${no}/q/${col.id}/doc`} className="qp-link">기관 견적서</Link></p>}
+          {/* 시안 v7 r-quote: 기관 견적서 옆에 정식 견적·유효기간 문의 (문의하기 창, 유형 "견적 문의") */}
+          <p className="qp-links">
+            {col.hasDoc && <Link href={`/app/r/${no}/q/${col.id}/doc`} className="qp-link">기관 견적서</Link>}
+            <Link href={`/app/support?rfq=${no}&type=${encodeURIComponent("견적 문의")}`} className="qp-link">정식 견적·유효기간 문의하기</Link>
+          </p>
           {canSelect && col.blocked && <p className="qp-msg">{col.blocked} <Link href={`/app/support?rfq=${no}`} className="qp-link">문의</Link></p>}
         </div>
 

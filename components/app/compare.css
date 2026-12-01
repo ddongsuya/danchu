@@ -86,6 +86,7 @@
 .qp-list li { padding: 8px 0; border-top: 1px solid var(--cline); font-size: 14px; color: var(--ink); }
 .pt .qp-memo, .pt .qp-msg { margin: 0; font-size: 14px; line-height: 1.6; color: var(--body); white-space: pre-wrap; }
 .pt .qp-link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.pt .qp-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; }
 .qp-f { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 12px 16px calc(12px + var(--bot)); border-top: 1px solid var(--cline); }
 .qp-agree { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; font-size: 14px; line-height: 1.55; color: var(--ink); cursor: pointer; }
 .qp-agree input { flex: none; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--ink); }

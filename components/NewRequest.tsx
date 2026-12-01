@@ -770,7 +770,7 @@ export function NewRequest({
                 </p>
                 <div className="request__fields">
                   {g.fields
-                    .filter((f) => f.type !== "file")
+                    .filter((f) => f.type !== "file" && f.id !== "sendWith")
                     .map((f) => field(f))}
                 </div>
               </details>
@@ -791,7 +791,7 @@ export function NewRequest({
             {baseFields(["confid"])}
             <AttachmentNotice cda={needsCda(values.confid)} />
             {STEP2.flatMap((g) => g.fields)
-              .filter((f) => f.type === "file")
+              .filter((f) => f.type === "file" || f.id === "sendWith")
               .map((f) => field(f))}
             {baseFields(["notes"])}
           </section>

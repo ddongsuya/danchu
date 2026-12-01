@@ -34,6 +34,8 @@ type Common = {
   closed?: string | null;
   /** 질의응답을 읽지 못함 */
   failed?: boolean;
+  /** 새 질의의 관련 시험 고르기 (시안 v7 r-qna-new). 요청서 시험 순서 */
+  tests?: { seq: number; name: string }[];
 };
 type SponsorProps = Common & { side: "sponsor"; items: QnaItem[]; targets: QnaTarget[]; initialTo?: string; /** 참여한 기관 수 */ audience: number };
 type CroProps = Common & { side: "cro"; mine: QnaItem[]; shared: QnaItem[] };
@@ -199,6 +201,7 @@ export function QnaBoard(p: QnaBoardProps) {
           endpoint={p.endpoint}
           targets={p.side === "sponsor" ? p.targets : []}
           initialTo={p.side === "sponsor" ? p.initialTo : undefined}
+          tests={p.tests ?? []}
           onClose={() => setAsking(false)}
           onDone={(id) => {
             setAsking(false);
@@ -330,10 +333,11 @@ function ItemPane({ item, side, endpoint, canAnswer, audience, onBack, onDone }:
 }
 
 /** 새 질의 창 (시안 r-qna-new · c-qna~new). 처리 중에는 닫히지 않고, 실패는 창 안에서 알린다 */
-function NewDialog({ side, endpoint, targets, initialTo, onClose, onDone }: { side: "sponsor" | "cro"; endpoint: string; targets: QnaTarget[]; initialTo?: string; onClose: () => void; onDone: (id: string) => void }) {
+function NewDialog({ side, endpoint, targets, initialTo, tests, onClose, onDone }: { side: "sponsor" | "cro"; endpoint: string; targets: QnaTarget[]; initialTo?: string; tests: { seq: number; name: string }[]; onClose: () => void; onDone: (id: string) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [to, setTo] = useState(initialTo && targets.some((t) => t.inviteId === initialTo) ? initialTo : targets[0]?.inviteId ?? "");
   const [topic, setTopic] = useState<QnaTopic | "">("");
+  const [testSeq, setTestSeq] = useState<number | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [fieldErr, setFieldErr] = useState<{ topic?: string; body?: string }>({});
@@ -346,7 +350,7 @@ function NewDialog({ side, endpoint, targets, initialTo, onClose, onDone }: { si
 
   async function send() {
     if (busy) return;
-    const fe = { topic: topic ? undefined : "주제를 골라 주세요.", body: text.trim() ? undefined : "질의 내용을 입력해 주세요." };
+    const fe = { topic: topic ? undefined : "관련 항목을 골라 주세요.", body: text.trim() ? undefined : "질의 내용을 입력해 주세요." };
     setFieldErr(fe);
     if (fe.topic || fe.body) {
       ref.current?.querySelector<HTMLElement>(fe.topic ? "input[name='qa-topic']" : "#qa-new-body")?.focus();
@@ -356,7 +360,7 @@ function NewDialog({ side, endpoint, targets, initialTo, onClose, onDone }: { si
     setErr("");
     try {
       if (!endpoint) throw new Error("화면 검토용이라 보내지 않아요.");
-      const j = await post(endpoint, { action: "ask", inviteId: side === "sponsor" ? to : undefined, topic, testSeq: null, body: text.trim() }, ASK_FAIL);
+      const j = await post(endpoint, { action: "ask", inviteId: side === "sponsor" ? to : undefined, topic, testSeq, body: text.trim() }, ASK_FAIL);
       if (!j.id) throw new Error(ASK_FAIL);
       onDone(j.id);
     } catch (e) {
@@ -390,7 +394,7 @@ function NewDialog({ side, endpoint, targets, initialTo, onClose, onDone }: { si
           </div>
         )}
         <fieldset className="qa-field">
-          <legend>주제</legend>
+          <legend>관련 항목</legend>
           <div className="qa-radios">
             {QNA_TOPICS.map(([k, l]) => (
               <label key={k}>
@@ -401,6 +405,15 @@ function NewDialog({ side, endpoint, targets, initialTo, onClose, onDone }: { si
           </div>
           {fieldErr.topic && <p className="qa-err">{fieldErr.topic}</p>}
         </fieldset>
+        {tests.length > 1 && (
+          <div className="qa-field">
+            <label htmlFor="qa-new-test">관련 시험</label>
+            <select id="qa-new-test" value={testSeq ?? ""} onChange={(e) => setTestSeq(e.target.value ? Number(e.target.value) : null)} disabled={busy}>
+              <option value="">전체</option>
+              {tests.map((t) => <option key={t.seq} value={t.seq}>{t.name}</option>)}
+            </select>
+          </div>
+        )}
         <div className="qa-field">
           <label htmlFor="qa-new-body">{side === "sponsor" ? "질의 내용" : "내용"}</label>
           <textarea id="qa-new-body" value={text} maxLength={QNA_MAX} onChange={(e) => setText(e.target.value)} disabled={busy} aria-invalid={!!fieldErr.body} aria-describedby="qa-new-help" />

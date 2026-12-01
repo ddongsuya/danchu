@@ -24,6 +24,7 @@ export default async function TokenQna({ params, searchParams }: { params: Promi
       backHref={`/q/${token}`}
       mine={d.mine}
       shared={d.shared}
+      tests={d.tests}
       canAsk={d.canAsk && !stopped}
       canAnswer={d.canAnswer && !stopped}
       closed={d.closed}
