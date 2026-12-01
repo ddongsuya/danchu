@@ -61,7 +61,7 @@ describe("활동 목록 (c-activity)", () => {
     expect(feedCounts(items)).toMatchObject({ task: 2, event: 1, meeting: 1, email: 1, call: 0, danchu: 0 });
   });
   it("주소 값이 이상하면 버린다", () => {
-    expect(parseFeedQuery({ k: "x", co: "1", p: "<", o: "a b", d: "5" })).toEqual({ k: "", co: "", p: "", o: "", d: "30", q: "" });
+    expect(parseFeedQuery({ k: "x", co: "1", p: "<", o: "a b", d: "5", sel: "<b>" })).toEqual({ k: "", co: "", p: "", o: "", d: "30", q: "", sel: "" });
   });
   it("단추 요청에서 일어난 일도 안건의 고객사·담당자로 들어온다", () => {
     const s: DanchuSrc = danchuSrcOf({ id: U(9), rfq_no: "R-1", sent_at: iso("2026-11-20T09:00:00"), joined_at: iso("2026-11-21T09:00:00"), status: "sent", reply_by: null, quote: null, rfq: { categories: ["일반독성"] } } as never, null);
