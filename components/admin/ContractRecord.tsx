@@ -38,7 +38,8 @@ export function contractErrors(mode: Mode, f: { date: string; amount: string; no
  * 체결은 체결일·금액과 함께 기관 보고와 같은 경로(report_contract)로 저장하고, 협의 중·미체결·확인 전은 상태만 남긴다.
  * "계약 기록"을 누르면 확인창이 저장하고, 실패하면 창 안에 이유를 보여 준다. 입력은 그대로 남는다.
  */
-export function ContractRecord({ awardId, status, reported, today, minDate, note: initialNote, quoteAmount = null }: { awardId: string; status: ContractStatus; reported: boolean; today: string; minDate: string; note: string | null; quoteAmount?: number | null }) {
+/** pilot: 선정된 기관이 시범 운영 중 참여했으면 체결 기록 확인창에 "성사 수수료는 0원" 문장을 붙인다 (lib/billing joinedInPilot) */
+export function ContractRecord({ awardId, status, reported, today, minDate, note: initialNote, quoteAmount = null, pilot = false }: { awardId: string; status: ContractStatus; reported: boolean; today: string; minDate: string; note: string | null; quoteAmount?: number | null; pilot?: boolean }) {
   const router = useRouter();
   const confirm = useConfirm();
   const [mode, setMode] = useState<Mode>(reported ? "signed" : status === "signed" ? "signed" : status);
@@ -62,9 +63,10 @@ export function ContractRecord({ awardId, status, reported, today, minDate, note
     let message = "";
     const ok = await confirm({
       title: reported ? "체결 정보를 정정할까요?" : "계약 결과를 기록할까요?",
-      body: mode === "signed" ? "기록하면 의뢰자에게 계약 내용 확인 요청이 갑니다." : `기록하면 계약 상태가 ${TO_LABEL[mode]} 바뀝니다.`,
+      body: mode === "signed" ? (pilot ? "기록하면 의뢰자에게 계약 내용 확인 요청이 가고, 시범 운영 중 참여한 요청이라 성사 수수료는 0원입니다." : "기록하면 의뢰자에게 계약 내용 확인 요청이 갑니다.") : `기록하면 계약 상태가 ${TO_LABEL[mode]} 바뀝니다.`,
       confirmLabel: "계약 기록",
       pendingLabel: "기록하는 중",
+      retryLabel: "다시 기록",
       action: async () => {
         const d = mode === "signed"
           ? await adminPost(`/api/awards/${awardId}/contract`, { date, amount, note, gapReason: gapReason || undefined }, fallback)

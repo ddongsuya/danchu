@@ -82,3 +82,14 @@ describe("계약서(안) 오른쪽 제4조 지급 줄 (시안 r-contract)", () =
     expect(payRowsOf(null, 1)).toEqual([]);
   });
 });
+
+describe("시범 운영 중 참여 (시안 a-r-contract 확인창 성사 수수료 0원)", () => {
+  it("서울 날짜로 2027-06-01 ~ 2027-12-31 참여만 참", async () => {
+    const { joinedInPilot } = await import("@/lib/billing");
+    expect(joinedInPilot("2027-07-07T01:00:00Z")).toBe(true);
+    expect(joinedInPilot("2027-05-31T16:00:00Z")).toBe(true); // 서울 6월 1일 01:00
+    expect(joinedInPilot("2027-05-31T14:00:00Z")).toBe(false);
+    expect(joinedInPilot("2028-01-01T00:00:00Z")).toBe(false);
+    expect(joinedInPilot(null)).toBe(false);
+  });
+});

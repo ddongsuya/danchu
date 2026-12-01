@@ -77,6 +77,13 @@ export function joinedBeforePaid(seoulDate: string | null | undefined): boolean 
   return !!seoulDate && seoulDate < PAID_FROM;
 }
 
+/** 참여 시각(ISO)이 시범 운영 기간(2027-06-01 ~ 2027-12-31, 서울) 안인지. 이 참여로 선정된 요청은 성사 수수료가 없다 (시안 a-r-contract 확인창) */
+export function joinedInPilot(joinedAt: string | null | undefined): boolean {
+  if (!joinedAt) return false;
+  const d = new Date(joinedAt).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  return d >= PILOT_FROM && joinedBeforePaid(d);
+}
+
 /**
  * 참여 기록에 따른 청구 여부 (0023, 0031). 기관 본인이 청구 시작일 뒤에 참여(joined)한 초대의 견적만 청구한다.
  * legacy: 참여 기능 전에 작성 중·제출이던 견적. not_joined: 참여 기록 없음. pilot: 시범 판이거나 청구 시작일 전 참여. 모두 청구하지 않는다
