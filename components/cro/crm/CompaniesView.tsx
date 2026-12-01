@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { CaretRight, EnvelopeSimple, MagnifyingGlass, PencilSimple, Phone, Plus, UploadSimple } from "@phosphor-icons/react/dist/ssr";
 import { COMPANY_FILTERS, STAGE_LABEL, amountLabel, buildTimeline, byDay, companyRows, filterCompanies, nextLabel, type CompanyFilter, type Stage, closedLabel } from "@/lib/crm-deals";
 import { CONTACT_ROLE, agoLabel, duplicatePairs, mdW, personLabel, todayKst, wonKo, ymdKst } from "@/lib/crm-shape";
-import { contactStats, forContact, quoteRows } from "@/lib/crm-analysis";
+import { buildQuoteFunnel, contactStats, forContact, quoteRows } from "@/lib/crm-analysis";
 import { QuoteTable } from "./quotes-ui";
 import { CompanyDelete, CompanyForm, ContactForm, MergeButton, SheetButton } from "./forms";
 import { DealForm } from "./deal-ui";
@@ -27,15 +27,23 @@ export function CompaniesView({ c, q }: { c: CrmCtx; q: CompaniesQuery }) {
   const name = new Map(data.companies.map((x) => [x.id, x.name]));
   const dups = duplicatePairs(data.companies).slice(0, 3);
   const members = data.members.map((m) => ({ id: m.id, name: m.name }));
-  const count = (f: CompanyFilter) => filterCompanies(all, f, "").length;
+  // 고객사마다 보낸 견적 · 선정 · 계약 (시안 v7 c-clients, 전체 기간. 분석과 같은 계산)
+  const perf = new Map(buildQuoteFunnel({ deals: data.deals, history: data.history, quotes: data.quotes, danchu: c.danchu, from: "2000-01-01", to: todayKst(now) }).byCompany.map((x) => [x.id, x]));
+  const lastKind = (cid: string) => data.activities.filter((a) => a.company_id === cid).sort((x, y) => y.occurred_at.localeCompare(x.occurred_at))[0];
+  const KIND: Record<string, string> = { call: "통화", email: "메일", meeting: "미팅", note: "메모" };
   return (
     <div className="cx">
       <header className="cx-ph">
         <div>
           <h1>고객사</h1>
-          <p className="cx-ph__sub"><b className="tnum">{data.companies.length}곳</b> · 담당자 <b className="tnum">{data.contacts.length}명</b> · 진행 중 안건이 있는 곳 <b className="tnum">{all.filter((r) => r.open).length}곳</b></p>
         </div>
         <div className="cx-ph__acts">
+          <form className="cx-search" action={paths.clients} role="search">
+            {q.f !== "all" && <input type="hidden" name="f" value={q.f} />}
+            <MagnifyingGlass size={16} aria-hidden="true" />
+            <label className="sr-only" htmlFor="co-q">고객사·담당자 찾기</label>
+            <input id="co-q" name="q" defaultValue={q.q} placeholder="고객사 · 담당자 찾기" maxLength={60} />
+          </form>
           <Link href={paths.import} className="b2 bsm"><UploadSimple size={16} aria-hidden="true" />엑셀 가져오기</Link>
           <SheetButton className="b1 bsm" title="고객사 추가" label={<><Plus size={16} aria-hidden="true" />고객사 추가</>}><CompanyForm members={members} /></SheetButton>
         </div>
@@ -46,33 +54,20 @@ export function CompaniesView({ c, q }: { c: CrmCtx; q: CompaniesQuery }) {
           {dups.map(([a, b]) => <span key={`${a}${b}`} className="cx-dup"><b>{name.get(a)}</b> · <b>{name.get(b)}</b> <MergeButton keep={a} drop={b} label="하나로 합치기" /></span>)}
         </div>
       )}
-      <div className="cx-filters">
-        <nav className="cx-seg" aria-label="고객사 거르기">
-          {(Object.keys(COMPANY_FILTERS) as CompanyFilter[]).map((f) => (
-            <Link key={f} href={qs(paths.clients, { f: f === "all" ? null : f, q: q.q })} aria-current={q.f === f ? "true" : undefined}>{COMPANY_FILTERS[f]} <span className="tnum cx-muted">{count(f)}</span></Link>
-          ))}
-        </nav>
-        <form className="cx-search" action={paths.clients} role="search">
-          {q.f !== "all" && <input type="hidden" name="f" value={q.f} />}
-          <MagnifyingGlass size={16} aria-hidden="true" />
-          <label className="sr-only" htmlFor="co-q">고객사·담당자 찾기</label>
-          <input id="co-q" name="q" defaultValue={q.q} placeholder="고객사, 담당자 찾기" maxLength={60} />
-        </form>
-        <span className="cx-count tnum">{rows.length}곳</span>
-      </div>
       {rows.length ? (
         <div className="cx-tablewrap">
           <table className="cx-table cx-table--co">
-            <thead><tr><th>고객사</th><th>담당자</th><th className="r">진행 중 안건</th><th>마지막 연락</th><th>담당 영업</th><th className="r">누적 계약</th></tr></thead>
+            <thead><tr><th>고객사</th><th>담당자</th><th className="r">진행 중 안건</th><th className="r">보낸 견적</th><th className="r">선정</th><th className="r">계약</th><th>마지막 연락</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.company.id}>
                   <td><Link href={`${paths.clients}/${r.company.id}`} className="cx-tlink">{r.company.name}</Link>{r.danchu && <span className="cx-d cx-d--s" title="단추에서 온 고객" aria-label="단추에서 온 고객">단</span>}{r.company.industry && <small className="cx-muted"> · {r.company.industry}</small>}</td>
                   <td>{r.lead ?? <span className="cx-muted">-</span>}{r.contacts > 1 && <span className="cx-muted"> 외 {r.contacts - 1}명</span>}</td>
-                  <td className="r tnum">{r.open ? `${r.open}건 · ${wonKo(r.openSum)}` : <span className="cx-muted">없음</span>}</td>
-                  <td className="tnum">{r.lastAt ? <span className={r.quiet ? "cx-flag cx-flag--warn" : ""}>{agoLabel(r.lastAt, now)}</span> : <span className="cx-muted">기록 없음</span>}</td>
-                  <td>{r.owner ?? <span className="cx-muted">-</span>}</td>
-                  <td className="r tnum">{r.wonSum ? wonKo(r.wonSum) : <span className="cx-muted">-</span>}</td>
+                  <td className="r tnum">{r.open}</td>
+                  <td className="r tnum">{perf.get(r.company.id)?.sent ?? 0}</td>
+                  <td className="r tnum">{perf.get(r.company.id)?.selected ?? 0}</td>
+                  <td className="r tnum">{perf.get(r.company.id)?.contracted ?? 0}</td>
+                  <td className="tnum">{r.lastAt ? <span className={r.quiet ? "cx-flag cx-flag--warn" : ""}>{ymdKst(r.lastAt).slice(5)}{lastKind(r.company.id) ? ` ${KIND[lastKind(r.company.id)!.kind] ?? ""}` : ""}</span> : <span className="cx-muted">-</span>}</td>
                 </tr>
               ))}
             </tbody>

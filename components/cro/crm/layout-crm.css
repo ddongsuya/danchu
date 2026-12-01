@@ -206,3 +206,24 @@
 .cx-filters .cx-count { margin-left: auto; }
 .cx-chips .cx-pill { border-radius: 999px; box-shadow: inset 0 0 0 1px var(--cline); background: transparent; }
 .cx-chips .cx-pill[aria-current] { background: var(--surface2); color: var(--ink); box-shadow: none; }
+/* 활동 (시안 v7 c-activity): 왼쪽 목록, 오른쪽 칸에 고른 줄. 휴대폰은 목록만 */
+.cx-split--act { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; border-top: 1px solid var(--card-line); padding-top: 12px; }
+.cx-alist { list-style: none; margin: 0; padding: 0; display: grid; }
+.cx-arow + .cx-arow { border-top: 1px solid var(--card-line); }
+.cx-arow > a { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px; padding: 10px 8px; border-radius: var(--r-sm); color: var(--ink); text-decoration: none; transition: background-color 150ms ease; }
+.cx-arow > a[aria-current] { background: var(--surface2); }
+@media (hover: hover) and (pointer: fine) { .cx-arow > a:hover { background: var(--surface2); } }
+.cx-arow__t { font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-arow__t b { font-weight: 600; }
+.cx-arow__s { grid-column: 1; font-size: 12.5px; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-arow__end { grid-column: 2; grid-row: 1 / 3; align-self: center; display: flex; gap: 6px; }
+.cx-arow[data-done="1"] .cx-arow__t { color: var(--muted); }
+.cx-split--act .cx-aside { position: sticky; top: 16px; border-left: 1px solid var(--card-line); padding-left: 20px; }
+.cx-aside__h { font-size: 15px; font-weight: 600; }
+.cx-aside__body { margin: 0; font-size: 13.5px; line-height: 1.65; white-space: pre-wrap; color: var(--body, var(--ink)); }
+.cx-aside__tasks { list-style: none; margin: 0; padding: 0; display: grid; }
+.cx-aside__tasks li { display: grid; gap: 2px; padding: 8px 0; font-size: 13px; }
+.cx-aside__tasks li + li { border-top: 1px solid var(--card-line); }
+.cx-aside__tasks span { color: var(--muted); font-size: 12.5px; }
+.cx-split--act .cx-aside > .b1 { justify-self: start; }
+@media (max-width: 899px) { .cx-split--act { grid-template-columns: 1fr; } .cx-split--act .cx-aside { display: none; } }

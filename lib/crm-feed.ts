@@ -86,7 +86,7 @@ export function buildFeed(a: {
   return out.sort((x, y) => y.at.localeCompare(x.at));
 }
 
-export type FeedQuery = { k: FeedKind | ""; co: string; p: string; o: string; d: FeedPeriod; q: string };
+export type FeedQuery = { k: FeedKind | ""; co: string; p: string; o: string; d: FeedPeriod; q: string; /** 오른쪽 칸에 펼친 줄 (FeedItem.key) */ sel?: string };
 
 export function parseFeedQuery(sp: Record<string, string | undefined>): FeedQuery {
   return {
@@ -97,6 +97,7 @@ export function parseFeedQuery(sp: Record<string, string | undefined>): FeedQuer
     o: typeof sp.o === "string" && /^[A-Za-z0-9-]{1,64}$/.test(sp.o) ? sp.o : "",
     d: sp.d && sp.d in FEED_PERIODS ? (sp.d as FeedPeriod) : "30",
     q: (sp.q ?? "").trim().slice(0, 60),
+    sel: typeof sp.sel === "string" && /^[A-Za-z0-9:_-]{1,90}$/.test(sp.sel) ? sp.sel : "",
   };
 }
 
