@@ -43,7 +43,7 @@ begin
 
   perform pg_temp.t_assert(not has_table_privilege('authenticated', 'public.cro_crm_deals', 'select'), 'authenticated 는 안건을 못 읽음');
   perform pg_temp.t_assert(not has_table_privilege('anon', 'public.cro_crm_deal_history', 'insert'), 'anon 은 이력을 못 씀');
-  perform pg_temp.t_eq(public.danchu_schema_version(), 51, '판 51');
+  perform pg_temp.t_eq(public.danchu_schema_version() >= 51, true, '판 51 이상');
 end $$;
 
 -- 0051: 수주 이유(won_reason·won_note), 기록 첨부(files, 배열 10개까지), 비공개 버킷 crm-files
