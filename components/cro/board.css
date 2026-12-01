@@ -146,7 +146,7 @@
 /* 좁은 데스크톱(약 800~1000px)에서 표가 오른쪽 상세 칸 밑으로 밀려 겹치던 것: 표 칸 안에서 가로로 넘긴다 */
 .bd-split--adm > .bd-l { overflow-x: auto; }
 /* 상태 칸(멈춘 이유·계약 보고 기한)이 오른쪽 칸 아래로 잘리지 않게 시험 이름을 먼저 줄인다 */
-.bd-split--adm .bd-tt { max-width: 220px; }
+.bd-split--adm .bd-tt { max-width: 180px; }
 .bd-h3 { font-size: 14px; font-weight: 600; color: var(--ink); margin: 0 0 6px; }
 .bd-todo { list-style: none; margin: 0; padding: 0; }
 .bd-todo li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--card-line); }
