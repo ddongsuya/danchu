@@ -7,17 +7,31 @@ import { mmdd } from "@/lib/format";
 import "@/components/cro/quote/quote.css";
 import "@/components/cro/layout-quote.css";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 export const dynamic = "force-dynamic";
 
 /** 견적서 목록 (0036). 단추 요청 회신용과 단추 밖 의뢰자용을 함께 둔다 */
-export default async function CroDocs({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function CroDocs({ searchParams }: { searchParams: Promise<{ q?: string; hide?: string }> }) {
   const s = await requireSession("cro");
   const org = s.org;
   if (!org || org.status !== "approved") return <PendingOrg org={org} pendingOrg={s.pendingOrg} />;
-  const raw = (await searchParams).q;
+  const sp = await searchParams;
+  const raw = sp.q;
   const q = typeof raw === "string" ? raw.trim().slice(0, 60) : "";
-  const all = dbReady() ? await listDocs(org.id) : [];
+  // ?hide= 는 방금 삭제해 되돌리기를 기다리는 견적서 (토스트가 사라지면 실제로 지운다, DocEditor)
+  const hide = typeof sp.hide === "string" ? sp.hide : "";
+  let all: Awaited<ReturnType<typeof listDocs>>;
+  try {
+    all = dbReady() ? (await listDocs(org.id)).filter((d) => d.id !== hide) : [];
+  } catch {
+    return (
+      <>
+        <div className="ph"><div><h1>견적서</h1></div></div>
+        <ErrorState title="견적서를 불러오지 못했어요" />
+      </>
+    );
+  }
   // 검색은 견적번호 · 의뢰자 · 제목 · 단추 요청 번호 (시안 검토판 c-docs)
   const needle = q.toLowerCase();
   const list = needle ? all.filter((d) => `${d.docNo} ${d.client} ${d.title} ${d.rfqNo ?? ""}`.toLowerCase().includes(needle)) : all;

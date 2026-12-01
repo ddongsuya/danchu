@@ -246,3 +246,8 @@
 .pt .request__lead {
   margin: 10px 0 28px;
 }
+
+/* 갈래 탭 (시안 r-new seg) · 확인 단계 묶음 제목 (r-new3 s4) */
+.request .rq-kinds { margin: 0 0 4px; max-width: 100%; overflow-x: auto; }
+.request .rq-kinds button { white-space: nowrap; }
+.request .request__group { margin-top: 8px; font-size: 17px; }

@@ -22,6 +22,7 @@ export function ChatShell({
   ans,
   doc,
   docLabel,
+  ban,
 }: {
   title: string;
   closeHref: string;
@@ -33,6 +34,8 @@ export function ChatShell({
   ans: React.ReactNode;
   doc: React.ReactNode;
   docLabel: string;
+  /** 질문 위 띠 (연결 끊김 등) */
+  ban?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -95,6 +98,7 @@ export function ChatShell({
               ) : (
                 <span className="cr-me">{last.a}</span>
               ))}
+            {ban}
             <p className="cr-q" tabIndex={-1} ref={qRef}>{q}</p>
             {hint && <p className="cr-hint">{hint}</p>}
             {body}

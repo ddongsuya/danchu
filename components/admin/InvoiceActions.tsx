@@ -30,10 +30,31 @@ export function InvoiceIssue({ month, label, orgs, due }: { month: string; label
     if (failed) setPartial(`${sentN + failed}곳 중 ${failed}곳에 청구서를 보내지 못했어요.`);
     router.refresh();
   };
+  // 그곳만 다시 보내기 (시안 a-inv part): 같은 요청을 다시 보내면 이미 만든 청구서는 건너뛰고 아직 못 보낸 청구서만 보낸다
+  const retry = async () => {
+    let reply: AdminReply = {};
+    const ok = await confirm({
+      title: "못 보낸 청구서만 다시 보낼까요?",
+      body: "보내면 아직 보내지 못한 청구서만 기관 청구서 이메일로 갑니다.",
+      confirmLabel: "다시 보내기",
+      pendingLabel: "보내는 중",
+      action: async () => { reply = await adminPost("/api/admin/billing/invoices", { month, send: true }, "청구서를 보내지 못했어요. 청구서 상태는 바뀌지 않았어요."); },
+    });
+    if (!ok) return;
+    const failed = typeof reply.failed === "number" ? reply.failed : 0;
+    const sentN = typeof reply.sent === "number" ? reply.sent : 0;
+    setPartial(failed ? `${sentN + failed}곳 중 ${failed}곳에 청구서를 보내지 못했어요.` : "");
+    router.refresh();
+  };
   return (
     <>
       <Button className="b1" onClick={go}>청구서 만들고 보내기</Button>
-      {partial && <p className="note note--err" role="alert" style={{ flexBasis: "100%" }}>{partial}</p>}
+      {partial && (
+        <div className="note note--err adm-part" role="alert" style={{ flexBasis: "100%" }}>
+          <span>{partial}</span>
+          <Button className="b2 bsm" onClick={retry}>그곳만 다시 보내기</Button>
+        </div>
+      )}
     </>
   );
 }

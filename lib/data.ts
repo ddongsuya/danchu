@@ -32,13 +32,15 @@ export type RfqSummary = RfqRow & { joined: number; cap: number | null; submitte
 
 export async function listRequestsForUser(userId: string): Promise<RfqSummary[]> {
   const c = sb();
-  const { data: rows } = await c
+  const { data: rows, error: listError } = await c
     .from("rfq_requests")
     .select("*")
     // 소유는 user_id 로만 본다. 연락 이메일은 바뀌거나 다른 계정이 다시 쓸 수 있다 (미귀속 요청 연결은 claim_rfqs_by_email, 0021)
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(200);
+  // 못 읽으면 빈 목록(= 첫 요청 전)으로 보이지 않게 오류로 (홈 "확인할 요청을 불러오지 못했어요")
+  if (listError) throw new Error(`listRequestsForUser: ${listError.message}`);
   const list = rows ?? [];
   if (!list.length) return [];
   const ids = list.map((r) => r.id);

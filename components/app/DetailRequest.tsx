@@ -141,8 +141,8 @@ export function DetailRequest({
 
   switch (step.k) {
     case "targets": {
-      q = "어느 기관에 상세 견적을 받을까요?";
-      hint = `1차 견적 ${quotes.length}곳 · 최대 ${MAX_DETAIL_TARGETS}곳`;
+      q = "보낼 기관을 골라 주세요.";
+      hint = `1차 견적을 낸 기관 중 ${MAX_DETAIL_TARGETS}곳까지, 이 요청에서 한 번 보낼 수 있어요.`;
       body = (
         <div className="cr-card">
           {quotes.map((c) => (
@@ -187,7 +187,7 @@ export function DetailRequest({
         <div className="cr-card">
           {fieldRows(PROGRESS_FIELDS.map((f) => ({ key: f.id, f })), step)}
           <button type="button" className="cr-r cr-r--btn" onClick={() => fileRef.current?.click()} disabled={files.length >= MAX_FILES}>
-            <b>첨부</b>
+            <span><b>첨부 (선택)</b><small>파일당 20MB 이하, 최대 {MAX_FILES}개</small></span>
             <span className="cr-v">{files.length ? `${files.length}개` : "없음"}</span>
             <Paperclip size={16} className="cr-go" aria-hidden />
           </button>
@@ -302,7 +302,7 @@ export function DetailRequest({
       break;
     }
     case "deadline": {
-      q = "언제까지 2차 회신을 받을까요?";
+      q = "2차 회신 기한을 골라 주세요.";
       hint = "평일 기준";
       const opts = [3, 5, 7].map((n) => ({ n, d: ymd(addBusinessDays(nowSeoul(), n)) }));
       const pick = (d: string, label: string) => { setReplyBy(d); answer("2차 회신 기한", label, { k: "review" }, () => go({ k: "deadline" })); };
@@ -337,7 +337,7 @@ export function DetailRequest({
       );
       body = (
         <div className="cr-card">
-          <p className="cr-hd">기관이 받을 내용</p>
+          <p className="cr-hd">요청 내용</p>
           {row("받는 곳", `${targets.length}곳`, { k: "targets" })}
           {row("1차와 다른 조건", changed.length ? <mark className="cr-now">{changed.length}개</mark> : "없음", { k: "diff" })}
           {row("새로 더한 조건", `${added.filter((a) => a.key !== "budget").length}개`, { k: "substance" })}

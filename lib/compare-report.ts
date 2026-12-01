@@ -84,3 +84,21 @@ export function topCategoryAll(cols: ReportCol[], rows: ReportRow[]): string | n
   const top = [...by.entries()].sort((a, b) => b[1] - a[1])[0];
   return top ? top[0] : null;
 }
+
+/**
+ * 비교 보고서 "전체 일정" 간트 (시안 r-compare-sum). 착수 가능일이 가장 빠른 기관을 0주로 두고,
+ * 기관마다 [시작 주, 기간 주]. 착수 가능일을 안 적은 기관은 0주에서 시작한다. 기간을 안 적은 기관은 막대 없이 null.
+ * 눈금 양 끝: 착수일이 있으면 "2027년 8월" · 끝 달, 없으면 "착수" · "n주".
+ */
+export type GanttRow = { id: string; name: string; from: number; weeks: number | null };
+export function ganttRows(cols: { id: string; name: string; start: string | null; weeks: number | null }[]): { rows: GanttRow[]; span: number; ends: [string, string] } {
+  const DAY = 864e5;
+  const t = (s: string) => Date.parse(`${s.slice(0, 10)}T00:00:00Z`);
+  const starts = cols.map((c) => c.start).filter((s): s is string => !!s && !Number.isNaN(t(s)));
+  const base = starts.length ? Math.min(...starts.map(t)) : null;
+  const rows = cols.map((c) => ({ id: c.id, name: c.name, from: base != null && c.start && !Number.isNaN(t(c.start)) ? Math.round((t(c.start) - base) / (7 * DAY)) : 0, weeks: c.weeks && c.weeks > 0 ? c.weeks : null }));
+  const span = Math.max(1, ...rows.map((r) => r.from + (r.weeks ?? 0)));
+  const ym = (ms: number) => { const d = new Date(ms); return `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월`; };
+  const ends: [string, string] = base != null ? [ym(base), ym(base + span * 7 * DAY)] : ["착수", `${span}주`];
+  return { rows, span, ends };
+}

@@ -7,6 +7,8 @@
  * 가격은 기관이 넣는다. 고르는 목록(lib/price-lists.ts)에 없으면 직접 적는다.
  */
 import { useMemo, useState } from "react";
+import { deferredDelete } from "@/components/cro/deferred-delete";
+import { useLeaveGuard } from "@/components/cro/leave-guard";
 import { CaretDown } from "@phosphor-icons/react";
 import { CAT_FIELDS, PRICE_CATS, PRICE_CAT_LABEL, PRICE_UNIT_LABEL, type PriceCat, type PriceItem, type PriceUnit } from "@/lib/price-book";
 import { PRICE_LISTS, type PickList } from "@/lib/price-lists";
@@ -74,6 +76,12 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
     return c;
   }, [items]);
   const rows = items.filter((i) => i.category === cat);
+  // 단가 입력 칸에 적은 채 화면 안 링크로 나가면 확인 창 (시안 c-prices leave)
+  const editing = form.id ? items.find((x) => x.id === form.id) : null;
+  const formDirty = editing
+    ? form.price !== won(editing.price) || form.memo !== editing.memo || form.unit !== editing.unit || JSON.stringify(form.attrs) !== JSON.stringify(editing.attrs)
+    : !!(form.price || form.memo || Object.values(form.attrs).some(Boolean));
+  useLeaveGuard({ dirty: !readOnly && formDirty, what: "단가표", manual: true });
   const spec = CAT_FIELDS[cat];
   const multiUnit = spec.units.length > 1;
 
@@ -141,7 +149,7 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
       setForm(emptyForm(cat));
       setSheet(false);
       setNote(null);
-      toast("단가표를 저장했어요.");
+      toast("단가표를 저장했어요");
       void refreshLog();
     } catch (e) {
       setErr((e as Error).message);
@@ -149,23 +157,29 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
       setBusy(false);
     }
   }
-  async function archive() {
-    if (!form.id) return;
-    setBusy(true);
+  /** 줄 삭제: 표에서 바로 빼고 토스트에 되돌리기. 토스트가 사라지면 실제로 숨긴다 (시안 c-prices del) */
+  function archive() {
+    const gone = items.find((x) => x.id === form.id);
+    if (!gone) return;
+    const at = items.indexOf(gone);
+    setItems((xs) => xs.filter((x) => x.id !== gone.id));
+    setForm(emptyForm(cat));
+    setSheet(false);
     setErr(null);
-    try {
-      await call("DELETE", "/api/cro/price-book", { id: form.id });
-      const gone = items.find((x) => x.id === form.id);
-      setItems((xs) => xs.filter((x) => x.id !== form.id));
-      setForm(emptyForm(cat));
-      setSheet(false);
-      setNote(gone ? `${gone.name} 숨겼어요.` : null);
-      void refreshLog();
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    setNote(null);
+    const restore = () => setItems((xs) => (xs.some((x) => x.id === gone.id) ? xs : [...xs.slice(0, at), gone, ...xs.slice(at)]));
+    deferredDelete({
+      toast,
+      message: "단가 1줄을 삭제했어요",
+      send: async (keepalive) => {
+        if (local) { localCall("DELETE", { id: gone.id }); return true; }
+        const r = await fetch("/api/cro/price-book", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: gone.id }), keepalive });
+        return r.ok;
+      },
+      onUndo: restore,
+      onDone: () => void refreshLog(),
+      onFail: (afterUndo) => { if (!afterUndo) restore(); toast(afterUndo ? "이미 삭제했어요." : "단가를 삭제하지 못했어요. 단가는 그대로예요.", { tone: "error" }); },
+    });
   }
 
   return (
@@ -248,8 +262,8 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
             {err && <p className="fld__err" role="alert">{err}</p>}
             <div className="pb__acts">
               {form.id && (
-                <button type="button" className="btxt pb__hide" onClick={() => void archive()} disabled={readOnly || busy}>
-                  숨기기
+                <button type="button" className="btxt pb__hide" onClick={archive} disabled={readOnly || busy}>
+                  삭제
                 </button>
               )}
               {(sheet || form.id || Object.values(form.attrs).some(Boolean) || form.price || form.memo) && (
@@ -298,7 +312,8 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
             </div>
           ) : (
             <div className="pb__empty">
-              <b>{PRICE_CAT_LABEL[cat]} 단가 없음</b>
+              <b>이 분류에 단가가 없어요</b>
+              <button type="button" className="b1 bsm" onClick={() => { setForm(emptyForm(cat)); setErr(null); setSheet(true); }} disabled={readOnly}>단가 추가</button>
             </div>
           )}
         </section>
@@ -424,7 +439,7 @@ function MarginCard({ value, onSaved, readOnly, local }: { value: number; onSave
     try {
       if (local) {
         const n = Math.round(Number(draft) * 100) / 100;
-        if (!Number.isFinite(n) || n < 0 || n > 300) throw new Error("관리비·이익은 0~300 사이 숫자로 적어 주세요.");
+        if (!Number.isFinite(n) || n < 0 || n > 300) throw new Error("0~300 사이 숫자만 입력해 주세요.");
         onSaved(n);
         setDraft(String(n));
         setState("idle");
@@ -458,7 +473,12 @@ function MarginCard({ value, onSaved, readOnly, local }: { value: number; onSave
           aria-label="관리비·이익 %"
           style={{ width: `${Math.max(1, draft.length) * 0.62 + 0.2}em` }}
           value={draft}
-          onChange={(e) => setDraft(e.target.value.replace(/[^\d.]/g, "").slice(0, 6))}
+          onChange={(e) => {
+            // 숫자 말고 다른 글자를 넣으면 칸 아래 오류 (시안 c-prices ferr). 값은 숫자만 남긴다
+            if (/[^\d.\s%]/.test(e.target.value)) { setMsg("숫자만 입력해 주세요."); setState("error"); }
+            else if (state === "error") { setMsg(null); setState("idle"); }
+            setDraft(e.target.value.replace(/[^\d.]/g, "").slice(0, 6));
+          }}
           onBlur={() => void save()}
           disabled={readOnly || state === "saving"}
         />

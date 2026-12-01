@@ -1,4 +1,5 @@
 import { requireSession } from "@/lib/auth";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import { dbReady, listOrgMembers, listPendingMembers } from "@/lib/data";
 import { OrgMembers } from "@/components/cro/OrgMembers";
 import { OrgForm } from "@/components/cro/OrgForm";
@@ -24,7 +25,13 @@ const STATUS: Record<string, [string, string]> = {
 export default async function CroOrgPage() {
   const s = await requireSession("cro");
   const org = s.org;
-  const [members, pending] = org && dbReady() ? await Promise.all([listOrgMembers(org.id), listPendingMembers(org.id)]) : [[], []];
+  const [members0, pending] = org && dbReady() ? await Promise.all([listOrgMembers(org.id), listPendingMembers(org.id)]) : [[], []];
+  // 구성원 표의 마지막 접속 (시안 c-set-members). 로그인 기록(auth)에서 읽고, 못 읽으면 "-"
+  const admin = dbReady() ? getSupabaseAdmin() : null;
+  const members = await Promise.all(members0.map(async (m) => {
+    const got = admin ? await admin.auth.admin.getUserById(m.id).catch(() => null) : null;
+    return { ...m, last_seen_at: got?.data?.user?.last_sign_in_at ?? null };
+  }));
   const isOwner = s.profile.org_role === "owner";
   const st = STATUS[org?.status ?? "pending"];
 

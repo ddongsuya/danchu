@@ -928,3 +928,17 @@ export function parseDeal(b: Record<string, unknown>, partial = false): { ok: tr
 }
 /** 단추 안건에서 기관이 고칠 수 없는 칸 (단추가 채움) */
 export const DANCHU_LOCKED = ["rfq_no", "invite_id", "source"] as const;
+
+/** 안건 만들기 시트를 입력한 채 닫을 때 묻는 창 (시안 c-deal-new close) */
+export const DEAL_ASK = { title: "작성 중인 안건을 닫을까요?", body: "입력한 내용은 저장되지 않습니다." };
+
+/**
+ * 가져오지 못한 줄만 CSV 로 (시안 c-import part "실패한 행 내려받기"). 원래 열 그대로에 줄 번호와 이유를 앞에 붙인다.
+ * line 은 엑셀 줄 번호(머리줄이 1)라 rows[line - 2] 가 그 줄이다.
+ */
+export function skippedRowsCsv(header: string[], rows: unknown[][], plan: Pick<ImportPlanRow, "line" | "skip">[]): string {
+  const q = (v: unknown) => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const out = [["엑셀 줄", "이유", ...header].map(q).join(",")];
+  for (const p of plan) if (p.skip) out.push([p.line, p.skip, ...(rows[p.line - 2] ?? [])].map(q).join(","));
+  return out.join("\r\n");
+}

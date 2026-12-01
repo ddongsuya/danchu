@@ -610,3 +610,6 @@
 
 /* 엑셀 가져오기: 실패한 파일 줄 (시안 검토판 c-import~badfile) */
 .cx-badfile { width: min(100%, 460px); text-align: left; }
+
+/* 기록 첨부 한도 안내 (시안 c-log) */
+.cx-files__hint { color: var(--muted); font-weight: 400; }

@@ -31,7 +31,8 @@ export function parsePay(s: string | null | undefined): PayRow[] {
   const text = (s ?? "").trim();
   if (!text) return [];
   const segs = text.split(" · ");
-  const rows = segs.map((seg) => /^(.+?)\s+(\d{1,3})%\s*(.*)$/.exec(seg.trim()));
+  // 한 줄 = "단계 이름 비율% 지급 시점". 쉼표·% 가 더 있는 자유 글("계약 시 50%, 최종 … 50%")은 줄로 읽지 않는다 (예전 입력으로 둔다)
+  const rows = segs.map((seg) => /^([^,%]+?)\s+(\d{1,3})%\s*([^,%]*)$/.exec(seg.trim()));
   if (rows.every(Boolean)) return rows.map((m) => ({ label: m![1].trim(), pct: Number(m![2]), when: m![3].trim() }));
   // 예전 칸: "30 · 40 · 30", "50/50" → payTerms 가 "선급 30% · 중도 40% · 잔금 30%" 로 풀어 준다
   const legacy = payTerms(text);

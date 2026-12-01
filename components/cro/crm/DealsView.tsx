@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CaretDown, Kanban, ListBullets, MagnifyingGlass, Plus, UploadSimple } from "@phosphor-icons/react/dist/ssr";
-import { DEAL_KIND, DEAL_KINDS, STAGES, STAGE_LABEL, isStage, STATUS_LABEL, amountLabel, board, filterDeals, monthClosed, nextLabel, type Stage, closedLabel } from "@/lib/crm-deals";
+import { DEAL_ASK, DEAL_KIND, DEAL_KINDS, STAGES, STAGE_LABEL, isStage, STATUS_LABEL, amountLabel, board, filterDeals, monthClosed, nextLabel, type Stage, closedLabel } from "@/lib/crm-deals";
 import { wonKo, ymdKst } from "@/lib/crm-shape";
 import { quotedWa } from "@/lib/cro-due";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -96,10 +96,13 @@ export function DealsView({ c, q }: { c: CrmCtx; q: DealsQuery }) {
             <Link href={link({ v: "list" })} aria-current={q.v === "list" ? "true" : undefined}><ListBullets size={15} aria-hidden="true" />목록</Link>
           </nav>
           <Link href={paths.import} className="b2 bsm"><UploadSimple size={16} aria-hidden="true" />엑셀 가져오기</Link>
-          <SheetButton className="b1 bsm" title="안건 만들기" label={<><Plus size={16} aria-hidden="true" />안건 만들기</>}><DealForm opts={opts} base={paths.deals} /></SheetButton>
+          <SheetButton className="b1 bsm" title="안건 만들기" askClose={DEAL_ASK} label={<><Plus size={16} aria-hidden="true" />안건 만들기</>}><DealForm opts={opts} base={paths.deals} /></SheetButton>
         </div>
       </header>
 
+      {all.length === 0 ? (
+        <EmptyState kind="first" title="아직 안건이 없어요" action={<SheetButton className="b1 bsm" title="안건 만들기" askClose={DEAL_ASK} label="안건 만들기"><DealForm opts={opts} base={paths.deals} /></SheetButton>} />
+      ) : <>
       <dl className="cx-stats">
         <div><dt>진행 중</dt><dd className="tnum">{open.length}건</dd></div>
         <div><dt>진행 중 금액</dt><dd className="tnum">{wonKo(open.reduce((s, r) => s + (r.deal.amount ?? 0), 0))}</dd></div>
@@ -137,7 +140,10 @@ export function DealsView({ c, q }: { c: CrmCtx; q: DealsQuery }) {
         {q.v === "board" && <span className="cx-count tnum">진행 중 {rows.filter((r) => r.deal.status === "open").length}건</span>}
       </div>
 
-      {q.v === "board" ? (
+      {q.v === "board" && !rows.length ? (
+        q.q ? <EmptyState kind="filtered" title={`${quotedWa(q.q)} 맞는 안건이 없어요`} action={<Link href={link({ q: "" })} className="b2 bsm">검색 지우기</Link>} />
+          : <EmptyState kind="filtered" title="조건에 맞는 안건이 없어요" clearHref={paths.deals} />
+      ) : q.v === "board" ? (
         <>
           <Board cols={cols} />
           <MobileBoard cols={cols} cur={q.st || (cols.find((x) => x.count)?.stage ?? "inquiry")} link={(st) => link({ st })} />
@@ -176,6 +182,7 @@ export function DealsView({ c, q }: { c: CrmCtx; q: DealsQuery }) {
           ) : <EmptyState kind="filtered" title="조건에 맞는 안건이 없어요" clearHref={qs(paths.deals, { v: "list" })} />}
         </>
       )}
+      </>}
     </div>
   );
 }

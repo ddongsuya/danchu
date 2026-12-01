@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useLeaveGuard } from "@/components/cro/leave-guard";
 import { useRouter } from "next/navigation";
 import { Caret } from "@/components/app/ui";
 import { useToast } from "@/components/ui/Toast";
@@ -10,7 +11,7 @@ type P = { name: string; company: string; dept: string; phone: string; orgType: 
 
 /**
  * 담당자 정보 (시안 r-set-company · c-set-profile). 저장하면 토스트, 휴대전화 오류는 칸 바로 아래,
- * 저장하지 않은 내용이 있으면 창을 닫거나 새로 고칠 때 브라우저가 한 번 묻는다.
+ * 저장하지 않은 내용이 있으면 화면 안 링크는 확인 창, 창을 닫거나 새로 고칠 때는 브라우저가 한 번 묻는다.
  */
 export function ProfileForm({ initial, orgTypes, showCompany }: { initial: P; orgTypes: readonly string[]; showCompany: boolean }) {
   const router = useRouter();
@@ -23,12 +24,8 @@ export function ProfileForm({ initial, orgTypes, showCompany }: { initial: P; or
   const set = (k: keyof P) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   const dirty = JSON.stringify(f) !== JSON.stringify(saved);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  // 저장하지 않고 화면 안 링크로 나가면 "저장하지 않고 나갈까요?", 새로고침·탭 닫기는 브라우저 경고 (시안 r-set-company · c-set-profile leave)
+  useLeaveGuard({ dirty, what: "담당자 정보", manual: true });
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();

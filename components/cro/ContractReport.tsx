@@ -13,6 +13,8 @@ export function ContractReport({ awardId, quoteAmount = null }: { awardId: strin
   const [date, setDate] = useState("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  /** 숫자가 아닌 글자를 넣으면 칸 아래 오류 (시안 c-req-won ferr). 값은 마지막 숫자 그대로 둔다 */
+  const [amountErr, setAmountErr] = useState("");
   const [gapReason, setGapReason] = useState<GapReason | "">("");
   const confirm = useConfirm();
   const ok = !!date && /^\d{1,13}$/.test(amount) && gapReady(quoteAmount, amount, gapReason, note);
@@ -56,9 +58,10 @@ export function ContractReport({ awardId, quoteAmount = null }: { awardId: strin
         <div className="fld">
           <label className="fld__lab" htmlFor={`a-${awardId}`}>계약금액 (VAT 별도)<span className="req">*</span></label>
           <div className="numin">
-            <input id={`a-${awardId}`} type="text" inputMode="numeric" value={amount ? Number(amount).toLocaleString("ko-KR") : ""} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, "").slice(0, 13))} placeholder="금액" />
+            <input id={`a-${awardId}`} type="text" inputMode="numeric" value={amount ? Number(amount).toLocaleString("ko-KR") : ""} aria-invalid={!!amountErr || undefined} aria-describedby={amountErr ? `ae-${awardId}` : undefined} onChange={(e) => { if (/[^\d,\s]/.test(e.target.value)) return setAmountErr("금액을 숫자로 입력해 주세요."); setAmountErr(""); setAmount(e.target.value.replace(/[^\d]/g, "").slice(0, 13)); }} placeholder="금액" />
             <span>원</span>
           </div>
+          {amountErr && <p id={`ae-${awardId}`} role="alert" className="fld__err">{amountErr}</p>}
         </div>
       </div>
       <GapReasonField id={`g-${awardId}`} quoteAmount={quoteAmount} amount={amount} reason={gapReason} onReason={setGapReason} />

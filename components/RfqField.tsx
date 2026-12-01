@@ -26,6 +26,8 @@ interface Props extends FieldOpts {
   onChange: (id: string, v: string | string[] | boolean) => void;
   files?: File[];
   onFiles?: (files: File[]) => void;
+  /** 칸 바로 아래 오류 한 줄 (시안 FORM ferr) */
+  error?: string;
 }
 
 export function RfqField({
@@ -39,6 +41,7 @@ export function RfqField({
   autoFocus = false,
   onCommit,
   onEnter,
+  error,
 }: Props) {
   const v = values[id];
   const str = typeof v === "string" ? v : "";
@@ -204,6 +207,7 @@ export function RfqField({
       {field.type === "orgs" && <OrgPicker id={id} values={values} onChange={onChange} />}
 
       {field.help && <p className="field__help" id={`${id}-help`}>{field.help}</p>}
+      {error && <p role="alert" className="field__help field__help--err" id={`${id}-err`}>{error}</p>}
     </div>
   );
 }

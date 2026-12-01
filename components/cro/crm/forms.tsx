@@ -61,26 +61,43 @@ export function Err({ msg }: { msg: string }) {
 // ─── 시트 ───
 const CloseCtx = createContext<() => void>(() => {});
 export const useSheetClose = () => useContext(CloseCtx);
+const DirtyCtx = createContext<(dirty: boolean) => void>(() => {});
+/** 시트 안 폼이 입력한 내용이 있다고 알린다. 시트에 askClose 가 있으면 닫기 전에 묻는다 */
+export function useSheetDirty(dirty: boolean) {
+  const mark = useContext(DirtyCtx);
+  useEffect(() => { mark(dirty); }, [mark, dirty]);
+}
 
-/** 누르면 시트가 열리는 버튼. 시트 안 폼은 저장하면 useSheetClose()로 닫는다 */
-export function SheetButton({ label, title, className = "b2 bsm", children, open: openAtStart = false }: { label: React.ReactNode; title: string; className?: string; children: React.ReactNode; open?: boolean }) {
+/**
+ * 누르면 시트가 열리는 버튼. 시트 안 폼은 저장하면 useSheetClose()로 닫는다 (묻지 않음).
+ * askClose 를 주면 입력한 내용이 있을 때 닫기·Esc·바깥 누르기에 확인 창 (시안 c-deal-new close)
+ */
+export function SheetButton({ label, title, className = "b2 bsm", children, open: openAtStart = false, askClose }: { label: React.ReactNode; title: string; className?: string; children: React.ReactNode; open?: boolean; askClose?: { title: string; body: string } }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const dirty = useRef(false);
+  const confirm = useConfirm();
   const hid = useId();
-  const show = () => { setOpen(true); requestAnimationFrame(() => ref.current?.showModal()); };
+  const show = () => { dirty.current = false; setOpen(true); requestAnimationFrame(() => ref.current?.showModal()); };
   const close = () => { ref.current?.close(); };
+  const tryClose = async () => {
+    if (askClose && dirty.current && !(await confirm({ title: askClose.title, body: askClose.body, confirmLabel: "닫기", cancelLabel: "계속 작성" }))) return;
+    close();
+  };
   useEffect(() => { if (openAtStart) show(); }, [openAtStart]);
   return (
     <>
       <button type="button" className={className} onClick={show}>{label}</button>
       {open && (
-        <dialog ref={ref} className="crm-sheet" aria-labelledby={hid} onClose={() => setOpen(false)} onClick={(e) => { if (e.target === ref.current) close(); }}>
+        <dialog ref={ref} className="crm-sheet" aria-labelledby={hid} onClose={() => setOpen(false)} onCancel={(e) => { if (askClose && dirty.current) { e.preventDefault(); void tryClose(); } }} onClick={(e) => { if (e.target === ref.current) void tryClose(); }}>
           <div className="crm-sheet__in">
             <header className="crm-sheet__hd">
               <h2 id={hid}>{title}</h2>
-              <button type="button" className="crm-x" aria-label="닫기" onClick={close}><X size={20} aria-hidden="true" /></button>
+              <button type="button" className="crm-x" aria-label="닫기" onClick={() => void tryClose()}><X size={20} aria-hidden="true" /></button>
             </header>
-            <CloseCtx.Provider value={close}>{children}</CloseCtx.Provider>
+            <DirtyCtx.Provider value={(d) => { dirty.current = d; }}>
+              <CloseCtx.Provider value={close}>{children}</CloseCtx.Provider>
+            </DirtyCtx.Provider>
           </div>
         </dialog>
       )}
@@ -134,10 +151,12 @@ export function Actions({ busy, label, children }: { busy: boolean; label: strin
 }
 
 // ─── 고객사 ───
-export function CompanyForm({ company, members = [] }: { company?: CrmCompany; members?: Opt[] }) {
+export function CompanyForm({ company, members = [], existing = [], clientsPath = "/cro/clients" }: { company?: CrmCompany; members?: Opt[]; /** 새 고객사: 같은 메일 도메인을 찾을 기존 고객사 (시안 c-client-new dup) */ existing?: { id: string; name: string; domain: string | null }[]; clientsPath?: string }) {
   const close = useSheetClose();
   const router = useRouter();
-  const { busy, err, send } = useSend();
+  const { busy, err, setErr, send } = useSend();
+  const [dup, setDup] = useState<{ id: string; name: string } | null>(null);
+  const [failed, setFailed] = useState(false);
   const [v, setV] = useState({
     name: company?.name ?? "", aliases: (company?.aliases ?? []).join(", "), industry: company?.industry ?? "", biz_no: company?.biz_no ?? "",
     address: company?.address ?? "", website: company?.website ?? "", memo: company?.memo ?? "", email_domain: company?.email_domain ?? "", owner: company?.owner ?? "",
@@ -148,8 +167,16 @@ export function CompanyForm({ company, members = [] }: { company?: CrmCompany; m
     e.preventDefault();
     // 칸 오류는 칸 바로 아래 (시안 검토판 c-client-new~ferr)
     if (!v.name.trim()) { setTried(true); document.getElementById("co-name")?.focus(); return; }
+    // 같은 메일 도메인의 고객사가 있으면 추가 전에 한 번 알린다. "그대로 추가"를 누르면 그대로 만든다
+    const dom = v.email_domain.trim().toLowerCase().replace(/^@/, "");
+    const same = !company && !dup && dom ? existing.find((x) => (x.domain ?? "").toLowerCase() === dom) : undefined;
+    if (same) { setDup({ id: same.id, name: same.name }); return; }
     const r = await send("companies", company ? "PATCH" : "POST", { ...(company ? { id: company.id } : {}), ...v, owner: v.owner || null });
-    if (!r) return;
+    setFailed(!r);
+    if (!r) {
+      if (!company) setErr("고객사를 추가하지 못했어요. 입력한 내용은 그대로 있어요.");
+      return;
+    }
     close();
     if (!company && r.id) router.push(`${location.pathname.replace(/\/$/, "")}/${r.id}`);
   }
@@ -167,7 +194,7 @@ export function CompanyForm({ company, members = [] }: { company?: CrmCompany; m
       <Field label="웹사이트" htmlFor="co-web"><input id="co-web" className="inp" type="url" value={v.website} maxLength={300} placeholder="https://" onChange={(e) => set({ website: e.target.value })} /></Field>
       <Field label="메모" htmlFor="co-memo"><textarea id="co-memo" className="ta" rows={3} value={v.memo} maxLength={4000} onChange={(e) => set({ memo: e.target.value })} /></Field>
       <div className="grid2">
-        <Field label="메일 도메인" htmlFor="co-dom" help="담당자 메일 주소에서 @ 뒤 부분이에요."><input id="co-dom" className="inp" value={v.email_domain} maxLength={120} placeholder="garambio.co.kr" onChange={(e) => set({ email_domain: e.target.value })} /></Field>
+        <Field label="메일 도메인" htmlFor="co-dom" help="담당자 메일 주소에서 @ 뒤 부분이에요."><input id="co-dom" className="inp" value={v.email_domain} maxLength={120} placeholder="garambio.co.kr" onChange={(e) => { set({ email_domain: e.target.value }); setDup(null); }} /></Field>
         {members.length > 0 && (
           <Field label="담당 영업" htmlFor="co-own">
             <Select id="co-own" value={v.owner} onChange={(owner) => set({ owner })}>
@@ -177,8 +204,16 @@ export function CompanyForm({ company, members = [] }: { company?: CrmCompany; m
           </Field>
         )}
       </div>
+      {dup && (
+        <div className="crm-note" role="status">
+          <p>같은 메일 도메인의 고객사가 있어요: {dup.name}</p>
+          <span className="crm-acts">
+            <a className="b2 bsm" href={`${clientsPath}/${dup.id}`}>그 고객사 열기</a>
+          </span>
+        </div>
+      )}
       <Err msg={err} />
-      <Actions busy={busy} label={company ? "고객사 저장" : "고객사 추가"} />
+      <Actions busy={busy} label={company ? "고객사 저장" : dup ? "그대로 추가" : failed ? "다시 추가" : "추가"} />
     </form>
   );
 }

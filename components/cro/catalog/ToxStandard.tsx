@@ -49,7 +49,9 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
   // 기관 표준 설계 · 추가·차감 단가 두 탭 (시안 c-test-std · c-test-rates). 저장은 둘을 함께 한다
   const [tab, setTab] = useState<"design" | "rates">(tab0);
   useLeaveGuard({ dirty, what: "표준 시험", manual: true });
-  const set = (p: Partial<CatalogRow>) => { setD((s) => ({ ...s, ...p })); setDirty(true); setNote(null); };
+  /** 칸 오류: 회복군 마릿수를 적고 회복 기간을 비우면 저장 전에 칸 아래 (시안 c-test-std ferr) */
+  const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
+  const set = (p: Partial<CatalogRow>) => { setD((s) => ({ ...s, ...p })); setDirty(true); setNote(null); if ("recovery_weeks" in p || "recovery_per_sex" in p) setFieldErr({}); };
 
   const groups = standardGroups(d);
   const hasGroups = groups.length > 0;
@@ -81,6 +83,11 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
   const bookUsed = fromBook.length > 0 && list.some(empty);
 
   async function save() {
+    if (d.recovery_per_sex && !d.recovery_weeks) {
+      setTab("design");
+      setFieldErr({ rw: "회복 기간을 입력해 주세요." });
+      return;
+    }
     setBusy(true);
     setErr(null);
     try {
@@ -92,7 +99,7 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
         setD(next);
         setDirty(false);
         setNote(null);
-        toast(tab === "rates" ? "추가·차감 단가를 저장했어요" : "표준 시험을 저장했어요.");
+        toast(tab === "rates" ? "추가·차감 단가를 저장했어요" : "표준 시험을 저장했어요");
         return;
       }
       const same = siblings.map((r) => (r.id === next.id ? next : r));
@@ -102,7 +109,7 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
       if (saved) setD({ ...saved, std_price: priceOf(saved) });
       setDirty(false);
       setNote(null);
-      toast(tab === "rates" ? "추가·차감 단가를 저장했어요" : "표준 시험을 저장했어요.");
+      toast(tab === "rates" ? "추가·차감 단가를 저장했어요" : "표준 시험을 저장했어요");
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -164,7 +171,7 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
               {hasGroups && <span className="ms__mut ms__num">{groups.length}군, {main}마리{rec ? ` + 회복 ${rec}마리` : ""}</span>}
             </div>
             <div className="tx__body">
-              <div className="tx__nums"><DesignFields row={d} onChange={set} k={k} /></div>
+              <div className="tx__nums"><DesignFields row={d} onChange={set} k={k} errors={fieldErr} /></div>
               {hasGroups ? (
                 <div className="ms__tw">
                   <table className="ms__t tx__t">
@@ -215,10 +222,10 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
             <div className="ms__sec"><h2 id="tx-rates">추가·차감 단가</h2><span className="ms__mut">설계와 달라진 만큼 견적서 금액을 맞춰요</span></div>
             <div className="tx__body">
               {list.length > 0 && (
-                <div className="td__rates td__rates--del">
-                  <span aria-hidden="true" /><span className="td__rh" aria-hidden="true">1{list[0]?.unit ?? "마리"}당 추가</span><span className="td__rh" aria-hidden="true">차감</span><span aria-hidden="true" />
+                <div className="td__rates td__rates--del td__rates--wide">
+                  <span className="td__rh" aria-hidden="true">규칙</span><span className="td__rh" aria-hidden="true">종류</span><span className="td__rh" aria-hidden="true">단위</span><span className="td__rh" aria-hidden="true">추가 (원)</span><span className="td__rh" aria-hidden="true">차감 (원)</span><span className="td__rh" aria-hidden="true">견적서 표시명</span><span aria-hidden="true" />
                   {list.map((r) => (
-                    <RateRow key={r.id} r={r} species={d.species} onChange={(p) => setRate(r.id, p)} addHint={hintFor(r)} spHints={spHintsFor(r)}
+                    <RateRow key={r.id} wide r={r} species={d.species} onChange={(p) => setRate(r.id, p)} addHint={hintFor(r)} spHints={spHintsFor(r)}
                       end={!readOnly && !AUTO.has(r.kind) ? <button type="button" className="td__link" aria-label={`${r.label || "규칙"} 삭제`} onClick={() => removeRate(r.id)}>삭제</button> : null} />
                   ))}
                 </div>

@@ -10,7 +10,7 @@ import Link from "next/link";
 import { CalendarBlank, CaretRight, Check, Copy, DotsThree, Handshake, NotePencil, Phone, User, X } from "@phosphor-icons/react";
 import { DEAL_KIND, DEAL_KINDS, LOST_REASONS, STAGES, STAGE_LABEL, WON_REASONS, type Stage, type StageSpan } from "@/lib/crm-deals";
 import { ACT_BODY_MAX, addDaysYmd, todayKst, weekdayKo } from "@/lib/crm-shape";
-import { Err, Field, Select, useSend, useSheetClose, type CrmOpts, type Opt } from "./forms";
+import { Err, Field, Select, useSend, useSheetClose, useSheetDirty, type CrmOpts, type Opt } from "./forms";
 import { FilePicker, uploadCrmFiles } from "./files-ui";
 import { useToast } from "@/components/ui/Toast";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -35,10 +35,14 @@ export function DealForm({ opts, deal, preset = {}, base, locked = false }: {
     title: deal?.title ?? "", company_id: deal?.company_id ?? preset.company_id ?? "", new_company: "", contact_ids: deal?.contact_ids ?? [], amount: deal?.amount != null ? deal.amount.toLocaleString("ko-KR") : "",
     kind: deal?.kind ?? "", stage: "inquiry", expected_on: deal?.expected_on?.slice(0, 7) ?? "", owner: deal?.owner ?? opts.me, substance: deal?.substance ?? "", submit_to: deal?.submit_to ?? "", report_lang: deal?.report_lang ?? "", memo: deal?.memo ?? "",
   }));
-  const set = (p: Partial<DealDraft>) => setV({ ...v, ...p });
+  const set = (p: Partial<DealDraft>) => { setV({ ...v, ...p }); if (p.title !== undefined) setTitleErr(""); };
+  const [titleErr, setTitleErr] = useState("");
+  // 새 안건에 무언가 적었으면 닫기 전에 묻는다 (시안 c-deal-new close)
+  useSheetDirty(!deal && !!(v.title || v.amount || v.kind || v.expected_on));
   const contacts = opts.contacts.filter((c) => c.companyId === v.company_id);
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (!v.title.trim()) return setTitleErr("안건 이름을 입력해 주세요.");
     let company = v.company_id;
     if (!locked && company === "__new") {
       if (!v.new_company.trim()) return setErr("새 고객사 이름을 적어 주세요.");
@@ -52,15 +56,18 @@ export function DealForm({ opts, deal, preset = {}, base, locked = false }: {
       ...(locked ? {} : { company_id: company || null, contact_ids: company === v.company_id ? v.contact_ids : [] }),
     };
     const r = await send("deals", deal ? "PATCH" : "POST", deal ? { id: deal.id, ...body } : { ...body, stage: v.stage });
-    if (!r) return;
+    if (!r) {
+      if (!deal) setErr("안건을 만들지 못했어요. 입력한 내용은 그대로 있어요.");
+      return;
+    }
     close();
     if (!deal) toast("안건을 만들었어요");
     if (!deal && r.id) router.push(`${base}/${r.id}`);
   }
   return (
     <form className="crm-form" onSubmit={save}>
-      <Field label="안건 이름" htmlFor={`${hid}-t`} help="시험 이름과 동물종처럼 다른 안건과 구분되게 적어요.">
-        <input id={`${hid}-t`} className="inp" value={v.title} maxLength={200} required placeholder="예: 13주 반복투여독성 · 랫드" onChange={(e) => set({ title: e.target.value })} />
+      <Field label="안건 이름" htmlFor={`${hid}-t`} help="시험 이름과 동물종처럼 다른 안건과 구분되게 적어요." error={titleErr}>
+        <input id={`${hid}-t`} className="inp" value={v.title} maxLength={200} aria-required="true" aria-invalid={!!titleErr || undefined} placeholder="예: 13주 반복투여독성 · 랫드" onChange={(e) => set({ title: e.target.value })} />
       </Field>
       {locked ? (
         <p className="crm-note">단추 요청에서 온 안건이에요. 고객사와 담당자는 선정되면 단추가 채워요.</p>
@@ -123,7 +130,7 @@ export function DealForm({ opts, deal, preset = {}, base, locked = false }: {
         </>
       )}
       <Err msg={err} />
-      <div className="crm-acts"><button type="submit" className="b1" disabled={busy}>{busy ? "저장 중" : deal ? "안건 저장" : "안건 만들기"}</button></div>
+      <div className="crm-acts"><button type="submit" className="b1" disabled={busy}>{busy ? (deal ? "저장 중" : "만드는 중") : deal ? "안건 저장" : err ? "다시 만들기" : "만들기"}</button></div>
     </form>
   );
 }
@@ -315,13 +322,15 @@ export function Composer({ dealId, companyId, contacts, members, me, compact = f
   const [pickDate, setPickDate] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState<Record<number, number> | undefined>();
+  const [failed, setFailed] = useState(false);
   const router = useRouter();
   useEffect(() => setWho((w) => (contacts.some((c) => c.id === w) ? w : contacts[0]?.id ?? "")), [contacts]);
   const chips = useMemo(() => dueChips(), []);
   const person = contacts.find((c) => c.id === who)?.name ?? "";
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!body.trim()) return setErr(tab === "task" ? "할 일을 적어 주세요." : "내용을 적어 주세요.");
+    if (!body.trim()) return setErr(tab === "task" ? "할 일을 입력해 주세요." : "내용을 입력해 주세요.");
     const base = { deal_id: dealId, company_id: dealId ? null : companyId, contact_id: who || null };
     const attach = tab !== "task" && files.length > 0;
     const r = tab === "task"
@@ -330,12 +339,19 @@ export function Composer({ dealId, companyId, contacts, members, me, compact = f
         ...base, kind: tab, body, attendee_contacts: who ? [who] : [], attendee_members: tab === "meeting" ? [me] : [],
         next_title: nextOn ? nextTitle || (person ? `${person}에게 회신` : "다시 연락하기") : "", next_due: nextOn || null, next_category: "contact",
       }, { refresh: !attach });
-    if (!r) return;
+    setFailed(!r);
+    if (!r) {
+      // 실패한 일만 말하고 입력은 그대로 둔다 (시안 c-log err)
+      setErr(tab === "task" ? "할 일을 추가하지 못했어요. 입력한 내용은 그대로 있어요." : "기록을 남기지 못했어요. 입력한 내용은 그대로 있어요.");
+      return;
+    }
     // 기록이 저장된 뒤 파일을 올린다 (파일이 안 올라가도 기록은 남고, 기록 줄에서 다시 붙일 수 있다)
     if (attach && r.id) {
       setUploading(true);
-      const fails = await uploadCrmFiles(r.id, files);
+      setProgress({});
+      const fails = await uploadCrmFiles(r.id, files, (i, p) => setProgress((o) => ({ ...o, [i]: p })));
       setUploading(false);
+      setProgress(undefined);
       router.refresh();
       if (fails.length) {
         setBody(""); setFiles([]);
@@ -364,7 +380,7 @@ export function Composer({ dealId, companyId, contacts, members, me, compact = f
         <textarea id={`${hid}-b`} className="cx-compose__ta" rows={tab === "meeting" ? (compact ? 10 : 6) : compact ? 6 : 2} value={body} maxLength={ACT_BODY_MAX} autoFocus={autoFocus}
           placeholder={tab === "memo" ? "통화나 미팅에서 나온 이야기를 적어요." : tab === "call" ? "통화에서 나눈 이야기, 정한 것, 남은 질문" : "참석자, 다룬 안건, 정한 것, 다음에 할 것"} onChange={(e) => setBody(e.target.value)} />
       )}
-      {tab !== "task" && <FilePicker files={files} onChange={setFiles} />}
+      {tab !== "task" && <FilePicker files={files} onChange={setFiles} progress={progress} />}
       {(tab !== "memo" || nextOn || pickDate || compact) && (
         <div className="cx-compose__next">
           <span className="fld__lab">{tab === "task" ? "기한" : "다음 할 일"}</span>
@@ -396,7 +412,7 @@ export function Composer({ dealId, companyId, contacts, members, me, compact = f
           </label>
         )}
         {tab === "memo" && !nextOn && !pickDate && !compact && <button type="button" className="cx-mini" onClick={() => setPickDate(true)}><CalendarBlank size={15} aria-hidden="true" />다음 할 일 날짜</button>}
-        <button type="submit" className="b1 bsm" disabled={busy || uploading}>{uploading ? "파일 올리는 중" : busy ? "저장 중" : tab === "task" ? "할 일 추가" : "기록 저장"}</button>
+        <button type="submit" className="b1 bsm" disabled={busy || uploading}>{uploading ? "파일 올리는 중" : busy ? (tab === "task" ? "추가하는 중" : "남기는 중") : tab === "task" ? (failed ? "다시 추가" : "할 일 추가") : failed ? "다시 남기기" : "남기기"}</button>
       </div>
       <Err msg={err} />
     </form>

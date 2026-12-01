@@ -12,12 +12,12 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { hm } from "@/lib/cro-due";
 import { Ban } from "./CroStory";
 
-export type LeaveOpts = { dirty: boolean; what: string; savedAt?: string | number | null; manual?: boolean };
+export type LeaveOpts = { dirty: boolean; what: string; savedAt?: string | number | null; manual?: boolean; /** 저장된 곳을 다르게 알릴 때 (의뢰자 요청서: "… 이 브라우저에 임시 저장되어 있습니다.") */ savedNote?: string; /** 새로고침·탭 닫기 경고만 따로 정할 때. 없으면 dirty */ unloadDirty?: boolean };
 
 /** 확인 창 문구 (테스트용으로 따로) */
-export function leaveCopy({ what, savedAt, manual }: Omit<LeaveOpts, "dirty">): { title: string; body: string; confirmLabel: string } {
+export function leaveCopy({ what, savedAt, manual, savedNote }: Omit<LeaveOpts, "dirty">): { title: string; body: string; confirmLabel: string } {
   if (manual) return { title: "저장하지 않고 나갈까요?", body: "저장하지 않은 내용은 사라집니다.", confirmLabel: "저장하지 않고 나가기" };
-  return { title: `작성 중인 ${what}에서 나갈까요?`, body: savedAt ? `${hm(savedAt)}까지 입력한 내용은 저장되어 있습니다.` : "저장하지 않은 내용은 사라집니다.", confirmLabel: "나가기" };
+  return { title: `작성 중인 ${what}에서 나갈까요?`, body: savedAt ? `${hm(savedAt)}까지 ${savedNote ?? "입력한 내용은 저장되어 있습니다."}` : "저장하지 않은 내용은 사라집니다.", confirmLabel: "나가기" };
 }
 
 export function useLeaveGuard(o: LeaveOpts) {
@@ -26,7 +26,7 @@ export function useLeaveGuard(o: LeaveOpts) {
   const ref = useRef(o);
   useEffect(() => { ref.current = o; });
   useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => { if (ref.current.dirty) { e.preventDefault(); e.returnValue = ""; } };
+    const warn = (e: BeforeUnloadEvent) => { if (ref.current.unloadDirty ?? ref.current.dirty) { e.preventDefault(); e.returnValue = ""; } };
     // 화면 안 링크: 같은 사이트 주소만 막고, 새 탭(⌘·Ctrl·Shift)과 내려받기는 그대로 둔다
     const click = (e: MouseEvent) => {
       if (!ref.current.dirty || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

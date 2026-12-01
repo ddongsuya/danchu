@@ -37,8 +37,13 @@ import { businessDayLabel } from "@/lib/dates";
 import { AttachmentNotice } from "@/components/AttachmentNotice";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { KINDS, isKind, type Kind } from "@/lib/study-kinds";
+import { Ban } from "@/components/cro/CroStory";
+import { useLeaveGuard } from "@/components/cro/leave-guard";
+import { hm } from "@/lib/cro-due";
 
 const KIND_ORDER: Kind[] = ["tox", "pd", "pk", "other"];
+/** 갈래 탭 이름 (홈 칩과 같은 말, 시안 r-new seg) */
+const KIND_SHORT: Record<Kind, string> = { tox: "독성", pd: "효력", pk: "약동학", other: "개별 분석" };
 import "./request.css";
 
 type Contact = {
@@ -62,7 +67,7 @@ const FIELD_LABELS: Record<string, string> = {
   purpose: "의뢰 목적",
   intent: "요청 성격",
   devField: "개발 분야",
-  authority: "자료 제출처",
+  authority: "자료 제출처 (복수 선택)",
   substance: "시험물질명 또는 코드명",
   start: "희망 착수 시기",
   replyBy: "견적 회신 희망일",
@@ -81,6 +86,7 @@ const initial = (): Values => ({ ...DEFAULT_VALUES });
 
 /** 로그인 전 요청서의 임시 저장 자리 */
 const GUEST = "guest";
+const SAVE_FAIL = "임시 저장하지 못했어요. 이 화면을 닫으면 쓴 내용이 사라져요.";
 const EMPTY_CONTACT: GuestContact = { email: "", company: "", name: "", phone: "" };
 
 export function NewRequest({
@@ -113,6 +119,9 @@ export function NewRequest({
   const [saveState, setSaveState] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** 칸 바로 아래 오류 (시안 FORM ferr). 칸을 고치면 그 칸 오류만 지운다 */
+  const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
+  const [savedAt, setSavedAt] = useState<number | null>(null);
   const [pendingNo, setPendingNo] = useState<string>();
   const [preset, setPreset] = useState("");
   const [undo, setUndo] = useState<Values | null>(null);
@@ -173,28 +182,33 @@ export function NewRequest({
       ...(guest ? { contact: guestContact, pendingToken } : {}),
       updatedAt: new Date().toISOString(),
     });
-    setSaveState(
-      ok
-        ? "이 브라우저에 임시 저장됨"
-        : "임시 저장하지 못했어요. 이 화면을 닫으면 쓴 내용이 사라져요.",
-    );
+    const now = Date.now();
+    if (ok) setSavedAt(now);
+    setSaveState(ok ? `임시 저장 ${hm(now)}` : SAVE_FAIL);
   }, [userId, ready, phase, step, values, files, missingFiles, pendingNo, kind, guest, guestContact, pendingToken]);
   useEffect(() => {
     if (phase === "edit") title.current?.focus();
   }, [phase, step]);
-  useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => {
-      if (busy || saveState.startsWith("임시 저장하지")) {
-        e.preventDefault();
-        e.returnValue = "";
-      }
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [busy, saveState]);
+  const saveFailed = saveState === SAVE_FAIL;
+  const typed = (Array.isArray(values.categories) && values.categories.length > 0) || !!values.substance;
+  // 화면 안 링크로 나갈 때 확인 창 (시안 r-new · r-new2 · r-new4 leave). 새로고침·탭 닫기는 이 브라우저에 임시 저장돼 있어 보내는 중이거나 저장 실패일 때만 막는다
+  useLeaveGuard({
+    dirty: (phase === "edit" || phase === "chat") && typed && !pendingNo,
+    unloadDirty: busy || saveFailed,
+    what: "요청서",
+    savedAt: saveFailed ? null : savedAt,
+    savedNote: phase === "chat" ? "답한 내용은 이 브라우저에 임시 저장되어 있습니다." : "쓴 내용은 이 브라우저에 임시 저장되어 있습니다.",
+  });
   const set = (id: string, value: string | string[] | boolean) => {
     setValues((old) => ({ ...old, [id]: value }));
     setError("");
+    setFieldErr((old) => (old[id] ? Object.fromEntries(Object.entries(old).filter(([k]) => k !== id)) : old));
+  };
+  /** 칸 오류를 걸고 첫 오류 칸으로 옮긴다 */
+  const showFieldErr = (errs: Record<string, string>) => {
+    setFieldErr(errs);
+    const first = Object.keys(errs)[0];
+    if (first) requestAnimationFrame(() => document.getElementById(`${first}-err`)?.scrollIntoView({ block: "center" }));
   };
   const cats = (
     Array.isArray(values.categories) ? values.categories : []
@@ -203,8 +217,10 @@ export function NewRequest({
   // 효력·약동학·개별 분석은 설계 입력이 요청서의 본문이라 기존 단계를 그대로 쓴다
   const quick = (!kind || kind === "tox") && !pendingNo && step === 0;
   const toChat = () => {
-    if (!cats.length) return setError("시험 항목을 하나 이상 골라 주세요.");
-    if (!values.purpose) return setError("의뢰 목적을 골라 주세요.");
+    const errs: Record<string, string> = {};
+    if (!cats.length) errs.categories = "시험 항목을 하나 이상 골라 주세요.";
+    if (!values.purpose) errs.purpose = "의뢰 목적을 골라 주세요.";
+    if (Object.keys(errs).length) return showFieldErr(errs);
     setValues((old) => ({ ...old, intent: old.intent || "비교 견적" }));
     setError("");
     setPhase("chat");
@@ -212,6 +228,7 @@ export function NewRequest({
   const go = (n: number) => {
     setStep(n);
     setError("");
+    setFieldErr({});
     window.scrollTo(0, 0);
   };
   const editSection = (n: number) => {
@@ -310,6 +327,7 @@ export function NewRequest({
       }}
       values={values}
       onChange={set}
+      error={fieldErr[id]}
       files={files}
       onFiles={(next) => {
         setFiles(next);
@@ -325,8 +343,7 @@ export function NewRequest({
       const f = wiz.fields.find((f) => f.id === id)!;
       if (id === "categories" && kind) {
         const keep = cats.filter((c) => !KINDS[kind].cats.includes(c as Cat));
-        const help = kind === "tox" ? f.help || wiz.sub : "다른 갈래의 시험은 첫 화면에서 따로 요청해요.";
-        return field({ ...f, help, options: [...KINDS[kind].cats, ...keep] });
+        return field({ ...f, help: undefined, options: [...KINDS[kind].cats, ...keep] });
       }
       // 공개 범위는 시안 질문 그대로 (r-new3). 안내 문장은 화면 위 한 줄에 있다
       if (id === "confid") return field({ ...f, label: "CDA가 필요한가요?" });
@@ -416,14 +433,14 @@ export function NewRequest({
       }
       if (failed.length)
         throw new Error(
-          `요청서 ${no}를 저장했어요. 올리지 못한 첨부: ${failed.join(", ")}. 다시 올리거나, 빠진 첨부 없이 참여 안내를 보낼 수 있어요.`,
+          `요청서 ${no}를 접수했어요. 첨부 ${failed.length}개를 올리지 못했어요: ${failed.join(", ")}. 다시 올리거나 지금 있는 첨부로 참여 안내를 보낼 수 있어요.`,
         );
       await finish(no);
     } catch (e) {
       setError(
         e instanceof Error
           ? e.message
-          : "처리하지 못했어요. 다시 시도해 주세요.",
+          : "요청서를 접수하지 못했어요. 잠시 후 다시 보내 주세요.",
       );
     } finally {
       setBusy(false);
@@ -573,7 +590,7 @@ export function NewRequest({
             <button onClick={() => setPhase("advisor")}>
               <b>필요한 시험 찾아보기</b>
               <span>
-                개발 상황을 고르면 해당하는 가이드라인 기준을 보여요.
+                개발 상황을 고르면 해당하는 가이드라인 기준을 보여 줘요.
               </span>
             </button>
             <button onClick={() => start("tox")}>
@@ -593,7 +610,8 @@ export function NewRequest({
           onSubmit={submit}
           busy={busy}
           error={error}
-          saveState={saveState.startsWith("이 브라우저") ? "임시 저장됨" : saveState}
+          saveState={saveFailed ? "" : saveState}
+          saveFailed={saveFailed ? SAVE_FAIL : undefined}
           closeHref={guest ? "/request" : "/app"}
           preview={preview}
         />
@@ -608,9 +626,29 @@ export function NewRequest({
           닫기
         </Link>
         <span role="status" className="fld__help">
-          {saveState}
+          {saveFailed ? "" : saveState}
         </span>
       </div>
+      {saveFailed && <Ban tone="bad">{SAVE_FAIL}</Ban>}
+      {kind && !pendingNo && (
+        <div className="seg rq-kinds" role="group" aria-label="시험 종류">
+          {KIND_ORDER.map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={k === kind}
+              disabled={busy}
+              onClick={async () => {
+                if (k === kind) return;
+                if (typed && !(await confirm({ title: "쓰던 요청서를 지울까요?", body: "이 브라우저에 임시 저장된 요청서가 지워집니다. 이미 접수한 요청서는 지워지지 않습니다.", confirmLabel: "지우고 새로 쓰기", danger: true }))) return;
+                start(k);
+              }}
+            >
+              {KIND_SHORT[k]}
+            </button>
+          ))}
+        </div>
+      )}
       {!quick && <nav className="request__steps" aria-label="견적 요청 작성 단계">
         {STEPS.map((s, i) => (
           <button
@@ -626,7 +664,7 @@ export function NewRequest({
         ))}
       </nav>}
       <h1 ref={title} tabIndex={-1}>
-        {quick ? "시험 고르기" : STEPS[step]}
+        {quick ? "시험 고르기" : step === 3 ? "이대로 보낼까요?" : STEPS[step]}
       </h1>
       <p className="request__lead">
         {step === 0
@@ -638,11 +676,9 @@ export function NewRequest({
               : ""}
       </p>
       {pendingNo && (
-        <div className="note note--tint">
-          요청서 {pendingNo}를 저장했어요. 첨부가 모두 올라가면 기관에
-          참여 안내를 보내요.{" "}
-          <Link href={`/app/r/${pendingNo}`}>저장된 요청 보기</Link>
-        </div>
+        <Ban action={<Link className="b2 bsm" href={`/app/r/${pendingNo}`}>요청 보기</Link>}>
+          요청서 {pendingNo}를 접수했어요. 첨부가 모두 올라가면 참여 안내를 보내요.
+        </Ban>
       )}
       <fieldset disabled={busy || !!pendingNo} className="request__fieldset">
         {step === 0 && (
@@ -657,14 +693,14 @@ export function NewRequest({
                     className="btxt"
                     onClick={() => setPhase("advisor")}
                   >
-                    시험 선택 도움받기
+                    필요한 시험 찾아보기
                   </button>
                 )}
               </div>
               {baseFields(["categories"])}
               {(!kind || kind === "tox") && (
               <details className="request__details">
-                <summary>시험 구성으로 한 번에 선택</summary>
+                <summary>시험 구성 고르기</summary>
                 <label className="fld">
                   <span>시험 구성</span>
                   <select
@@ -732,7 +768,7 @@ export function NewRequest({
               </section>
             )}
             <section className="request__section">
-              <h2>{quick ? "의뢰 목적" : "물질과 의뢰 목적"}</h2>
+              <h2>{quick ? "의뢰 개요" : "물질과 의뢰 개요"}</h2>
               <div className="request__fields">
                 {baseFields(quick ? ["purpose", "devField", "authority"] : ["substance", "purpose", "intent", "devField", "authority"])}
               </div>
@@ -832,6 +868,7 @@ export function NewRequest({
                 )}
               </section>
             )}
+            <h2 className="request__group">요청 내용</h2>
             {[0, 1, 2].map((section) => {
               const ids =
                 section === 0
@@ -855,7 +892,7 @@ export function NewRequest({
                       type="button"
                       onClick={() => editSection(section)}
                     >
-                      수정
+                      고치기
                     </button>
                   </div>
                   <dl className="request__summary">
@@ -926,7 +963,7 @@ export function NewRequest({
                 className="btxt"
                 onClick={() => editSection(2)}
               >
-                첨부 수정
+                첨부 고치기
               </button>
             </section>
             {checks.length > 0 && (
@@ -1013,20 +1050,23 @@ export function NewRequest({
         )}
         {quick ? (
           <button className="b1" disabled={busy} onClick={toChat}>
-            다음: 받을 곳과 기한
+            다음
           </button>
         ) : step < 3 ? (
           <button
             className="b1"
             disabled={busy}
             onClick={() => {
+              // 1단계는 시험물질명이 있어야 넘어간다 (시안 r-new2 ferr). 나머지 필수 칸은 보내기 전에 다시 본다
+              if (step === 0 && !String(values.substance || "").trim()) return showFieldErr({ substance: "시험물질명이나 코드명을 입력해 주세요." });
+              if (step === 0 && !cats.length) return showFieldErr({ categories: "시험 항목을 하나 이상 골라 주세요." });
               if (editingReview) {
                 setEditingReview(false);
                 go(3);
               } else go(step + 1);
             }}
           >
-            {editingReview ? "수정 완료" : "다음"}
+            {editingReview ? "고치기 완료" : "다음"}
           </button>
         ) : (
           <button
@@ -1045,7 +1085,7 @@ export function NewRequest({
         )}
         {step === 3 && pendingNo && !preview && (
           <button className="b2" disabled={busy} onClick={sendWithoutFailed}>
-            빠진 첨부 없이 보내기
+            지금 첨부로 보내기
           </button>
         )}
       </div>

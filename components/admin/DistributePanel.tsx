@@ -13,7 +13,8 @@ type Sent = { sent?: number; mailed?: number; skipped?: string[]; blocked?: stri
 /**
  * 참여 안내 (0023, 시안 검토판 a-r-dist). 승인된 기관을 표에서 포함/포함 안 함으로 고르고 "고른 기관에만 보내기"를 누르면 확인창이 보낸다.
  * 안내만 만든다. 참여는 기관이 링크에서 직접 눌러야 하고, 운영자는 대신 참여할 수 없다.
- * 이미 안내한 기관은 "안내함 날짜 · 열람"으로 보이고 다시 고를 수 없다 (다시 보내기는 회신 현황의 메일 재발송).
+ * 이미 안내한 기관은 "안내함 날짜 · 열람"으로 보이고 다시 고를 수 없다 (같은 기관에 두 번 안내하지 않는 규칙, lib/distribute. 다시 보내기는 회신 현황의 메일 재발송).
+ * 일부 실패(연락처 없음·저장 실패)한 기관은 안내가 만들어지지 않아 띠의 "그곳만 다시 보내기"로 그 기관에만 다시 보낸다.
  */
 export function DistributePanel({ no, categories, defaultReplyBy, replyByLocked = false, nomineesOnly = false, orgs, today, autoDistribute: initialAuto }: { no: string; categories: string[]; defaultReplyBy: string; replyByLocked?: boolean; nomineesOnly?: boolean; orgs: Org[]; today: string; autoDistribute: boolean }) {
   const router = useRouter();
@@ -32,15 +33,18 @@ export function DistributePanel({ no, categories, defaultReplyBy, replyByLocked 
   const [busy, setBusy] = useState(false);
   const [pickErr, setPickErr] = useState("");
   const [partial, setPartial] = useState("");
+  /** 일부 실패한 기관 id. 띠의 "그곳만 다시 보내기"가 이 기관들에만 다시 보낸다 (시안 a-r-dist part) */
+  const [failedIds, setFailedIds] = useState<string[]>([]);
   const shown = orgs.filter((o) => showAll || match(o) || o.invited);
 
-  const send = async () => {
+  const send = async (ids: string[] = picked) => {
     if (busy) return;
-    if (!picked.length) { setPickErr("보낼 기관을 하나 이상 골라 주세요."); return; }
+    if (!ids.length) { setPickErr("보낼 기관을 하나 이상 골라 주세요."); return; }
     if (!replyBy || past || overrideMissing) return;
     setPickErr("");
     setPartial("");
-    const names = orgs.filter((o) => picked.includes(o.id)).map((o) => o.name);
+    setFailedIds([]);
+    const names = orgs.filter((o) => ids.includes(o.id)).map((o) => o.name);
     let result: Sent = {};
     setBusy(true);
     const ok = await confirm({
@@ -49,7 +53,7 @@ export function DistributePanel({ no, categories, defaultReplyBy, replyByLocked 
       confirmLabel: "안내 보내기",
       pendingLabel: "보내는 중",
       action: async () => {
-        result = (await adminPost(`/api/admin/rfqs/${no}/distribute`, { orgIds: picked, replyBy, autoDistribute: !keepManual, ...(nomineesOnly ? { overrideNomineesOnly: sponsorAsked, overrideReason: reason.trim() } : {}) }, "참여 안내를 보내지 못했어요. 다시 보내 주세요.")) as Sent;
+        result = (await adminPost(`/api/admin/rfqs/${no}/distribute`, { orgIds: ids, replyBy, autoDistribute: !keepManual, ...(nomineesOnly ? { overrideNomineesOnly: sponsorAsked, overrideReason: reason.trim() } : {}) }, "참여 안내를 보내지 못했어요. 다시 보내 주세요.")) as Sent;
       },
     });
     setBusy(false);
@@ -57,7 +61,10 @@ export function DistributePanel({ no, categories, defaultReplyBy, replyByLocked 
     // 일부 실패: 연락처가 없어 못 보낸 곳만 이름으로 알린다 (시안 a-r-dist~part)
     const skipped = result.skipped ?? [];
     if (result.blocked) setPartial(result.blocked);
-    else if (skipped.length) setPartial(`${names.length}곳 중 ${skipped.length}곳에 보내지 못했어요: ${skipped.join(", ")}`);
+    else if (skipped.length) {
+      setPartial(`${names.length}곳 중 ${skipped.length}곳에 보내지 못했어요: ${skipped.join(", ")}`);
+      setFailedIds(orgs.filter((o) => ids.includes(o.id) && skipped.includes(o.name)).map((o) => o.id));
+    }
     setPicked([]);
     setSponsorAsked(false);
     setReason("");
@@ -67,7 +74,12 @@ export function DistributePanel({ no, categories, defaultReplyBy, replyByLocked 
   return (
     <section className="adm-sec stack" style={{ gap: 12 }} aria-labelledby="dist-h">
       <div className="adm-sec__head"><h2 id="dist-h">참여 안내{nomineesOnly && <span className="pill pill--warn" style={{ marginLeft: 8 }}>지명 기관에만 안내</span>}</h2></div>
-      {partial && <div className="note note--err" role="alert">{partial}</div>}
+      {partial && (
+        <div className="note note--err adm-part" role="alert">
+          <span>{partial}</span>
+          {failedIds.length > 0 && <button type="button" className="b2 bsm" disabled={busy} onClick={() => void send(failedIds)}>그곳만 다시 보내기</button>}
+        </div>
+      )}
       {nomineesOnly && <p className="note note--warn" style={{ fontSize: 13 }}>의뢰자가 지명 기관에만 안내를 고른 요청이에요. 의뢰자가 요청한 경우에만 보내고 아래에 요청 내용을 남겨요.</p>}
       {orgs.length === 0 && <p className="note note--warn">승인된 기관이 없어요.</p>}
       {shown.length > 0 && (
@@ -111,7 +123,7 @@ export function DistributePanel({ no, categories, defaultReplyBy, replyByLocked 
             <input id="replyBy" className="inp" type="date" value={replyBy} onChange={(e) => setReplyBy(e.target.value)} />
           )}
         </div>
-        <button type="button" className="b1" disabled={!replyBy || busy || past || overrideMissing} onClick={send}>고른 기관에만 보내기</button>
+        <button type="button" className="b1" disabled={!replyBy || busy || past || overrideMissing} onClick={() => void send()}>고른 기관에만 보내기</button>
       </div>
       {nomineesOnly && (
         <div className="stack" style={{ gap: 8 }}>

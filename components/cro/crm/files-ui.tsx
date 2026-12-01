@@ -73,13 +73,13 @@ async function post(body: Record<string, unknown>, method = "POST"): Promise<{ o
 }
 
 /** 기록 하나에 파일 여러 개를 차례로 올린다. 실패한 파일 이름과 이유를 돌려준다 */
-export async function uploadCrmFiles(activityId: string, files: File[]): Promise<string[]> {
+export async function uploadCrmFiles(activityId: string, files: File[], onProgress?: (index: number, pct: number) => void): Promise<string[]> {
   const fails: string[] = [];
-  for (const f of files) {
+  for (const [i, f] of files.entries()) {
     const meta = { activity_id: activityId, name: f.name, size: f.size, type: f.type };
     const t = await post(meta);
     if (!t.ok || !t.path || !t.signedUrl) { fails.push(`${f.name}: ${t.error ?? "올리지 못했어요."}`); continue; }
-    if (!(await uploadToSigned({ name: t.name ?? f.name, path: t.path, signedUrl: t.signedUrl }, f))) { fails.push(`${f.name}: 올리는 중에 끊겼어요.`); continue; }
+    if (!(await uploadToSigned({ name: t.name ?? f.name, path: t.path, signedUrl: t.signedUrl }, f, onProgress && ((p) => onProgress(i, p))))) { fails.push(`${f.name}: 올리는 중에 끊겼어요.`); continue; }
     const a = await post({ ...meta, action: "attach", path: t.path });
     if (!a.ok) fails.push(`${f.name}: ${a.error ?? "붙이지 못했어요."}`);
   }
@@ -87,7 +87,7 @@ export async function uploadCrmFiles(activityId: string, files: File[]): Promise
 }
 
 /** 파일 고르기 + 고른 목록 (기록 남기기 폼). 저장 전에는 고르기만 한다 */
-export function FilePicker({ files, onChange, max = CRM_FILES_PER_ACTIVITY }: { files: File[]; onChange: (f: File[]) => void; max?: number }) {
+export function FilePicker({ files, onChange, max = CRM_FILES_PER_ACTIVITY, progress }: { files: File[]; onChange: (f: File[]) => void; max?: number; /** 올리는 중이면 파일 줄마다 % (시안 c-log rec) */ progress?: Record<number, number> }) {
   const hid = useId();
   const [err, setErr] = useState("");
   function add(list: FileList | null) {
@@ -108,15 +108,21 @@ export function FilePicker({ files, onChange, max = CRM_FILES_PER_ACTIVITY }: { 
               <FileIcon f={{ name: f.name, type: f.type }} />
               <span className="cx-files__n">{f.name}</span>
               {isAudioFile({ name: f.name, type: f.type }) && <span className="cx-chip">녹음 파일</span>}
-              <span className="cx-files__s tnum">{sizeLabel(f.size)}</span>
-              <button type="button" className="cx-icon" aria-label={`${f.name} 빼기`} onClick={() => onChange(files.filter((_, j) => j !== i))}><X size={14} aria-hidden="true" /></button>
+              {progress?.[i] !== undefined ? (
+                <span className="cx-files__s tnum" role="status">{progress[i] >= 100 ? "올림" : `${progress[i]}%`}</span>
+              ) : (
+                <>
+                  <span className="cx-files__s tnum">{sizeLabel(f.size)}</span>
+                  <button type="button" className="cx-icon" aria-label={`${f.name} 빼기`} onClick={() => onChange(files.filter((_, j) => j !== i))}><X size={14} aria-hidden="true" /></button>
+                </>
+              )}
             </li>
           ))}
         </ul>
       )}
       {files.length < max && (
         <label className="cx-mini cx-files__add" htmlFor={hid}>
-          <Paperclip size={15} aria-hidden="true" />파일 첨부
+          <Paperclip size={15} aria-hidden="true" />파일 첨부 <span className="cx-files__hint">(녹음 파일 포함) · 파일당 50MB, 최대 {max}개</span>
           <input id={hid} type="file" multiple accept={CRM_FILE_ACCEPT} className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
         </label>
       )}

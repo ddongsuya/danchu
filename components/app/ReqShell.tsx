@@ -62,6 +62,8 @@ const atLabel = (s?: string) => (s ? new Date(s.length === 10 ? s + "T00:00:00+0
  * 요청 검색 창 (시안 r-search). Ctrl K(맥은 Cmd K)나 사이드바의 "요청 검색"으로 연다. 요청 번호 · 시험 이름 · 시험물질로 찾는다.
  * 키보드로 여는 창이라 움직임 없이 바로 뜬다. ↑↓ 로 고르고 Enter 로 연다.
  */
+const SEARCH_WAIT_MS = 200;
+
 function ReqSearch({ items }: { items: ReqThread[] }) {
   const ref = useRef<HTMLDialogElement>(null);
   const router = useRouter();
@@ -69,11 +71,19 @@ function ReqSearch({ items }: { items: ReqThread[] }) {
   const [sel, setSel] = useState(0);
   // 사이드바(휴대폰에서는 가려진 서랍) 밖, 셸(.pt) 바로 아래에 그린다. 서버 화면에는 없다
   const host = useSyncExternalStore(noop, () => document.querySelector(".pt") ?? document.body, () => null);
-  const { open, done } = searchThreads(items, q);
-  const flat = [...open, ...done];
+  // 입력을 멈추고 0.2초 뒤 찾는다. 그동안 결과 자리만 뼈대 (시안 r-search load)
+  const [found, setFound] = useState("");
+  useEffect(() => {
+    if (q === found) return;
+    const t = window.setTimeout(() => setFound(q), SEARCH_WAIT_MS);
+    return () => window.clearTimeout(t);
+  }, [q, found]);
+  const searching = q !== found;
+  const { open, done } = searchThreads(items, found);
+  const flat = searching ? [] : [...open, ...done];
 
   useEffect(() => {
-    const show = () => { setQ(""); setSel(0); if (!ref.current?.open) ref.current?.showModal(); };
+    const show = () => { setQ(""); setFound(""); setSel(0); if (!ref.current?.open) ref.current?.showModal(); };
     const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); show(); } };
     // 사이드바 "요청 검색"(/app?q=) 링크는 창을 연다 (주소로 직접 오면 예전처럼 목록 검색)
     const onClick = (e: MouseEvent) => { const a = (e.target as Element | null)?.closest?.('a[href="/app?q="]'); if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); show(); } };
@@ -108,10 +118,14 @@ function ReqSearch({ items }: { items: ReqThread[] }) {
         />
         <button type="button" className="rq-srch__x" aria-label="검색 닫기" onClick={() => ref.current?.close()}><X size={18} aria-hidden="true" /></button>
       </div>
-      <div className="rq-srch__r">
-        {flat.length === 0 ? (
+      <div className="rq-srch__r" aria-busy={searching || undefined}>
+        {searching ? (
+          <div className="rq-srch__sk" role="status" aria-label="찾는 중">
+            {[0, 1, 2].map((i) => <span key={i} className="skel__bar rq-srch__skr" />)}
+          </div>
+        ) : flat.length === 0 ? (
           q ? (
-            <div className="rq-srch__none"><b>&apos;{q}&apos;와 맞는 요청이 없어요</b><button type="button" className="b2 bsm" onClick={() => setQ("")}>검색 지우기</button></div>
+            <div className="rq-srch__none"><b>&apos;{q}&apos;와 맞는 요청이 없어요</b><button type="button" className="b2 bsm" onClick={() => { setQ(""); setFound(""); }}>검색 지우기</button></div>
           ) : (
             <div className="rq-srch__none"><b>아직 요청이 없어요</b></div>
           )

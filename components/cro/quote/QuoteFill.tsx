@@ -3,6 +3,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { saveStatus } from "@/lib/cro-due";
 import { OfflineBan, useLeaveGuard, useOnline } from "@/components/cro/leave-guard";
+import { PayScheduleField } from "@/components/cro/PayScheduleField";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Plus, X } from "@phosphor-icons/react";
@@ -182,7 +184,7 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
           <span className="qf__t">{head.title}</span>
           <span role="status" className="qf__sv" data-s={saved}>{readOnly ? "읽기 전용" : saveStatus(saved, savedAt)}</span>
           <span className="qf__sp" />
-          {head.id && <Link className="qf__lk qf__pc" href={`/cro/docs/${head.id}`}>문서에서 직접 고치기</Link>}
+          {head.id && <Link className="qf__lk qf__pc" href={`/cro/docs/${head.id}`}>문서에서 고치기</Link>}
           <button type="button" className="b2 bsm" onClick={back}>이전</button>
         </header>
         {offBan}
@@ -361,9 +363,9 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
           <div><span>부가세 (10%)</span><span className="tnum">{n(totals.vat)}</span></div>
         </div>
         <div className="qf__acts">
-          <Link className="b2" href={`/cro/docs/${head.id}/print`}>PDF 받기</Link>
-          <a className="b2" href={`/api/cro/docs/${head.id}/xlsx`}>엑셀 받기</a>
-          <Link className="qf__lk" href={`/cro/docs/${head.id}`}>문서에서 직접 고치기</Link>
+          <Link className="b2" href={`/cro/docs/${head.id}/print`}>PDF 내려받기</Link>
+          <a className="b2" href={`/api/cro/docs/${head.id}/xlsx`}>엑셀 내려받기</a>
+          <Link className="qf__lk" href={`/cro/docs/${head.id}`}>문서에서 고치기</Link>
         </div>
       </>
     );
@@ -372,7 +374,7 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
   const ix = ORDER.indexOf(step);
   const showBack = ix > 0 && !(step === "client" && !isNew);
   const primary = step === "review"
-    ? replyHref ? <Link className="b1" href={replyHref}>회신에 붙이기</Link> : <Link className="b1" href="/cro/docs">견적서 목록으로</Link>
+    ? replyHref ? <Link className="b1" href={replyHref}>회신에 첨부</Link> : <Link className="b1" href="/cro/docs">견적서 목록으로</Link>
     : <button type="button" className="b1" disabled={!canNext} onClick={next}>{nextLabel}</button>;
   const savedLabel = readOnly ? "읽기 전용" : isNew ? "시험을 고르면 저장돼요" : saveStatus(saved, savedAt);
   const curIdx = cur ? data.tests.findIndex((t) => t.uid === cur.uid) : -1;
@@ -388,7 +390,7 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
         <span className="qf__t">{isNew ? "새 견적서" : head.title}</span>
         <span role="status" className="qf__sv" data-s={saved}>{savedLabel}</span>
         <span className="qf__sp" />
-        {head.id && <Link className="qf__lk qf__pc" href={`/cro/docs/${head.id}`}>문서에서 직접 고치기</Link>}
+        {head.id && <Link className="qf__lk qf__pc" href={`/cro/docs/${head.id}`}>문서에서 고치기</Link>}
         <button type="button" className="qf__lk qf__m" aria-pressed={peek} onClick={() => setPeek((v) => !v)}>{peek ? "질문으로" : "미리보기"}</button>
       </header>
       {offBan}
@@ -544,6 +546,13 @@ function DetailQ({ t, readOnly, set }: { t: DocTest; readOnly: boolean; set: (p:
   const total1 = mainAnimals(t.groups) + recoveryAnimals(t.groups);
   const recStd = recoveryAnimals(t.std.groups);
   const ch = t.std.choices;
+  const confirm = useConfirm();
+  const groupsChanged = JSON.stringify(t.groups) !== JSON.stringify(t.std.groups);
+  // 군 구성·동물 수를 기관 표준으로 되돌리기 전에 한 번 묻는다 (시안 c-doc-tox rv)
+  const revert = async () => {
+    if (await confirm({ title: "기관 표준으로 되돌릴까요?", body: "되돌리면 이 견적에서 바꾼 군 구성과 동물 수가 기관 표준 값으로 바뀝니다.", confirmLabel: "되돌리기" }))
+      set((x) => ({ ...x, groups: x.std.groups.map((g) => ({ ...g })) }));
+  };
 
   return (
     <>
@@ -580,6 +589,7 @@ function DetailQ({ t, readOnly, set }: { t: DocTest; readOnly: boolean; set: (p:
               set((x) => ({ ...x, groups: [...x.groups, { id: uid("g"), label: `G${x.groups.length + 1} 시험군`, dose: "", m: per, f: per, rm: 0, rf: 0 }] }));
             }}><Plus size={14} aria-hidden="true" /> 투여군 추가</button>
           )}
+          {!readOnly && groupsChanged && t.std.groups.length > 0 && <button type="button" className="qf__lk qf__self" onClick={revert}>기관 표준으로 되돌리기</button>}
         </div>
       )}
 
@@ -656,8 +666,8 @@ function TermsQ({ head, data, setH, setDoc, readOnly }: { head: DocHead; data: D
         {head.validUntil && <span className="qf__help tnum">{head.validUntil}까지</span>}
       </div>
       <div className="qf__q">
-        <label className="qf__lab" htmlFor="qf-pay">결제 조건</label>
-        <input id="qf-pay" className="inp" value={data.terms.pay} maxLength={300} placeholder="예: 계약 시 50%, 최종 보고서 제출 시 50%" disabled={readOnly} onChange={(e) => setDoc({ terms: { ...data.terms, pay: e.target.value } })} />
+        {/* 지급 조건 줄 (시안 c-doc-new pay): 회신 화면과 같은 칸. 합계가 100%가 아니면 칸 아래 오류 */}
+        <PayScheduleField value={data.terms.pay} disabled={readOnly} onChange={(pay) => setDoc({ terms: { ...data.terms, pay } })} />
       </div>
       <div className="qf__grid2">
         <div className="qf__q">

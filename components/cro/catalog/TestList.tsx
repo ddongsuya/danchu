@@ -197,7 +197,7 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
 
         {groups.length === 0 ? (
           // 첫 사용 · 검색 0건 · 분류 0건을 나눈다 (시안 검토판 c-catalog~first · ~zero · ~fz)
-          !rows.length ? <EmptyState title="아직 시험 목록이 없어요" />
+          !rows.length ? <EmptyState title="아직 시험 목록이 없어요" action={<button type="button" className="b1 bsm" onClick={() => setView({ kind: "pick" })} disabled={readOnly}>시험 추가</button>} />
             : q.trim() ? <EmptyState kind="filtered" title={`'${q.trim()}'와 맞는 시험이 없어요`} action={<button type="button" className="b2 bsm" onClick={() => setQ("")}>검색 지우기</button>} />
               : <EmptyState kind="filtered" title={`${cat} 시험이 없어요`} action={<button type="button" className="b2 bsm" onClick={() => setCat("")}>필터 지우기</button>} />
         ) : groups.map((g) => (
@@ -351,14 +351,15 @@ export function Money({ id, label, value, onChange, unit = "원", help, big }: {
     </div>
   );
 }
-export function Int({ id, label, value, onChange, unit, max, placeholder }: { id: string; label: string; value: number | null; onChange: (v: number | null) => void; unit: string; max: number; placeholder?: string }) {
+export function Int({ id, label, value, onChange, unit, max, placeholder, error }: { id: string; label: string; value: number | null; onChange: (v: number | null) => void; unit: string; max: number; placeholder?: string; error?: string }) {
   return (
     <div className="fld">
       <label className="fld__lab" htmlFor={id}>{label}</label>
       <div className="numin">
-        <input id={id} type="text" inputMode="numeric" autoComplete="off" placeholder={placeholder} value={value != null ? String(value) : ""} onChange={(e) => { const v = digits(e.target.value, String(max).length); onChange(v ? Math.min(max, Number(v)) : null); }} />
+        <input id={id} type="text" inputMode="numeric" autoComplete="off" aria-invalid={!!error || undefined} aria-describedby={error ? `${id}-err` : undefined} placeholder={placeholder} value={value != null ? String(value) : ""} onChange={(e) => { const v = digits(e.target.value, String(max).length); onChange(v ? Math.min(max, Number(v)) : null); }} />
         <span>{unit}</span>
       </div>
+      {error && <p className="fld__err" id={`${id}-err`} role="alert">{error}</p>}
     </div>
   );
 }
@@ -482,13 +483,13 @@ export function MethodField({ id, row, onChange, chips }: { id: string; row: Cat
   );
 }
 
-export function DesignFields({ row, onChange, k }: { row: CatalogRow; onChange: (p: Partial<CatalogRow>) => void; k: string }) {
+export function DesignFields({ row, onChange, k, errors = {} }: { row: CatalogRow; onChange: (p: Partial<CatalogRow>) => void; k: string; /** 칸 오류 (회복 기간 rw 등) */ errors?: Record<string, string> }) {
   return (
     <div className="tf__grid">
       <Int id={`${k}-gc`} label="대조군" value={row.groups_ctrl} onChange={(v) => onChange({ groups_ctrl: v })} unit="군" max={20} />
       <Int id={`${k}-gt`} label="시험군" value={row.groups_test} onChange={(v) => onChange({ groups_test: v })} unit="군" max={20} />
       <Int id={`${k}-ps`} label="군당 마릿수 (암수 각)" value={row.per_sex} onChange={(v) => onChange({ per_sex: v })} unit="마리" max={200} />
-      <Int id={`${k}-rw`} label="회복 기간" value={row.recovery_weeks} onChange={(v) => onChange({ recovery_weeks: v })} unit="주" max={52} placeholder="없음" />
+      <Int id={`${k}-rw`} label="회복 기간" value={row.recovery_weeks} onChange={(v) => onChange({ recovery_weeks: v })} unit="주" max={52} placeholder="없음" error={errors.rw} />
       <Int id={`${k}-rp`} label="회복군 마릿수 (암수 각)" value={row.recovery_per_sex} onChange={(v) => onChange({ recovery_per_sex: v })} unit="마리" max={100} />
       <div className="fld">
         <label className="fld__lab" htmlFor={`${k}-dosing`}>투여 기간·횟수</label>
@@ -739,7 +740,10 @@ function Drawer({ row, rates, readOnly, onClose, onSave, onRemove }: {
   );
 }
 
-export function RateRow({ r, species, onChange, addHint, spHints, end }: { r: Rate; species: string[]; onChange: (p: Partial<Rate>) => void; /** 빈 추가 단가 칸에 보일 값 (예: 단가표 단가) */ addHint?: string; /** 동물종 줄의 빈 추가 단가 칸에 보일 값 */ spHints?: Record<string, string>; /** 넷째 칸 (표준 시험 추가·차감 단가의 삭제). 주면 동물종 줄에도 빈 칸을 둔다 */ end?: React.ReactNode }) {
+/** 규칙 종류 이름 (시안 c-test-rates 종류 칸) */
+const RATE_KIND_LABEL: Record<Rate["kind"], string> = { animal: "동물 수", recovery: "회복군", group: "투여군", qty: "수량", flat: "평가항목" };
+
+export function RateRow({ r, species, onChange, addHint, spHints, end, wide = false }: { r: Rate; species: string[]; onChange: (p: Partial<Rate>) => void; /** 종류 · 단위 · 견적서 표시명 칸도 보인다 (표준 시험 추가·차감 단가 표) */ wide?: boolean; /** 빈 추가 단가 칸에 보일 값 (예: 단가표 단가) */ addHint?: string; /** 동물종 줄의 빈 추가 단가 칸에 보일 값 */ spHints?: Record<string, string>; /** 넷째 칸 (표준 시험 추가·차감 단가의 삭제). 주면 동물종 줄에도 빈 칸을 둔다 */ end?: React.ReactNode }) {
   const auto = r.kind === "animal" || r.kind === "recovery" || r.kind === "group";
   const name = r.kind === "animal" ? "본시험 동물" : r.kind === "recovery" ? "회복군 동물" : r.kind === "group" ? "투여군" : r.label;
   const others = auto ? species.slice(1) : [];
@@ -753,15 +757,20 @@ export function RateRow({ r, species, onChange, addHint, spHints, end }: { r: Ra
   const fmtW = (v: number | null | undefined) => (v != null ? v.toLocaleString("ko-KR") : "");
   return (
     <>
-      {auto ? <span className="td__rl">{name} <small>1{r.unit}{others.length ? ` · ${species[0]}` : ""}</small></span> : <input className="inp" value={r.label} placeholder={r.kind === "qty" ? "수량 항목 (예: TK 채혈 시점)" : "항목 이름 (예: 추가 장기 조직병리)"} aria-label="추가 항목 이름" onChange={(e) => onChange({ label: e.target.value.slice(0, 60), shown: e.target.value.slice(0, 60) })} />}
+      {auto ? <span className="td__rl">{name} <small>1{r.unit}{others.length ? ` · ${species[0]}` : ""}</small></span> : <input className="inp" value={r.label} placeholder={r.kind === "qty" ? "수량 항목 (예: TK 채혈 시점)" : "항목 이름 (예: 추가 장기 조직병리)"} aria-label="추가 항목 이름" onChange={(e) => onChange({ label: e.target.value.slice(0, 60), ...(wide ? {} : { shown: e.target.value.slice(0, 60) }) })} />}
+      {wide && <span className="td__kind"><span className="pill">{RATE_KIND_LABEL[r.kind]}</span></span>}
+      {wide && (auto ? <span className="td__unit">{r.unit}</span> : <input className="inp td__unit" value={r.unit} maxLength={10} aria-label={`${name || "항목"} 단위`} onChange={(e) => onChange({ unit: e.target.value.slice(0, 10) })} />)}
       <div className="numin"><input type="text" inputMode="numeric" aria-label={`${name || "항목"} 추가 단가`} placeholder={addHint} value={r.add != null ? r.add.toLocaleString("ko-KR") : ""} onChange={(e) => { const v = digits(e.target.value, 12); onChange({ add: v ? Number(v) : null }); }} /><span>원</span></div>
       <div className="numin"><input type="text" inputMode="numeric" aria-label={`${name || "항목"} 차감 단가`} placeholder={fmtW(r.add) || "추가와 같음"} value={r.deduct != null ? r.deduct.toLocaleString("ko-KR") : ""} onChange={(e) => { const v = digits(e.target.value, 12); onChange({ deduct: v ? Number(v) : null }); }} /><span>원</span></div>
+      {wide && <input className="inp" value={r.shown} maxLength={60} placeholder={name} aria-label={`${name || "항목"} 견적서 표시명`} onChange={(e) => onChange({ shown: e.target.value.slice(0, 60) })} />}
       {end !== undefined && <span className="td__end">{end}</span>}
       {others.map((sp) => (
         <Fragment key={sp}>
           <span className="td__rl td__rl--sp">{sp}</span>
+          {wide && <><span /><span /></>}
           <div className="numin"><input type="text" inputMode="numeric" aria-label={`${sp} ${name} 추가 단가`} placeholder={spHints?.[sp] || fmtW(r.add) || "대표와 같음"} value={fmtW(r.bySpecies?.[sp]?.add)} onChange={(e) => setSp(sp, "add", e.target.value)} /><span>원</span></div>
           <div className="numin"><input type="text" inputMode="numeric" aria-label={`${sp} ${name} 차감 단가`} placeholder={fmtW(r.bySpecies?.[sp]?.add) || fmtW(r.deduct) || fmtW(r.add) || "추가와 같음"} value={fmtW(r.bySpecies?.[sp]?.deduct)} onChange={(e) => setSp(sp, "deduct", e.target.value)} /><span>원</span></div>
+          {wide && <span />}
           {end !== undefined && <span className="td__end" />}
         </Fragment>
       ))}

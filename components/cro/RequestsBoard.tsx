@@ -147,7 +147,7 @@ function Chip({ label, value, opts, base, q, k }: { label: string; value: string
   );
 }
 
-export function RequestsBoard({ items, awards, query, paths, companyOf, today, base = "/cro/requests" }: { items: PipeItem[]; awards: AwardLite[]; query: BoardQuery; paths: CroPaths; companyOf: Record<string, string>; today: string; base?: string }) {
+export function RequestsBoard({ items, awards, query, paths, companyOf, today, base = "/cro/requests", attach, quota }: { items: PipeItem[]; awards: AwardLite[]; query: BoardQuery; paths: CroPaths; companyOf: Record<string, string>; today: string; base?: string; /** 초대 id → 첨부 개수 */ attach?: Record<string, number>; /** 무료 요금제 이번 달 견적 (시안 c-req-free). 한도가 없는 요금제·시범 운영 중에는 없음 */ quota?: { used: number; limit: number } }) {
   const counts: Record<Tab, number> = { all: items.length, new: 0, draft: 0, sent: 0, won: 0 };
   for (const x of items) if (x.tab !== "other") counts[x.tab]++;
   const tabs = TABS.filter((t) => t !== "won" || counts.won > 0 || query.tab === "won");
@@ -190,7 +190,7 @@ export function RequestsBoard({ items, awards, query, paths, companyOf, today, b
             <SortMenu base={base} q={query} />
             <span className="bd-n tnum">{shown.length}건</span>
           </div>
-          {query.tab === "sent" ? <SentView items={shown} query={query} base={base} /> : <MainView items={shown} query={query} base={base} paths={paths} companyOf={companyOf} today={today} />}
+          {query.tab === "sent" ? <SentView items={shown} query={query} base={base} /> : <MainView items={shown} query={query} base={base} paths={paths} companyOf={companyOf} today={today} attach={attach} quota={quota} />}
         </>
       )}
     </div>
@@ -210,7 +210,7 @@ function DueCell({ item, today }: { item: PipeItem; today: string }) {
   return d.today ? <b className="bd-due--today">{d.text}</b> : <>{d.text}</>;
 }
 
-function MainView({ items, query, base, paths, companyOf, today }: { items: PipeItem[]; query: BoardQuery; base: string; paths: CroPaths; companyOf: Record<string, string>; today: string }) {
+function MainView({ items, query, base, paths, companyOf, today, attach, quota }: { items: PipeItem[]; query: BoardQuery; base: string; paths: CroPaths; companyOf: Record<string, string>; today: string; attach?: Record<string, number>; quota?: { used: number; limit: number } }) {
   if (!items.length) return <Empty base={base} query={query} />;
   const active = items.find((x) => x.id === query.sel) ?? items[0];
   return (
@@ -245,12 +245,12 @@ function MainView({ items, query, base, paths, companyOf, today }: { items: Pipe
           ))}
         </ul>
       </div>
-      <Detail item={active} paths={paths} companyOf={companyOf} today={today} />
+      <Detail item={active} paths={paths} companyOf={companyOf} today={today} files={attach?.[active.id]} quota={quota} />
     </div>
   );
 }
 
-function Detail({ item, paths, companyOf, today }: { item: PipeItem; paths: CroPaths; companyOf: Record<string, string>; today: string }) {
+function Detail({ item, paths, companyOf, today, files, quota }: { item: PipeItem; paths: CroPaths; companyOf: Record<string, string>; today: string; files?: number; quota?: { used: number; limit: number } }) {
   const due = replyDueLabel(item.replyBy, today);
   const dd = due.today ? "오늘 마감" : item.replyBy >= today ? due.text.split(" · ")[1] : "";
   const props: [string, React.ReactNode][] = [
@@ -268,6 +268,7 @@ function Detail({ item, paths, companyOf, today }: { item: PipeItem; paths: CroP
     ...(item.replyBy ? ([["회신 기한", `${md(item.replyBy)}${dd && item.tab !== "sent" && item.tab !== "other" ? ` (${dd})` : ""}`]] as [string, string][]) : []),
     ...item.money.filter(([k]) => k !== "회신 기한"),
     ["다음 할 일", item.next],
+    ...(files === undefined ? [] : ([["첨부", files ? (item.tab === "new" ? `${files}건 · 참여 뒤 열람` : `${files}건`) : "없음"]] as [string, string][])),
   ];
   return (
     <aside className="bd-r" aria-labelledby="bd-title">
@@ -280,6 +281,15 @@ function Detail({ item, paths, companyOf, today }: { item: PipeItem; paths: CroP
           <div key={k}><dt>{k}</dt><dd className="tnum">{v}</dd></div>
         ))}
       </dl>
+      {quota && (
+        <section className="bd-quota" aria-labelledby="bd-quota">
+          <h3 id="bd-quota">이번 달 견적</h3>
+          <dl className="bd-pr">
+            <div><dt>5,000만 원 미만 견적</dt><dd className="tnum">{quota.used} / {quota.limit}건</dd></div>
+          </dl>
+          <p className="bd-cap">무료 요금제는 5,000만 원 미만 견적을 한 달 {quota.limit}건까지 낼 수 있어요.</p>
+        </section>
+      )}
       <div className="bd-acts">
         {item.action?.href === `/cro/r/${item.id}` ? (
           <Link href={item.action.href} className={item.tab === "new" ? "b1" : "b2"}>{item.action.label}</Link>

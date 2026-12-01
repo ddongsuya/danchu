@@ -7,6 +7,7 @@ import { CaretRight, PencilSimple } from "@phosphor-icons/react";
 import { DETAIL_STATUS_LABEL, revisedTotal, type DetailLine, type DetailReplyItem, type DetailStatus } from "@/lib/detail-quote";
 import { md, won } from "@/lib/format";
 import { ChatShell, Composer, Opt, type Said } from "@/components/ChatShell";
+import { OfflineBan, useLeaveGuard, useOnline } from "./leave-guard";
 import "./layout-request.css";
 
 /**
@@ -85,6 +86,9 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
       return { ...e, [seq]: { ...base, ...p } };
     });
   const nameOf = (seq: number) => items.find((i) => i.seq === seq)?.name ?? "";
+  // 2차 회신은 보낼 때 한 번에 저장한다(자동 저장 없음). 답하다 나가면 확인 창, 연결이 끊기면 위에 띠 (시안 c-detail2 leave · off)
+  useLeaveGuard({ dirty: open && step.k !== "done" && (said.length > 0 || edited.length > 0), what: "2차 회신" });
+  const online = useOnline();
 
   // 2차 회신은 한 번이라 보내기 전에 확인 창에서 결과를 알리고, 창 안에서 보낸다 (시안 검토판 c-detail2~send · ~keep · q-detail~keep)
   const confirm = useConfirm();
@@ -310,7 +314,7 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
     case "done": {
       const sent = view.status === "sent";
       q = sent && (view.expired || view.closed)
-        ? view.closed ? "이 요청의 2차 회신이 닫혔어요" : "2차 회신 기한이 지났어요"
+        ? view.closed ? "이 요청의 2차 회신이 닫혔어요" : `2차 회신 기한 ${md(view.replyBy)}이 지나 고칠 수 없어요`
         : step.mode === "revise" ? "2차 견적을 보냈어요" : step.mode === "keep" ? "1차 견적 그대로 보냈어요" : "2차 견적을 내지 않았어요";
       hint = sent && (view.expired || view.closed) ? "1차 견적은 비교 보고서에 그대로 유지" : step.mode === "revise" ? `${won(total)} · 1차 ${won(view.first.total)}` : "";
       ans = <Link href={backHref} className="cr-o cr-o--pri">요청으로 돌아가기</Link>;
@@ -374,5 +378,5 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
     </article>
   );
 
-  return <ChatShell title="2차 견적 회신" closeHref={backHref} prog={prog} said={step.k === "done" ? [] : said} q={q} hint={hint} body={body} ans={ans} doc={doc} docLabel="2차 견적" />;
+  return <ChatShell title="2차 견적 회신" closeHref={backHref} prog={prog} said={step.k === "done" ? [] : said} q={q} hint={hint} body={body} ans={ans} doc={doc} docLabel="2차 견적" ban={!online && open && step.k !== "done" ? <OfflineBan onRetry={() => router.refresh()} /> : undefined} />;
 }

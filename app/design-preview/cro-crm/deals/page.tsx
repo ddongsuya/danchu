@@ -9,5 +9,8 @@ export const metadata: Metadata = { title: "안건 검토 · 단추", robots: { 
 
 export default async function CrmDealsPreview({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   if (!previewEnabled()) notFound();
-  return <Frame><DealsView c={previewCtx()} q={parseDealsQuery(await searchParams)} /></Frame>;
+  const sp = await searchParams;
+  const c = previewCtx();
+  // ?empty=1 : 첫 사용 (안건 0건, 시안 c-deals first)
+  return <Frame><DealsView c={sp.empty === "1" ? { ...c, data: { ...c.data, deals: [] } } : c} q={parseDealsQuery(sp)} /></Frame>;
 }

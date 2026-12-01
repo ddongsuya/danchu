@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CaretRight, EnvelopeSimple, MagnifyingGlass, PencilSimple, Phone, Plus, UploadSimple } from "@phosphor-icons/react/dist/ssr";
-import { COMPANY_FILTERS, STAGE_LABEL, amountLabel, buildTimeline, byDay, companyRows, filterCompanies, nextLabel, type CompanyFilter, type Stage, closedLabel } from "@/lib/crm-deals";
+import { DEAL_ASK, COMPANY_FILTERS, STAGE_LABEL, amountLabel, buildTimeline, byDay, companyRows, filterCompanies, nextLabel, type CompanyFilter, type Stage, closedLabel } from "@/lib/crm-deals";
 import { CONTACT_ROLE, agoLabel, duplicatePairs, mdW, personLabel, todayKst, wonKo, ymdKst } from "@/lib/crm-shape";
 import { buildQuoteFunnel, contactStats, forContact, quoteRows } from "@/lib/crm-analysis";
 import { quotedWa } from "@/lib/cro-due";
@@ -29,6 +29,7 @@ export function CompaniesView({ c, q }: { c: CrmCtx; q: CompaniesQuery }) {
   const name = new Map(data.companies.map((x) => [x.id, x.name]));
   const dups = duplicatePairs(data.companies).slice(0, 3);
   const members = data.members.map((m) => ({ id: m.id, name: m.name }));
+  const existing = data.companies.map((x) => ({ id: x.id, name: x.name, domain: x.email_domain }));
   const count = (f: CompanyFilter) => filterCompanies(all, f, "").length;
   // 고객사별 보낸 견적 · 수주 · 계약 (시안 c-clients). 셈은 분석 화면과 같다 (기간 없이 전체)
   const funnel = buildQuoteFunnel({ deals: data.deals, history: data.history, quotes: data.quotes, danchu: c.danchu, from: "0000-01-01", to: "9999-12-31" });
@@ -42,7 +43,7 @@ export function CompaniesView({ c, q }: { c: CrmCtx; q: CompaniesQuery }) {
         </div>
         <div className="cx-ph__acts">
           <Link href={paths.import} className="b2 bsm"><UploadSimple size={16} aria-hidden="true" />엑셀 가져오기</Link>
-          <SheetButton className="b1 bsm" title="고객사 추가" label={<><Plus size={16} aria-hidden="true" />고객사 추가</>}><CompanyForm members={members} /></SheetButton>
+          <SheetButton className="b1 bsm" title="고객사 추가" label={<><Plus size={16} aria-hidden="true" />고객사 추가</>}><CompanyForm members={members} existing={existing} clientsPath={paths.clients} /></SheetButton>
         </div>
       </header>
       {dups.length > 0 && (
@@ -92,7 +93,7 @@ export function CompaniesView({ c, q }: { c: CrmCtx; q: CompaniesQuery }) {
           ? <EmptyState kind="filtered" title={`${quotedWa(q.q)} 맞는 고객사가 없어요`} action={<Link href={qs(paths.clients, { f: q.f === "all" ? null : q.f })} className="b2 bsm">검색 지우기</Link>} />
           : <EmptyState kind="filtered" title="조건에 맞는 고객사가 없어요" clearHref={paths.clients} />
       ) : (
-        <EmptyState kind="first" title="아직 고객사가 없어요" action={<SheetButton className="b1 bsm" title="고객사 추가" label="고객사 추가"><CompanyForm members={members} /></SheetButton>} />
+        <EmptyState kind="first" title="아직 고객사가 없어요" action={<SheetButton className="b1 bsm" title="고객사 추가" label="고객사 추가"><CompanyForm members={members} existing={existing} clientsPath={paths.clients} /></SheetButton>} />
       )}
     </div>
   );
@@ -155,7 +156,7 @@ export function CompanyView({ c, id, t, p, v }: { c: CrmCtx; id: string; t?: str
             <CompanyForm company={co} members={members} />
             <div className="cx-del"><CompanyDelete id={co.id} back={paths.clients} /></div>
           </SheetButton>
-          <SheetButton className="b1 bsm" title="안건 만들기" label={<><Plus size={16} aria-hidden="true" />안건 만들기</>}><DealForm opts={opts} base={paths.deals} preset={{ company_id: co.id }} /></SheetButton>
+          <SheetButton className="b1 bsm" title="안건 만들기" askClose={DEAL_ASK} label={<><Plus size={16} aria-hidden="true" />안건 만들기</>}><DealForm opts={opts} base={paths.deals} preset={{ company_id: co.id }} /></SheetButton>
         </div>
       </header>
 
@@ -297,8 +298,11 @@ export function CompanyView({ c, id, t, p, v }: { c: CrmCtx; id: string; t?: str
             <h2 id="co-qt">보낸 견적과 결과</h2>
             <span className="cx-grp__end tnum">{qRows.length}건 · 선정 {qRows.filter((r) => r.result.tone === "won").length} · 실패 {qRows.filter((r) => r.result.tone === "lost").length}</span>
           </div>
-          <QuoteTable rows={qRows} people={people} personHref={contactHref} deals={new Map(coDeals.map((d) => [d.id, [d.title, `${paths.deals}/${d.id}`]]))}
-            empty={<>이 고객사에 보낸 견적서가 없어요</>} />
+          {qRows.length ? (
+            <QuoteTable rows={qRows} people={people} personHref={contactHref} deals={new Map(coDeals.map((d) => [d.id, [d.title, `${paths.deals}/${d.id}`]]))} empty={null} />
+          ) : (
+            <EmptyState kind="first" title="이 고객사에 보낸 견적서가 없어요" action={<Link href={paths.newDoc} className="b1 bsm">새 견적서</Link>} />
+          )}
         </section>
       )}
 
