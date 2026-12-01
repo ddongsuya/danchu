@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { MagnifyingGlass, Plus } from "@phosphor-icons/react/dist/ssr";
-import { DEAL_KINDS, STAGES, STAGE_LABEL, isStage, STATUS_LABEL, amountLabel, board, filterDeals, nextLabel, type Stage, closedLabel } from "@/lib/crm-deals";
-import { buildQuoteFunnel } from "@/lib/crm-analysis";
+import { DEAL_KINDS, STAGES, STAGE_LABEL, isStage, amountLabel, board, filterDeals, nextLabel, type Stage, closedLabel } from "@/lib/crm-deals";
+import { buildQuoteFunnel, quoteRows } from "@/lib/crm-analysis";
 import { periodRange } from "./ReportsView";
 import { wonKo, ymdKst } from "@/lib/crm-shape";
 import { SheetButton } from "./forms";
@@ -79,7 +79,13 @@ export function DealsView({ c, q }: { c: CrmCtx; q: DealsQuery }) {
     })),
   }));
   const listRows = rows.filter((r) => q.s === "all" || r.deal.status === q.s).sort((x, y) => (y.deal.closed_at ?? y.deal.updated_at).localeCompare(x.deal.closed_at ?? x.deal.updated_at));
-  const mem = new Map(data.members.map((m) => [m.id, m.name]));
+  // 목록의 보낸 견적 (시안 v7 c-deals-list): 안건마다 가장 최근 차수. 보냈으면 "2차 · 11-25", 아직이면 "견적서 번호 · 작성 중"
+  const lastQuote = new Map<string, string>();
+  if (q.v !== "board") {
+    for (const r of quoteRows({ quotes: data.quotes, deals: data.deals, history: data.history, danchu: c.danchu, docs: paths.docs })) {
+      if (r.dealId && !lastQuote.has(r.dealId)) lastQuote.set(r.dealId, r.sentAt ? [r.version, ymdKst(r.sentAt).slice(5)].filter(Boolean).join(" · ") : `${r.docNo} · 작성 중`);
+    }
+  }
   return (
     <div className="cx cx-ds">
       <header className="cx-ph">
@@ -102,12 +108,12 @@ export function DealsView({ c, q }: { c: CrmCtx; q: DealsQuery }) {
         </div>
       </header>
 
-      <dl className="cx-stats">
+      {q.v === "board" && <dl className="cx-stats">
         <div><dt>보낸 견적 (최근 3개월)</dt><dd className="tnum">{fun.sent}건</dd></div>
         <div><dt>선정</dt><dd className="tnum">{fun.selected}건{pct(fun.selectRate)}</dd></div>
         <div><dt>계약</dt><dd className="tnum">{fun.contracted}건{pct(fun.overallRate)}</dd></div>
         <div><dt>진행 중 금액</dt><dd className="tnum">{wonKo(open.reduce((s, r) => s + (r.deal.amount ?? 0), 0))}</dd></div>
-      </dl>
+      </dl>}
 
       {/* 거르기 (시안 v7 c-deals): 진행 중 · 단추 요청 · 직접 받은 문의 · 다음 할 일 없음 · 실패 · 계약. 실패·계약은 목록으로 */}
       <div className="cx-filters">
@@ -129,23 +135,18 @@ export function DealsView({ c, q }: { c: CrmCtx; q: DealsQuery }) {
         </>
       ) : (
         <>
-          <nav className="cx-tabs2" aria-label="상태">
-            {(["open", "won", "lost", "all"] as const).map((s) => (
-              <Link key={s} href={link({ s })} aria-current={q.s === s ? "page" : undefined}>{s === "all" ? "전체" : STATUS_LABEL[s]} <span className="tnum">{s === "all" ? rows.length : rows.filter((r) => r.deal.status === s).length}</span></Link>
-            ))}
-          </nav>
           {listRows.length ? (
             <div className="cx-tablewrap">
               <table className="cx-table">
-                <thead><tr><th>안건</th><th>고객사</th><th>단계</th><th>다음 할 일</th><th>담당 영업</th><th className="r">금액</th><th className="r">머문 날</th></tr></thead>
+                <thead><tr><th>안건</th><th>고객사 · 담당자</th><th>단계</th><th>보낸 견적</th><th>다음 할 일</th><th className="r">금액</th><th className="r">머문 날</th></tr></thead>
                 <tbody>
                   {listRows.map((r) => (
                     <tr key={r.deal.id}>
                       <td><Link href={`${paths.deals}/${r.deal.id}`} className="cx-tlink">{r.deal.title}</Link>{r.danchuNo && <small className="cx-muted"> · 단추 {r.danchuNo}</small>}</td>
-                      <td>{r.company ?? <span className="cx-muted">{r.danchuNo ? "선정 뒤 보여요" : "-"}</span>}</td>
+                      <td>{r.company ? [r.company, r.contact].filter(Boolean).join(" · ") : <span className="cx-muted">{r.danchuNo ? "선정 뒤 보여요" : "-"}</span>}</td>
                       <td>{r.deal.status === "open" ? <span className="cx-st">{STAGE_LABEL[r.deal.stage as Stage]}</span> : <span className={`cx-st cx-st--${r.deal.status}`}>{closedLabel(r.deal)}</span>}</td>
+                      <td className="tnum">{lastQuote.get(r.deal.id) ?? <span className="cx-muted">-</span>}</td>
                       <td>{r.deal.status === "open" ? (r.flag?.label === "다음 할 일 없음" ? <span className="cx-flag cx-flag--warn">다음 할 일 없음</span> : nextLabel(r.next, now) || "-") : <span className="cx-muted tnum">{r.deal.closed_at ? ymdKst(r.deal.closed_at) : ""}</span>}</td>
-                      <td>{r.deal.owner ? mem.get(r.deal.owner) ?? "-" : "-"}</td>
                       <td className="r tnum">{amountLabel(r.deal.status === "won" ? r.deal.won_amount ?? r.deal.amount : r.deal.amount)}</td>
                       <td className="r tnum">{r.deal.status === "open" ? `${r.days}일` : "-"}</td>
                     </tr>
