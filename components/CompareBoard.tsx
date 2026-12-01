@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { md } from "@/lib/format";
 import { useToast } from "@/components/ui/Toast";
 import { DETAIL_STATUS_LABEL } from "@/lib/detail-quote";
+import { eulReul } from "@/lib/josa";
 import {
-  SORTS, condRows, itemOf, pickCols, readBoardUrl, second, short, sortCols, togglePick, testDiffers, testIncludes, totalOf, weeksOf, writeBoardUrl,
+  FAIL, SORTS, condRows, itemOf, pickCols, readBoardUrl, second, short, sortCols, togglePick, testDiffers, testIncludes, totalOf, weeksOf, writeBoardUrl,
   type BoardUrl, type CompareCol, type CompareRowDef, type SortKey,
 } from "@/lib/compare-board";
 import { QuotePanel, QuotePdf } from "@/components/app/QuotePanel";
@@ -40,6 +41,8 @@ function arrivedLine(c: CompareCol): string {
 export function CompareBoard({ no, cols, rows, canSelect }: { no: string; cols: CompareCol[]; rows: CompareRowDef[]; canSelect: boolean }) {
   const toast = useToast();
   const router = useRouter();
+  // 불러오지 못한 부분 (기관 정보·2차 회신은 요청 전체, 기관 견적서는 열마다)
+  const failedParts = [...new Set(cols.flatMap((c) => c.failed ?? []))];
   const [u, setU] = useState<BoardUrl>(START);
   const [openSame, setOpenSame] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -121,7 +124,7 @@ export function CompareBoard({ no, cols, rows, canSelect }: { no: string; cols: 
                 <small className="tnum">{arrivedLine(c)}</small>
                 <small>{c.hasPdf ? "견적서 PDF" : "견적서 PDF 없음"}</small>
                 {c.unavailable.length > 0 && <small className="tnum">{c.unavailable.length}건 제외 금액</small>}
-                {!!c.failed?.length && <small className="cb-fail">{c.failed.join(", ")} 불러오지 못함</small>}
+                {c.failed?.includes(FAIL.doc) && <small className="cb-fail">{FAIL.doc} 불러오지 못함</small>}
                 <button type="button" className="cmp-open" data-open-quote={c.id} aria-expanded={c.id === cur?.id} onClick={() => (c.id === cur?.id ? close() : open(c.id))}>상세</button>
               </th>
             ))}
@@ -203,9 +206,9 @@ export function CompareBoard({ no, cols, rows, canSelect }: { no: string; cols: 
         <button type="button" className="b2 bsm" onClick={copy}>링크 복사</button>
       </div>
 
-      {cols.some((c) => c.failed?.length) && (
+      {failedParts.length > 0 && (
         <p className="cmp-fail" role="status">
-          <span className="tnum">{cols.filter((c) => c.failed?.length).length}곳</span>의 일부 정보를 불러오지 못했어요. 나머지는 그대로 볼 수 있어요.
+          <span>{eulReul(failedParts.join(", "))} 불러오지 못했어요. 나머지는 그대로 볼 수 있어요.</span>
           <button type="button" className="b2 bsm" onClick={() => router.refresh()}>다시 시도</button>
         </p>
       )}
