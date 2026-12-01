@@ -171,3 +171,8 @@
 .cs-card { height: 280px; }
 .cs-btn { height: 40px; width: 50%; }
 @media (max-width: 899px) { .cs-split { grid-template-columns: 1fr; } .cs-side { display: none; } }
+
+/* 무료 요금제 이번 달 견적 (시안 c-req-free) */
+.bd-quota { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--card-line); }
+.bd-quota h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink); }
+.bd-quota .bd-pr > div { grid-template-columns: minmax(0, 1fr) auto; }
