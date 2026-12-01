@@ -1,11 +1,11 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ymd } from "@/lib/format";
+import { mmdd, ymd } from "@/lib/format";
 import { withObj } from "@/lib/cro-due";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 
-type M = { id: string; name: string | null; email: string; phone: string | null; created_at: string; org_role?: string };
+type M = { id: string; name: string | null; email: string; phone: string | null; created_at: string; org_role?: string; /** 마지막 접속 (auth.users.last_sign_in_at) */ last_seen_at?: string | null };
 
 /**
  * 기관 담당자 목록. 대표 담당자(owner)에게만 합류 승인·거절과 내보내기 버튼이 보인다.
@@ -57,45 +57,59 @@ export function OrgMembers({ members, pending, isOwner, selfId }: { members: M[]
     if (ok) router.refresh();
   };
 
+  const [tab, setTab] = useState<"members" | "requests">("members");
+  const today = ymd(new Date().toISOString());
+  const seen = (m: M) => (!m.last_seen_at ? "-" : ymd(m.last_seen_at) === today ? "오늘" : mmdd(m.last_seen_at));
+
+  // 구성원 · 연결 요청 두 탭과 표 (시안 c-set-members · c-set-members-req). 연결 요청은 대표 담당자에게만 보인다
   return (
-    <div className="card card--rows">
-      {isOwner && pending.length > 0 && (
-        <>
-          <div style={{ padding: "12px 0 4px", fontSize: 13, fontWeight: 600, color: "var(--brand)" }}>합류 신청 {pending.length}</div>
-          {pending.map((m) => (
-            <div key={m.id} className="kv" style={{ alignItems: "center" }}>
-              <span>
-                <b style={{ fontWeight: 600 }}>{m.name || "-"}</b>
-                <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{m.email}{m.phone ? ` · ${m.phone}` : ""} · 신청 {ymd(m.created_at)}</span>
-              </span>
-              <span style={{ display: "inline-flex", gap: 6 }}>
-                <button type="button" className="b2 bsm" disabled={!!busy} onClick={() => reject(m)}>거절</button>
-                <button type="button" className="b1 bsm" disabled={!!busy} onClick={() => approve(m.id)}>{busy === m.id ? "연결하는 중" : "연결"}</button>
-              </span>
-            </div>
-          ))}
-        </>
-      )}
-      <div style={{ padding: "12px 0 4px", fontSize: 13, fontWeight: 600, color: "var(--muted)" }}>담당자 {members.length}</div>
-      {members.map((m) => (
-        <div key={m.id} className="kv" style={{ alignItems: "center" }}>
-          <span>
-            <b style={{ fontWeight: 600 }}>{m.name || "-"}</b>
-            {m.org_role === "owner" && <span className="pill pill--tint" style={{ marginLeft: 6 }}>대표</span>}
-            {m.id === selfId && <span className="pill pill--sf" style={{ marginLeft: 6 }}>나</span>}
-            <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{m.email}{m.phone ? ` · ${m.phone}` : ""}</span>
-          </span>
-          {isOwner && m.id !== selfId && m.org_role !== "owner" ? (
-            <button type="button" className="btxt" style={{ fontSize: 12 }} onClick={() => remove(m)}>내보내기</button>
-          ) : (
-            <span className="tnum" style={{ fontSize: 12, color: "var(--muted)" }}>{ymd(m.created_at)}</span>
-          )}
+    <div className="card card--pad stack om" style={{ gap: 12 }}>
+      {isOwner && (
+        <div className="seg" role="group" aria-label="구성원 보기">
+          <button type="button" aria-pressed={tab === "members"} onClick={() => setTab("members")}>구성원 <span className="tnum">{members.length}</span></button>
+          <button type="button" aria-pressed={tab === "requests"} onClick={() => setTab("requests")}>연결 요청 <span className="tnum">{pending.length}</span></button>
         </div>
-      ))}
-      <div style={{ padding: "10px 0 12px", fontSize: 13, color: "var(--muted)" }}>
-        {isOwner ? "같은 기관명으로 CRO 가입을 신청하면 합류 신청으로 들어와요." : "기관 정보 수정과 담당자 관리는 대표 담당자가 해요."}
-      </div>
-      {msg && <p className={`note ${msg.ok ? "note--ok" : "note--err"}`} role="status" style={{ marginBottom: 12 }}>{msg.text}</p>}
+      )}
+      {tab === "members" || !isOwner ? (
+        <div className="tbl-wrap">
+          <table className="tbl tbl--stack om__tb">
+            <thead><tr><th>구성원</th><th>표시</th><th>마지막 접속</th><th><span className="sr-only">내보내기</span></th></tr></thead>
+            <tbody>
+              {members.map((m) => (
+                <tr key={m.id}>
+                  <td data-label="구성원"><b style={{ fontWeight: 600 }}>{m.name || "-"}</b> · {m.email}</td>
+                  <td data-label="표시">
+                    {m.org_role === "owner" && <span className="pill pill--tint">대표</span>}
+                    {m.id === selfId && <span className="pill pill--sf" style={{ marginLeft: 6 }}>나</span>}
+                  </td>
+                  <td data-label="마지막 접속" className="tnum">{seen(m)}</td>
+                  <td className="r">{isOwner && m.id !== selfId && m.org_role !== "owner" && <button type="button" className="btxt" onClick={() => remove(m)}>내보내기</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : pending.length === 0 ? (
+        <div className="empty ix-state" data-kind="first"><b>연결 요청이 없어요</b></div>
+      ) : (
+        <div className="tbl-wrap">
+          <table className="tbl tbl--stack om__tb">
+            <thead><tr><th>이메일</th><th>요청일</th><th colSpan={2}><span className="sr-only">처리</span></th></tr></thead>
+            <tbody>
+              {pending.map((m) => (
+                <tr key={m.id}>
+                  <td data-label="이메일">{m.email}{m.name ? ` · ${m.name}` : ""}</td>
+                  <td data-label="요청일" className="tnum">{mmdd(m.created_at)}</td>
+                  <td className="r"><button type="button" className="b2 bsm" disabled={!!busy} onClick={() => reject(m)}>거절</button></td>
+                  <td className="r"><button type="button" className="b1 bsm" disabled={!!busy} onClick={() => approve(m.id)}>{busy === m.id ? "연결하는 중" : "연결"}</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {!isOwner && <p className="fld__help">기관 정보 수정과 구성원 관리는 대표 담당자가 해요.</p>}
+      {msg && <p className={`note ${msg.ok ? "note--ok" : "note--err"}`} role="status">{msg.text}</p>}
     </div>
   );
 }

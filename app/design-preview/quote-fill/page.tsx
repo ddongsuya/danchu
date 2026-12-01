@@ -23,7 +23,7 @@ const NAV: NavItem[] = [
  * ?step=kind|client|tests|price|change|detail|terms|review, ?new=1 이면 새 견적서, ?kind=pd|pk|other 면 그 갈래의 받은 요청 견적서,
  * ?view=edit 면 같은 견적서를 직접 편집 화면으로 (자동 저장은 실패로 표시된다)
  */
-export default async function QuoteFillPreview({ searchParams }: { searchParams: Promise<{ step?: string; new?: string; kind?: string; view?: string }> }) {
+export default async function QuoteFillPreview({ searchParams }: { searchParams: Promise<{ step?: string; new?: string; kind?: string; view?: string; lock?: string }> }) {
   const enabled = process.env.VERCEL_ENV === "preview" || (process.env.VERCEL_ENV !== "production" && process.env.DANCHU_DESIGN_PREVIEW === "1");
   if (!enabled) notFound();
   const sp = await searchParams;
@@ -35,7 +35,7 @@ export default async function QuoteFillPreview({ searchParams }: { searchParams:
   return (
     <AppState>
       <Shell session={session} nav={NAV}>
-        {sp.view === "edit" ? <DocEditor head={{ ...head, id: "preview", rfqNo: kind ? "DC-2026-0201" : null }} initial={data} style={style} catalog={rows} rates={rates} replyHref={null} /> : <QuoteFill head={sp.new ? null : kind ? { ...head, rfqNo: "DC-2026-0201" } : head} initial={sp.new ? null : data} style={style} catalog={rows} rates={rates} replyHref={null} start={sp.step} />}
+        {sp.view === "edit" ? <DocEditor head={{ ...head, id: "preview", rfqNo: kind ? "DC-2026-0201" : null }} initial={data} style={style} catalog={rows} rates={rates} replyHref={null} submittedLock={sp.lock === "1"} /> : <QuoteFill head={sp.new ? null : kind ? { ...head, rfqNo: "DC-2026-0201" } : head} initial={sp.new ? null : data} style={style} catalog={rows} rates={rates} replyHref={null} start={sp.step} />}
       </Shell>
     </AppState>
   );
