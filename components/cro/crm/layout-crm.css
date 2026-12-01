@@ -198,3 +198,36 @@
   .cx-voice { grid-template-columns: minmax(0, 1fr); }
   .cx-voice > div + div { border-left: 0; border-top: 1px solid var(--card-line); }
 }
+
+/* 분석 (시안 c-reports): 두 칸 같은 너비, 사유 목록 */
+.cx-rep--half { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 959px) { .cx-rep--half { grid-template-columns: minmax(0, 1fr); } }
+.cx-reasons { display: grid; }
+.cx-reasons li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; font-size: 13.5px; color: var(--ink); }
+.cx-reasons li + li { border-top: 1px solid var(--card-line); }
+
+/* 미팅 기록 (시안 c-voice): 왼쪽 녹음 · 연결, 오른쪽 회의록 */
+.cx-back { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+@media (hover: hover) and (pointer: fine) { .cx-back:hover { color: var(--ink); } }
+.cx-vr { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 20px; align-items: start; }
+.cx-vr__l { display: grid; gap: 16px; min-width: 0; }
+.cx-vr__files { display: grid; gap: 12px; }
+.cx-vr__files li { display: grid; gap: 8px; }
+.cx-vr__f { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cx-vr__files audio { width: 100%; max-width: 420px; }
+.cx-vr__del { justify-self: start; color: var(--danger, var(--ink)); }
+.cx-vr__min .ta { width: 100%; min-height: 220px; }
+.cx-vr__bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+@media (max-width: 959px) { .cx-vr { grid-template-columns: minmax(0, 1fr); } }
+
+/* 활동 (시안 c-activity): 목록 + 오른쪽 고른 기록. 휴대폰은 고른 때만 목록 위에 */
+.cx-act__split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
+.cx-act__side { position: sticky; top: 16px; }
+.cx-act__side h2 { font-size: 15px; font-weight: 600; }
+.cx-feed__row[data-on="1"] > .cx-feed__a { background: var(--surface); }
+@media (max-width: 959px) {
+  .cx-act__split { grid-template-columns: minmax(0, 1fr); }
+  .cx-act__side { position: static; order: -1; }
+  .cx-act__split[data-sel="0"] .cx-act__side { display: none; }
+  .cx-feed__row[data-on="1"] > .cx-feed__a { background: none; }
+}
