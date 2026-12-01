@@ -1,10 +1,21 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
+
+const noop = () => () => {};
 
 /** 비교 보고서의 부(部) 전환. 한 번에 한 부만 보여 준다 (휴대폰은 화면 전환식). */
 export function ReportTabs({ tabs }: { tabs: { id: string; label: string; node: ReactNode }[] }) {
-  const [cur, setCur] = useState(tabs[0]?.id);
+  // 고른 부를 주소(?tab=)에 남겨 새로고침·오류 화면에서도 같은 부를 안다 (오류 제목: app/app/r/[no]/compare/error.tsx)
+  const fromUrl = useSyncExternalStore(noop, () => new URLSearchParams(window.location.search).get("tab"), () => null);
+  const [picked, setCurRaw] = useState<string | null>(null);
+  const cur = picked ?? (fromUrl && tabs.some((x) => x.id === fromUrl) ? fromUrl : tabs[0]?.id);
+  const setCur = (id: string) => {
+    setCurRaw(id);
+    const u = new URL(window.location.href);
+    if (id === tabs[0]?.id) u.searchParams.delete("tab"); else u.searchParams.set("tab", id);
+    window.history.replaceState(window.history.state, "", u);
+  };
   const on = tabs.find((t) => t.id === cur) ?? tabs[0];
   const move = (e: React.KeyboardEvent, i: number) => {
     const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
