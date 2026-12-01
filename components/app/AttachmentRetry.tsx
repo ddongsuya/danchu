@@ -2,6 +2,11 @@
 import { useRef, useState } from "react";
 import { uploadToSigned } from "@/lib/upload";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ui/Toast";
+import { withObj } from "@/lib/cro-due";
+
+/** 줄 오류 문구 (시안 r-req-new~att): "기존 자료.xlsx를 올리지 못했어요. 다시 골라 주세요." */
+const failMsg = (name: string) => `${withObj(name)} 올리지 못했어요. 다시 골라 주세요.`;
 export async function retryAttachment(
   no: string,
   file: File,
@@ -35,6 +40,7 @@ const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)}MB`;
  */
 export function AttachmentRows({ no, files, canRetry }: { no: string; files: AttachmentFile[]; canRetry: boolean }) {
   const router = useRouter();
+  const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [target, setTarget] = useState<AttachmentFile | null>(null);
   const [busy, setBusy] = useState("");
@@ -61,7 +67,7 @@ export function AttachmentRows({ no, files, canRetry }: { no: string; files: Att
                 {busy === f.id ? "올리는 중" : "다시 올리기"}
               </button>
             )}
-            <span className="rq-file__msg" role="alert">{errs[f.id] || `첨부를 올리지 못했어요: ${f.name}. 다시 골라 주세요.`}</span>
+            <span className="rq-file__msg" role="alert">{errs[f.id] || failMsg(f.name)}</span>
           </div>
         ),
       )}
@@ -79,10 +85,11 @@ export function AttachmentRows({ no, files, canRetry }: { no: string; files: Att
           setBusy(t.id);
           setErrs((m) => ({ ...m, [t.id]: "" }));
           try {
-            if (!(await retryAttachment(no, file))) throw new Error(`첨부를 올리지 못했어요: ${file.name}. 다시 골라 주세요.`);
+            if (!(await retryAttachment(no, file))) throw new Error(failMsg(file.name));
+            toast(`${withObj(file.name)} 올렸어요`);
             router.refresh();
           } catch (error) {
-            setErrs((m) => ({ ...m, [t.id]: error instanceof Error ? error.message : `첨부를 올리지 못했어요: ${file.name}. 다시 골라 주세요.` }));
+            setErrs((m) => ({ ...m, [t.id]: error instanceof Error ? error.message : failMsg(file.name) }));
           } finally {
             setBusy("");
           }
@@ -92,18 +99,19 @@ export function AttachmentRows({ no, files, canRetry }: { no: string; files: Att
   );
 }
 
+/** 첨부파일 추가 (시안 r-req-new files add). 같은 이름과 크기의 올라가지 않은 줄이 있으면 그 줄을 채운다 */
 export function AttachmentRetry({ no }: { no: string }) {
   const router = useRouter();
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   return (
-    <div className="stack" style={{ gap: 8 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 14, fontWeight: 600 }}>첨부파일 추가·다시 올리기</span>
+    <div className="stack" style={{ gap: 6 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         {/* 브라우저 기본 파일 칸 대신 같은 모양의 버튼으로 연다 */}
-        <button type="button" className="b2" disabled={busy} onClick={() => fileRef.current?.click()}>
-          {busy ? "올리는 중…" : "파일 고르기"}
+        <button type="button" className="b2 bsm" disabled={busy} aria-busy={busy || undefined} onClick={() => fileRef.current?.click()}>
+          {busy ? "올리는 중" : "첨부파일 추가"}
         </button>
         <input
           ref={fileRef}
@@ -118,11 +126,9 @@ export function AttachmentRetry({ no }: { no: string }) {
             if (!file) return;
             setBusy(true);
             try {
-              if (!(await retryAttachment(no, file)))
-                throw new Error(
-                  "업로드하지 못했어요. 파일을 다시 선택해 주세요.",
-                );
-              setMsg(`${file.name} 업로드 완료`);
+              if (!(await retryAttachment(no, file))) throw new Error(failMsg(file.name));
+              setMsg("");
+              toast(`${withObj(file.name)} 올렸어요`);
               router.refresh();
             } catch (error) {
               setMsg(
@@ -134,12 +140,7 @@ export function AttachmentRetry({ no }: { no: string }) {
           }}
         />
       </div>
-      <p className="fld__help" role="status">
-        {busy
-          ? "업로드 중…"
-          : msg ||
-            "파일당 20MB 이하, 최대 10개. 같은 이름과 크기의 미완료 파일은 다시 업로드해요."}
-      </p>
+      <p className={msg ? "fld__err" : "fld__help"} role={msg ? "alert" : "status"}>{msg || "파일당 20MB 이하, 최대 10개"}</p>
     </div>
   );
 }
