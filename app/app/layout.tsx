@@ -34,7 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const session = await requireSession("requester", "/app");
   const prereg = await sessionInPrereg(session);
   const live = dbReady() && !prereg;
-  const [unread, list] = live ? await Promise.all([unreadCount(session.userId), listRequestsForUser(session.userId)]) : [0, []];
+  const [unread, list] = live ? await Promise.all([unreadCount(session.userId), listRequestsForUser(session.userId).catch(() => [])]) : [0, []];
   // 휴대폰 아래 탭 (그대로)
   const tabs: NavItem[] = prereg ? [...PREREG_NAV_REQ] : [
     { href: "/app", label: "홈", icon: "home", exact: true },

@@ -64,7 +64,7 @@ export async function POST(req: Request) {
     // 환경변수 미설정. 운영에서는 "접수된 것처럼" 200 을 돌려주면 안 된다
     if (isProduction()) {
       captureError(new Error("SUPABASE 미설정"), "rfq:config");
-      return NextResponse.json({ error: "지금은 접수를 저장할 수 없어요. 잠시 후 다시 시도하거나 support@danchu.kr로 알려 주세요." }, { status: 503 });
+      return NextResponse.json({ error: "지금은 요청서를 접수할 수 없어요. 잠시 후 다시 보내거나 support@danchu.kr로 알려 주세요." }, { status: 503 });
     }
     // 로컬: 임시 번호 발급 (9000번대). 폼 내용은 로그에 남기지 않는다
     const rfqNo = `DC-${year}-9${String(Date.now() % 1000).padStart(3, "0")}`;
@@ -77,7 +77,7 @@ export async function POST(req: Request) {
   if (await rateLimited("rfq:same", `${sess.userId}:${payloadKey(values)}`, 1, 30)) {
     const { data: prev } = await sb.from("rfq_requests").select("rfq_no").eq("user_id", sess.userId).eq("substance", String(values.substance ?? "").trim()).gte("created_at", new Date(Date.now() - 60_000).toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (prev?.rfq_no) return NextResponse.json({ rfqNo: prev.rfq_no, persisted: true, uploads: [], duplicate: true });
-    return NextResponse.json({ error: "같은 요청서를 저장하고 있어요. 잠시 뒤 내 요청에서 확인해 주세요." }, { status: 409 });
+    return NextResponse.json({ error: "같은 요청서를 접수하는 중이에요. 잠시 뒤 내 견적 요청에서 확인해 주세요." }, { status: 409 });
   }
 
   try {
@@ -85,6 +85,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ rfqNo, persisted: true, uploads });
   } catch (e) {
     console.error("supabase", e);
-    return NextResponse.json({ error: "접수 저장 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요." }, { status: 500 });
+    return NextResponse.json({ error: "요청서를 접수하지 못했어요. 잠시 후 다시 보내 주세요." }, { status: 500 });
   }
 }

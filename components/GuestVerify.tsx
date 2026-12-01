@@ -46,6 +46,7 @@ export function GuestVerify({
   const [codeLength, setCodeLength] = useState(6);
   const [busy, setBusy] = useState<"" | "send" | "verify" | "resend">("");
   const [error, setError] = useState("");
+  const [emailErr, setEmailErr] = useState("");
   const [resendIn, setResendIn] = useState(token ? 0 : RESEND_AFTER);
   const [uploads, setUploads] = useState<Uploads>({ total: 0, done: 0, failed: [], running: false });
   const uploading = useRef<Promise<void> | null>(null);
@@ -121,8 +122,8 @@ export function GuestVerify({
   const sendCode = async () => {
     if (busy) return;
     const next = { email: c.email.trim().toLowerCase(), company: c.company.trim(), name: c.name.trim(), phone: c.phone.trim() };
-    if (!next.email) return setError("이메일을 입력해 주세요.");
-    if (!EMAIL_RE.test(next.email)) return setError("이메일 형식을 확인해 주세요.");
+    if (!next.email) return setEmailErr("이메일을 입력해 주세요.");
+    if (!EMAIL_RE.test(next.email)) return setEmailErr("이메일 형식을 확인해 주세요.");
     if (!next.company || !next.name) return setError("회사·기관명과 담당자 성명을 입력해 주세요.");
     onContact(next);
     setBusy("send");
@@ -195,6 +196,9 @@ export function GuestVerify({
   };
 
   const mmss = `${Math.floor(resendIn / 60)}:${String(resendIn % 60).padStart(2, "0")}`;
+  // 요청서 없음 · 인증 기한 지남은 번호를 다시 넣어도 안 되므로 요청서로 돌아가게 한다 (시안 r-verify lost · exp)
+  const dead = /^(인증할 요청서를 찾지 못했어요|인증 기한\(7일\)이 지났어요)/.test(error);
+  const settling = error.startsWith("접수를 마무리하는 중");
   const field = (id: keyof GuestContact, label: string, type: string, auto: string, required = true) => (
     <div className="field">
       <label className="field__label" htmlFor={`gv-${id}`}>
@@ -208,11 +212,15 @@ export function GuestVerify({
         autoComplete={auto}
         value={c[id]}
         disabled={!!busy}
+        aria-invalid={(id === "email" && !!emailErr) || undefined}
+        aria-describedby={id === "email" && emailErr ? "gv-email-err" : undefined}
         onChange={(e) => {
           setC((o) => ({ ...o, [id]: e.target.value }));
           setError("");
+          if (id === "email") setEmailErr("");
         }}
       />
+      {id === "email" && emailErr && <p id="gv-email-err" role="alert" className="field__help field__help--err">{emailErr}</p>}
     </div>
   );
 
@@ -294,7 +302,7 @@ export function GuestVerify({
           {uploads.total > 0 && (
             <p className="fld__help" role="status">
               {uploads.running
-                ? `첨부 ${uploads.total}개를 올리는 중이에요 (${uploads.done}/${uploads.total}).`
+                ? `첨부 올리는 중 (${uploads.done}/${uploads.total})`
                 : uploads.failed.length
                   ? `첨부 ${uploads.failed.length}개를 올리지 못했어요. 접수한 뒤 요청 화면에서 다시 올릴 수 있어요.`
                   : `첨부 ${uploads.total}개를 올렸어요.`}
@@ -305,9 +313,18 @@ export function GuestVerify({
               {error}
             </p>
           )}
+          {dead ? (
+            <div className="gv__row">
+              <button type="button" className="b2 blg" onClick={onClose}>닫기</button>
+              <button type="button" className="b1 blg" onClick={onClose}>요청서로 돌아가기</button>
+            </div>
+          ) : settling ? (
+            <a className="b1 blg bfull" href="/app">내 견적 요청</a>
+          ) : (
           <button type="submit" className="b1 blg bfull" disabled={!!busy || code.length < codeLength} aria-busy={busy === "verify" || undefined}>
             {busy === "verify" ? (uploads.running ? `첨부 올리는 중 (${uploads.done}/${uploads.total})` : "접수하는 중") : "확인"}
           </button>
+          )}
           <div className="gv__row">
             {resendIn > 0 ? (
               <span className="fld__help tnum">다시 받기 {mmss}</span>

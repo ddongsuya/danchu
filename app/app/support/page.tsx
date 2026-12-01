@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function Support({ searchParams }: { searchParams: Promise<{ rfq?: string; type?: string }> }) {
   const { rfq, type } = await searchParams;
   const s = await requireSession();
-  const reqs = dbReady() && s.profile.role === "requester" ? await listRequestsForUser(s.userId) : [];
+  const reqs = dbReady() && s.profile.role === "requester" ? await listRequestsForUser(s.userId).catch(() => []) : [];
   return (
     <>
       <div className="ph">

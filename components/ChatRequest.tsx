@@ -20,6 +20,7 @@ import { DETAILS, WIZ, type Cat, type Field, type Values } from "@/lib/rfq-schem
 import { OrgPicker } from "@/components/OrgPicker";
 import { addBusinessDays, nowSeoul } from "@/lib/dates";
 import { Lockup } from "@/components/Logo";
+import { Ban } from "@/components/cro/CroStory";
 import "./chat-request.css";
 
 /**
@@ -85,6 +86,7 @@ export function ChatRequest({
   busy,
   error,
   saveState,
+  saveFailed,
   closeHref,
   preview = false,
 }: {
@@ -94,6 +96,8 @@ export function ChatRequest({
   busy: boolean;
   error: string;
   saveState: string;
+  /** 임시 저장 실패 문장. 있으면 위에 띠 (시안 r-new off) */
+  saveFailed?: string;
   closeHref: string;
   preview?: boolean;
 }) {
@@ -110,6 +114,8 @@ export function ChatRequest({
   const [agree, setAgree] = useState(!!(values.agreePrivacy && values.agreeTerms && values.agreeShare));
   const [terms, setTerms] = useState(false);
   const [fromReview, setFromReview] = useState(false);
+  /** 약관 동의 없이 보내기를 누르면 동의 칸 아래 오류 (시안 r-new5 ferr) */
+  const [agreeErr, setAgreeErr] = useState(false);
   const qRef = useRef<HTMLParagraphElement>(null);
 
   const cats = useMemo(() => (Array.isArray(values.categories) ? values.categories : []) as Cat[], [values.categories]);
@@ -129,6 +135,12 @@ export function ChatRequest({
   const croCount = String(values.croCount || "3곳");
   const confid = String(values.confid || "일반");
   const sendLabel = "견적 요청 보내기";
+  // 접수 실패는 띠로 (시안 r-new5 fail · dup · down). 그 밖의 오류(빠진 칸 등)는 버튼 위 한 줄
+  const sendBan = !error ? null
+    : error.startsWith("같은 요청서") ? <Ban action={<Link className="b2 bsm" href="/app">내 견적 요청</Link>}>{error}</Ban>
+    : error.startsWith("지금은 요청서를") ? <Ban tone="bad">{error}</Ban>
+    : error.startsWith("요청서를 접수하지 못했어요") ? <Ban tone="bad" action={<button type="button" className="b2 bsm" disabled={busy} onClick={onSubmit}>다시 보내기</button>}>{error}</Ban>
+    : null;
 
   /** 다음 질문으로. 적던 글은 비운다 */
   const go = (s: Step) => {
@@ -236,7 +248,7 @@ export function ChatRequest({
               );
             })}
           </div>
-          {opt(picked.length ? `${picked.length}개 고치기` : "고칠 시험을 골라 주세요", () => {
+          {opt("고치기", () => {
             setQueue(picked.slice(1));
             answer(q, picked.join(", "), nextCat(picked));
           }, { pri: true, arrow: true, disabled: !picked.length })}
@@ -250,7 +262,7 @@ export function ChatRequest({
       const pages = Math.ceil(fields.length / PAGE);
       const page = fields.slice(step.page * PAGE, step.page * PAGE + PAGE);
       q = "어떤 조건을 바꿀까요?";
-      hint = `${step.cat}의 조건이에요. 바꿀 줄을 눌러 주세요.`;
+      hint = step.cat;
       body = (
         <div className="cr-card">
           {page.map((f) => {
@@ -444,6 +456,7 @@ export function ChatRequest({
                 checked={agree}
                 onChange={(e) => {
                   setAgree(e.target.checked);
+                  setAgreeErr(false);
                   for (const id of ["agreePrivacy", "agreeTerms", "agreeShare"]) onChange(id, e.target.checked);
                 }}
               />
@@ -451,8 +464,9 @@ export function ChatRequest({
             </label>
             <button type="button" onClick={() => setTerms(true)}>보기</button>
           </div>
-          {error && <p className="cr-err" role="alert">{error}</p>}
-          {opt(busy ? "보내는 중" : sendLabel, onSubmit, { pri: true, arrow: !busy, disabled: !agree || busy || preview })}
+          {agreeErr && <p className="cr-err" role="alert">필수 약관에 동의해 주세요.</p>}
+          {error && !sendBan && <p className="cr-err" role="alert">{error}</p>}
+          {opt(busy ? "보내는 중" : sendLabel, () => (agree ? onSubmit() : setAgreeErr(true)), { pri: true, arrow: !busy, disabled: busy || preview })}
         </>
       );
       break;
@@ -558,6 +572,8 @@ export function ChatRequest({
                 <PencilSimple size={14} aria-hidden />
               </button>
             )}
+            {saveFailed && <Ban tone="bad">{saveFailed}</Ban>}
+            {step.k === "review" && sendBan}
             <p className="cr-q" tabIndex={-1} ref={qRef}>{q}</p>
             {hint && <p className="cr-hint">{hint}</p>}
             {body}
