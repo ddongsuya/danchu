@@ -65,7 +65,7 @@ export function DealsView({ c, q }: { c: CrmCtx; q: DealsQuery }) {
   // 시안 v7 c-deals: 보낸 견적(최근 3개월) · 선정 · 계약 · 진행 중 금액 (분석 개요와 같은 계산)
   const [from, to] = periodRange("m3", now);
   const fun = buildQuoteFunnel({ deals: data.deals, history: data.history, quotes: data.quotes, danchu: c.danchu, from, to });
-  const pct = (n: number | null) => (n == null ? "" : ` · ${Math.round(n * 100)}%`);
+  const pct = (n: number | null) => (n == null ? "" : ` · ${n}%`);
   const opts = buildOpts({ ...data, me });
   const link = (p: Partial<DealsQuery>) => qs(paths.deals, { ...q, ...p, v: (p.v ?? q.v) === "list" ? "list" : null, s: (p.s ?? q.s) === "open" ? null : p.s ?? q.s } as Record<string, string>);
   const cols: BoardColumn[] = board(rows).map((col) => ({
