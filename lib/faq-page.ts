@@ -16,7 +16,7 @@ export type FaqItem = {
 export const FAQ_ITEMS: readonly FaqItem[] = [
   {
     cat: "plan",
-    q: "어떤 시험이 필요한지 모르겠어요.",
+    q: "어떤 비임상시험이 필요한지 모르겠어요.",
     lead: "내 상황에 맞는 가이드라인 기준을 찾아볼 수 있어요.",
     points: [
       "'내 상황에 맞는 시험 찾아보기'에서 개발 단계, 제출처, 임상 투여경로와 기간, 보유 자료를 고르면 돼요.",
@@ -85,7 +85,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
   },
   {
     cat: "cro",
-    q: "기관은 어떻게 참여하나요?",
+    q: "비임상 CRO는 어떻게 참여하나요?",
     lead: "가입을 신청하면 기관 정보를 확인한 뒤 승인해요.",
     points: [
       "승인되면 분야에 맞는 요청의 참여 안내를 받고, 참여를 누르면 요청서 전체가 열려요.",

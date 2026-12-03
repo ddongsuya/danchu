@@ -24,7 +24,7 @@ export default function Home() {
 <div className="first">
 <div className="hero">
 <div>
-<h1><span className="h1l">비임상 시험 견적,</span><span className="h1l">여러 기관에서 받아 비교</span></h1>
+<h1><span className="h1l">비임상시험 견적,</span><span className="h1l">여러 기관에서 받아 비교</span></h1>
 <div className="ctas">{cta}<a className="btn ghost" href="/#fields">시험 종류 보기</a></div>
 </div>
 
@@ -105,7 +105,7 @@ export default function Home() {
 <div className="fin-pin">
 <div className="fin-grid">
 <div className="copyin">
-<h2 id="fin-h">비임상 시험의 시작은<br /><span>단추</span></h2>
+<h2 id="fin-h">비임상시험의 시작은<br /><span>단추</span></h2>
 <div className="ctas">{cta}</div>
 </div>
 <div className="bm" aria-hidden="true">

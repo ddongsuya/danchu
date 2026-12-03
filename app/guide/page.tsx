@@ -17,7 +17,7 @@ export default function Page() {
   return (
     <Site current="/guide" next={{ href: "/faq", label: "자주 묻는 질문" }}>
 <section className="ph big" aria-labelledby="t">
-<div><h1 id="t">필요한 시험과<br /><span>가이드라인 근거</span></h1></div>
+<div><h1 id="t">필요한 비임상시험과<br /><span>가이드라인 근거</span></h1></div>
 </section>
 
 <section className="rsx film-weeks" aria-labelledby="du"><header><h2 id="du">반복투여독성 시험은<br /><span>몇 주가 필요할까요?</span></h2></header><GuideWeeksReel /></section>
