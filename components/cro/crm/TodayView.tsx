@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { STAGE_LABEL, todayList, weekStrip, type Stage } from "@/lib/crm-deals";
+import { DEAL_ASK, STAGE_LABEL, todayList, weekStrip, type Stage } from "@/lib/crm-deals";
 import { dLabel, todayKst, weekdayKo } from "@/lib/crm-shape";
 import type { PipeItem } from "@/lib/pipeline";
 import { SheetButton, TaskCheck } from "./forms";
@@ -64,7 +64,7 @@ export function TodayView({ c, undecided, reqs = [] }: { c: CrmCtx; undecided: P
         <span className="cx-t__date">{d.getUTCMonth() + 1}월 {d.getUTCDate()}일 {weekdayKo(today)}요일</span>
         <div className="cx-t__acts">
           <Link href={`${paths.log}?new=1`} className="b2 bsm">기록 추가</Link>
-          <SheetButton className="b1 bsm" title="안건 만들기" label="안건 만들기"><DealForm opts={opts} base={paths.deals} /></SheetButton>
+          <SheetButton className="b1 bsm" title="안건 만들기" askClose={DEAL_ASK} label="안건 만들기"><DealForm opts={opts} base={paths.deals} /></SheetButton>
         </div>
       </div>
       {!data.ready && <p className="cx-banner" role="status">CRM 저장소를 준비하는 중이에요. 준비가 끝나면 단추 요청이 안건으로 들어와요.</p>}

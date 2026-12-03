@@ -243,7 +243,7 @@ export function crmSample(now = Date.now()): { data: CrmData; danchu: Map<string
     tk(1, 12, 3, "다온 최 책임에게 방문 일정 확정 메일", d(0), { contact_id: id(105) }),
     tk(2, 3, 1, "미팅 자료 준비 · 회복군 제외안 일정표", d(1), { category: "material" }),
     tk(3, 16, 5, "종양 모델 군 구성안 보내기", d(-1), { assignee: CHOI, contact_id: id(107) }),
-    tk(4, 3, 1, "TK 시점 변경안 공유", d(-9), { done_at: iso(-8, "11:00"), done_by: ME }),
+    tk(4, 3, 1, "TK 시점 변경안 공유", d(-9), { done_at: iso(-8, "11:00"), done_by: ME, activity_id: id(403) }),
   ];
   const qd = (n: number, deal: number | null, c: number | null, doc: string, title: string, supply: number, o: Partial<CrmQuote> = {}): CrmQuote => ({
     id: id(300 + n), doc_no: doc, title, client: c ? companies[c - 1].name : "", supply, status: "sent", sent_at: iso(-11, "10:05"), valid_until: d(22),

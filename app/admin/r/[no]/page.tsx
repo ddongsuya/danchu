@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { getRfqByNo, getRfqDetail, listCroOrgs, monthInviteCounts } from "@/lib/data";
+import { joinedInPilot } from "@/lib/billing";
 import { contractConfirmState, inviteStageLabel, statusLabel, statusTone } from "@/lib/status";
 import { proxyEntryAllowed } from "@/lib/concierge";
 import { StatusPill } from "@/components/app/ui";
@@ -245,7 +246,7 @@ export default async function AdminRfq({ params, searchParams }: { params: Promi
     <div className="adm-split">
       <div className="adm-col">
         <AdminSection id="contract" title="계약 기록">
-          <ContractRecord awardId={award.id} status={award.contract_status} reported={!!award.contract_reported_at} today={today} minDate={new Date(award.awarded_at).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })} note={award.contract_note} quoteAmount={award.fee_basis_amount ?? d.quotes.find((x) => x.id === award.quote_id)?.total_amount ?? null} />
+          <ContractRecord awardId={award.id} status={award.contract_status} reported={!!award.contract_reported_at} today={today} minDate={new Date(award.awarded_at).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })} note={award.contract_note} quoteAmount={award.fee_basis_amount ?? d.quotes.find((x) => x.id === award.quote_id)?.total_amount ?? null} pilot={joinedInPilot(d.invites.find((i) => i.id === d.quotes.find((q) => q.id === award.quote_id)?.invite_id)?.joined_at)} />
           {award.requester_disputed_at && !award.dispute_resolved_at && !award.contract_confirmed_at ? <div style={{ marginTop: 12 }}><DisputeResolve awardId={award.id} rfqNo={rfq.rfq_no} report={award.contract_reported_at ? `${won(award.contract_amount ?? 0)} · 계약일 ${md(award.contract_date)} · ${md(award.contract_reported_at)} 보고` : ""} dispute={award.requester_dispute_note} /></div> : null}
         </AdminSection>
       </div>

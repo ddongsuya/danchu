@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function Support({ searchParams }: { searchParams: Promise<{ rfq?: string; type?: string }> }) {
   const { rfq, type } = await searchParams;
   const s = await requireSession();
-  const reqs = dbReady() && s.profile.role === "requester" ? await listRequestsForUser(s.userId) : await croRequest(s.profile.cro_org_id, rfq);
+  const reqs = dbReady() && s.profile.role === "requester" ? await listRequestsForUser(s.userId).catch(() => []) : await croRequest(s.profile.cro_org_id, rfq);
   return (
     <>
       <div className="ph">

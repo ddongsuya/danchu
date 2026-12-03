@@ -5,6 +5,7 @@
  * 왼쪽: 머리 요약 → 시험 스키마(일 단위) → 군 구성 → 평가항목. 오른쪽: 단가표로 계산한 표준가 장부.
  * 금액은 화면에서 미리 보여 주기만 하고, 저장할 때 서버가 단가표로 다시 계산한다 (lib/catalog-db priceFromBook).
  */
+import { useLeaveGuard } from "@/components/cro/leave-guard";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Plus, X } from "@phosphor-icons/react";
@@ -38,6 +39,8 @@ export function ModelStandard({ row: initialRow, siblings, others, book, readOnl
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const toast = useToast();
+  // 저장하지 않고 화면 안 링크로 나가면 확인 창 (시안 c-model leave)
+  useLeaveGuard({ dirty: dirty && !readOnly, what: "기관 표준 설계", manual: true });
   const [editSchema, setEditSchema] = useState(false);
   const [openUse, setOpenUse] = useState<number | null>(null);
 
@@ -63,7 +66,7 @@ export function ModelStandard({ row: initialRow, siblings, others, book, readOnl
         setRow(next);
         setDirty(false);
         setNote(null);
-        toast("기관 표준 설계를 저장했어요.");
+        toast("기관 표준 설계를 저장했어요");
         return;
       }
       const send = siblings.map((r) => (r.id === row.id ? next : r));
@@ -74,7 +77,7 @@ export function ModelStandard({ row: initialRow, siblings, others, book, readOnl
       if (saved) setRow(saved);
       setDirty(false);
       setNote(null);
-        toast("기관 표준 설계를 저장했어요.");
+        toast("기관 표준 설계를 저장했어요");
     } catch (e) {
       setErr((e as Error).message);
     } finally {

@@ -255,3 +255,20 @@
 .pt .chip.tc__own { display: inline-flex; align-items: center; gap: 6px; }
 .tc__addrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; max-width: 440px; }
 .pt .tc__addrow .b2 { height: auto; padding: 0 16px; font-size: 14px; }
+
+/* 표준 시험 두 탭 · 규칙 삭제 칸 (시안 c-test-std · c-test-rates) */
+.tx__tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--card-line); margin: 4px 0 16px; }
+.tx__tabs button { font: inherit; font-size: 14px; color: var(--muted); background: none; border: 0; padding: 8px 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; cursor: pointer; transition: color 160ms ease; }
+.tx__tabs button[aria-current] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .tx__tabs button:not([aria-current]):hover { color: var(--ink); } }
+.td__rates--del { grid-template-columns: 1fr 150px 150px 48px; }
+.td__end { display: flex; justify-content: flex-end; }
+@media (max-width: 767px) { .td__rates--del { grid-template-columns: 1fr 1fr; } .td__rates--del .td__end { grid-column: 1 / -1; justify-content: flex-start; } }
+.tx__sec[hidden] { display: none; }
+
+/* 표준 시험 추가·차감 단가 표: 규칙 · 종류 · 단위 · 추가 · 차감 · 견적서 표시명 (시안 c-test-rates) */
+.td__rates--wide { grid-template-columns: minmax(96px, 1fr) 56px 36px 150px 150px minmax(96px, 0.9fr) 32px; gap: 10px 8px; }
+.td__rates--wide .td__kind .pill { font-size: 11.5px; padding: 0 6px; white-space: nowrap; }
+.td__rates--wide .td__unit { font-size: 14px; color: var(--muted); }
+.td__rates--wide input.td__unit { color: var(--ink); }
+@media (max-width: 1000px) { .td__rates--wide { grid-template-columns: 1fr 1fr; } .td__rates--wide > .td__rh { display: none; } .td__rates--wide .td__rl, .td__rates--wide > input.inp:first-child { grid-column: 1 / -1; } .td__rates--wide .td__end { grid-column: 1 / -1; justify-content: flex-start; } }

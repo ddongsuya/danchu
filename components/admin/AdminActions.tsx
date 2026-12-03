@@ -85,6 +85,7 @@ export function mopUp(no: string) {
     body: "마무리하면 의뢰자에게 결과 메일이 가고, 안내를 받은 기관은 더 참여하거나 회신할 수 없습니다.",
     confirmLabel: "요청 마무리",
     pendingLabel: "마무리하는 중",
+    retryLabel: "다시 마무리",
     danger: true,
     action: async () => { await adminPost(`/api/admin/rfqs/${no}/status`, { status: "cancelled" }, "요청을 마무리하지 못했어요. 요청 상태는 바뀌지 않았어요."); },
   };

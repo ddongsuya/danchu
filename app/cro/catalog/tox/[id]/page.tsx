@@ -14,8 +14,9 @@ import "@/components/cro/catalog/model.css";
 export const dynamic = "force-dynamic";
 
 /** 독성시험 표준 설계 (2026-11-26). 군 구성·평가항목·추가 비용 단가. 효력 모델 표준과 같은 판 */
-export default async function ToxStandardPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ToxStandardPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
+  const tab = (await searchParams).tab === "rates" ? "rates" : "design";
   const s = await requireSession("cro");
   const org = s.org;
   if (!org) return <PendingOrg org={null} pendingOrg={s.pendingOrg} />;
@@ -35,6 +36,7 @@ export default async function ToxStandardPage({ params }: { params: Promise<{ id
       rates={rates.get(row.item_key)}
       book={book ? { applyTox: !!book.applyTox, items: book.items } : null}
       readOnly={!!s.demo || org.status !== "approved"}
+      tab={tab}
     />
   );
 }

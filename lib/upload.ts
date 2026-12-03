@@ -4,7 +4,19 @@
  */
 export type UploadTicket = { name: string; path: string; signedUrl: string };
 
-export async function uploadToSigned(ticket: UploadTicket, file: File): Promise<boolean> {
+export async function uploadToSigned(ticket: UploadTicket, file: File, onProgress?: (pct: number) => void): Promise<boolean> {
+  // 진행률이 필요하면 XHR 로 올린다 (fetch 는 업로드 진행을 알려 주지 않는다). 파일 줄의 % 표시에 쓴다
+  if (onProgress && typeof XMLHttpRequest !== "undefined") {
+    return new Promise<boolean>((resolve) => {
+      const x = new XMLHttpRequest();
+      x.open("PUT", ticket.signedUrl);
+      x.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+      x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.min(99, Math.round((e.loaded / e.total) * 100))); };
+      x.onload = () => { const ok = x.status >= 200 && x.status < 300; if (ok) onProgress(100); else console.error("upload failed", x.status); resolve(ok); };
+      x.onerror = () => { console.error("upload failed", "network"); resolve(false); };
+      x.send(file);
+    });
+  }
   try {
     const res = await fetch(ticket.signedUrl, {
       method: "PUT",

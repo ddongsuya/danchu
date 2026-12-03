@@ -154,7 +154,7 @@ export type ReplyLoaded = {
 export type DocFill = { docNo: string; href: string; printHref: string; auto?: boolean; lines: { seq: number; amount: number; weeks: number | null; extra?: Record<string, string | string[]> }[] };
 
 /** catalogHref: 시험 목록 링크. null 이면 그 요금제에 시험 목록이 없어 링크를 두지 않는다. preview: 검토 화면(/design-preview)용 예시 데이터. 주면 불러오지 않는다 */
-export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLink, catalogHref = "/cro/catalog", preview, proxy = false }: { token: string; backHref: string; doneHref: string; orgCerts?: string[]; docFill?: DocFill; docLink?: { href: string; label: string }; catalogHref?: string | null; preview?: ReplyLoaded; /** 운영자 대신 입력 (시안 v7 a-offer): 제목 줄은 운영자 화면이 그린다 */ proxy?: boolean }) {
+export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLink, catalogHref = "/cro/catalog", preview, proxy = false, proxyFor }: { token: string; backHref: string; doneHref: string; orgCerts?: string[]; docFill?: DocFill; docLink?: { href: string; label: string }; catalogHref?: string | null; preview?: ReplyLoaded; /** 운영자 대신 입력 (시안 v7 a-offer): 제목 줄은 운영자 화면이 그린다 */ proxy?: boolean; /** 대신 입력하는 기관 이름. 확인 창 · 나가기 창 · 버튼 문구만 바뀌고 저장 경로는 기관과 같다 */ proxyFor?: string }) {
   const router = useRouter();
   const [data, setData] = useState<ReplyLoaded | null>(null);
   const [items, setItems] = useState<ReplyItem[]>([]);
@@ -243,7 +243,7 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
     e.preventDefault();
     const href = e.currentTarget.getAttribute("href");
     const body = pdf ? "고른 견적서 PDF는 제출할 때 올라가므로 다시 골라야 합니다." : savedAt ? `${hm(savedAt)}까지 입력한 내용은 저장되어 있습니다.` : "저장하지 않은 내용은 사라집니다.";
-    if (href && (await confirm({ title: "작성 중인 회신에서 나갈까요?", body, confirmLabel: "나가기", cancelLabel: "계속 작성" }))) router.push(href);
+    if (href && (await confirm({ title: proxyFor ? "작성 중인 견적에서 나갈까요?" : "작성 중인 회신에서 나갈까요?", body, confirmLabel: "나가기", cancelLabel: "계속 작성" }))) router.push(href);
   };
   const queueSave = (nextItems: ReplyItem[], nextNote: string, nextCommon: ReplyCommon, nextSteps: ScheduleStep[] = steps, delay = 800) => {
     if (readOnly) return;
@@ -364,10 +364,10 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
   const submit = async () => {
     if (!canSubmit) { goFirstProblem(); return; }
     const ok = await confirm({
-      title: "회신을 제출할까요?",
+      title: proxyFor ? `${proxyFor} 견적으로 저장할까요?` : "회신을 제출할까요?",
       body: (
         <div className="stack" style={{ gap: 10 }}>
-          <p>제출하면 비교표가 열릴 때 의뢰자에게 공개되고, 비교표가 열리기 전까지는 고칠 수 있습니다.</p>
+          <p>{proxyFor ? `저장하면 이 견적이 ${proxyFor}의 회신으로 들어가고, 운영 기록에 남습니다.` : "제출하면 비교표가 열릴 때 의뢰자에게 공개되고, 비교표가 열리기 전까지는 고칠 수 있습니다."}</p>
           <dl className="lr-dl">
             <div><dt>시험</dt><dd className="tnum">{items.length}건</dd></div>
             <div><dt>합계</dt><dd className="tnum">{total.toLocaleString("ko-KR")} (VAT 별도)</dd></div>
@@ -375,11 +375,11 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
           </dl>
         </div>
       ),
-      confirmLabel: "제출",
-      pendingLabel: "제출하는 중",
-      retryLabel: "다시 제출",
+      confirmLabel: proxyFor ? "저장" : "제출",
+      pendingLabel: proxyFor ? "저장하는 중" : "제출하는 중",
+      retryLabel: proxyFor ? "다시 저장" : "다시 제출",
       action: async () => {
-        const fail = "회신을 제출하지 못했어요. 입력한 내용은 그대로 있어요.";
+        const fail = proxyFor ? "저장하지 못했어요. 입력한 내용은 그대로 있어요." : "회신을 제출하지 못했어요. 입력한 내용은 그대로 있어요.";
         // 제출본이 자동 저장에 덮이지 않도록 대기 중·진행 중인 초안 저장을 멈춘다
         window.clearTimeout(timer.current);
         saveAbort.current?.abort();
@@ -670,7 +670,7 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
           <div className="lr-bar__acts">
             {!isSubmitted && <WithdrawButton token={token} afterHref={backHref} />}
             {!isSubmitted && <button type="button" className="b2" onClick={saveNow} disabled={saved === "saving"}>임시 저장</button>}
-            <button type="button" className="b1" onClick={submit}>{isSubmitted ? "고친 내용 제출" : "회신 제출"}</button>
+            <button type="button" className="b1" onClick={submit}>{proxyFor ? "대신 입력 저장" : isSubmitted ? "고친 내용 제출" : "회신 제출"}</button>
           </div>
         </div>
       )}

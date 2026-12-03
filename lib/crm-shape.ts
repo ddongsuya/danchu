@@ -376,3 +376,22 @@ export function icsForEvent(e: Pick<CrmEvent, "id" | "title" | "starts_at" | "en
   ];
   return lines.map(fold).join("\r\n") + "\r\n";
 }
+
+/** 이미 잡힌 시간 일정 (겹침 안내용) */
+export type BusySlot = { id: string | null; date: string; start: string; end: string | null };
+
+/** 같은 날 시간이 겹치는 다른 일정이 있는지 (시안 c-cal-new~clash). 끝이 없으면 1시간으로 본다. 알리기만 하고 막지 않는다 */
+export function hasClash(busy: BusySlot[], v: { date: string; start: string; end: string }, selfId: string | null = null): boolean {
+  const ok = (t: string | null) => !!t && /^\d\d:\d\d/.test(t);
+  const m = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+  if (!ok(v.start)) return false;
+  const s = m(v.start);
+  const e = ok(v.end) && m(v.end) > s ? m(v.end) : s + 60;
+  return busy.some((b) => {
+    if (b.id === selfId || b.date !== v.date || !ok(b.start)) return false;
+    const bs = m(b.start);
+    const be = b.end && ok(b.end) && m(b.end) > bs ? m(b.end) : bs + 60;
+    return bs < e && s < be;
+  });
+}
+

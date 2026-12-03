@@ -224,6 +224,7 @@ svg.lw { display: block; height: .9em; width: auto; flex: none; overflow: visibl
 .field__label { font-size: 14px; font-weight: 500; color: var(--body); }
 .field__req { color: var(--error-fg); margin-left: 3px; }
 .field__help { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.field__help--err { color: var(--error-fg); }
 
 .input, .select, .textarea {
   border: 1px solid var(--input-line); border-radius: var(--r-md); font: inherit;

@@ -64,12 +64,6 @@ export function Advisor({ onApply, onManual }: { onApply: (v: Values) => void; o
   };
   const edit = (id: string) => { setActiveId(id); setStep(1); };
   const move = (_n: number) => edit(qs[0].id);
-  const summary = (questions: Question[]) => <div className="advisor__answers" aria-label="이전 답변">
-    {questions.map((q) => <div className="advisor__answer" key={q.id}>
-      <div><span>{q.q}</span><b>{Array.isArray(a[q.id]) ? (a[q.id] as string[]).join(" · ") : a[q.id] || "건너뜀"}</b></div>
-      <button className="btxt" type="button" onClick={() => edit(q.id)} aria-label={`${q.q} 수정`}>수정</button>
-    </div>)}
-  </div>;
 
   /* ── 제안 화면 ── */
   if (step === 4 && advice) {
@@ -97,38 +91,41 @@ export function Advisor({ onApply, onManual }: { onApply: (v: Values) => void; o
       </div>
     );
     return (
-      <div style={{ maxWidth: 640, margin: "0 auto" }}>
-        <button type="button" className="crumb" style={{ background: "none", border: 0, padding: 0 }} onClick={() => move(3)}><Caret size={14} /> 답변 고치기</button>
+      <div className="advisor" style={{ maxWidth: 720, margin: "0 auto" }}>
         <div className="ph">
           <div>
             <h1 ref={heading} tabIndex={-1} style={{ textWrap: "balance", scrollMarginTop: 24 }}>가이드라인 기준 시험</h1>
-            <p>체크를 풀어 빼거나, 다음 단계에서 더할 수 있어요.</p>
           </div>
         </div>
 
-        <details className="advisor__review"><summary>답변 확인 · 수정</summary>{summary(qs)}</details>
         <div className="stack" style={{ gap: 14 }}>
-          <section className="dcard">
-            {sec(`해당 시험 ${selected.size}`, "체크된 항목이 요청서에 들어가요.")}
-            {cats.map((c) => (
-              <div key={c} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <span style={{ fontSize: 12, fontWeight: 600, color: "var(--brand)" }}>{c}</span>
-                {advice.tests.filter((t) => t.category === c).map((t) => {
-                  const checked = isOn(t.key, t.on);
-                  return (
-                    <label key={t.key} htmlFor={`adv-${t.key}`} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 12px", borderRadius: 12, background: checked ? "var(--tint)" : "var(--sf)", cursor: "pointer" }}>
-                      <input id={`adv-${t.key}`} type="checkbox" checked={checked} onChange={() => toggle(t.key, t.on)} style={{ marginTop: 3, accentColor: "var(--brand)", flex: "none" }} />
-                      <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-                        <b style={{ fontSize: 14.5, fontWeight: 600, color: "var(--ink)" }}>{t.label}</b>
-                        <span style={{ fontSize: 13, color: "var(--body)", lineHeight: 1.5 }}>{t.reason}</span>
-                        <Cite basis={t.basis} />
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            ))}
-          </section>
+          {/* 시안 r-advisor2: 해당 · 시험 · 근거 표. 해당을 풀면 요청서에서 빠진다 */}
+          <div className="adv-tw">
+            <table className="adv-tbl">
+              <thead><tr><th scope="col"><span className="sr-only">해당 여부</span></th><th scope="col">시험</th><th scope="col">근거</th></tr></thead>
+              {cats.map((c) => (
+                <tbody key={c}>
+                  <tr className="adv-tbl__cat"><th scope="rowgroup" colSpan={3}>{c}</th></tr>
+                  {advice.tests.filter((t) => t.category === c).map((t) => {
+                    const checked = isOn(t.key, t.on);
+                    return (
+                      <tr key={t.key} data-on={checked ? "1" : "0"}>
+                        <td className="adv-tbl__pick">
+                          <label htmlFor={`adv-${t.key}`}>
+                            <input id={`adv-${t.key}`} type="checkbox" checked={checked} onChange={() => toggle(t.key, t.on)} aria-label={`${t.label} 해당`} />
+                            <span aria-hidden="true">해당</span>
+                          </label>
+                        </td>
+                        <td><b>{t.label}</b><small>{t.reason}</small></td>
+                        <td className="adv-tbl__cite"><Cite basis={t.basis} /></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              ))}
+            </table>
+          </div>
+          <div><button type="button" className="b2 bsm" onClick={() => move(3)}>답변 고치기</button></div>
 
           {advice.owned.length > 0 && (
             <section className="dcard">
@@ -187,11 +184,11 @@ export function Advisor({ onApply, onManual }: { onApply: (v: Values) => void; o
 
           <p className="note note--tint" role="note">{ADVISOR_DISCLAIMER}</p>
 
-          <div className="cta">
-            <button type="button" className="b1 blg bfull" disabled={selected.size === 0} onClick={() => onApply(toRequestValues(a, advice, selected))}>
+          <div className="adv-bar">
+            <span className="adv-bar__n tnum">해당 시험 {selected.size}개</span>
+            <button type="button" className="b1" disabled={selected.size === 0} onClick={() => onApply(toRequestValues(a, advice, selected))}>
               이 구성으로 계속
             </button>
-            <p className="cta__note">다음 단계에서 시험물질명, 일정, 세부 조건을 입력해요</p>
           </div>
         </div>
       </div>

@@ -73,7 +73,7 @@ export type PendingInput = { email: string; values: Values; files: FileMeta[]; i
  */
 export async function createPending(input: PendingInput): Promise<{ token: string; uploads: UploadTicket[]; mailed: boolean; codeLength: number } | { error: string; status: number }> {
   const sb = getSupabaseAdmin();
-  if (!sb) return { error: "지금은 접수를 저장할 수 없어요. 잠시 후 다시 시도해 주세요.", status: 503 };
+  if (!sb) return { error: "지금은 요청서를 접수할 수 없어요. 잠시 후 다시 보내거나 support@danchu.kr로 알려 주세요.", status: 503 };
   const email = input.email.toLowerCase();
 
   const { data: prof } = await sb.from("profiles").select("id, role").eq("email", email).maybeSingle();
@@ -154,7 +154,7 @@ export async function pendingPreview(token: string, email: string): Promise<{ cl
   // 다른 계정의 임시 요청서는 있는지조차 알리지 않는다
   if (!row || row.email.toLowerCase() !== email.toLowerCase()) return { error: "맡겨 둔 요청서를 찾지 못했어요. 요청서를 쓸 때 입력한 이메일로 로그인했는지 확인해 주세요.", status: 404 };
   if (row.claimed_rfq_no) return { claimedRfqNo: row.claimed_rfq_no, substance: "", company: "", categories: [], files: [] };
-  if (new Date(row.expires_at).getTime() < Date.now()) return { error: "요청서를 맡긴 지 7일이 지나 보관 기간이 끝났어요. 같은 브라우저에서 열면 임시 저장된 내용으로 다시 보낼 수 있어요.", status: 410 };
+  if (new Date(row.expires_at).getTime() < Date.now()) return { error: "인증 기한(7일)이 지났어요. 이 브라우저에 임시 저장된 요청서로 다시 보내 주세요.", status: 410 };
   if (row.verify_type === BLOCKED_VERIFY_TYPE) return { error: "이 계정으로는 견적 요청서를 보낼 수 없어요. 의뢰자로 쓰실 다른 이메일로 다시 보내 주세요.", status: 403 };
   const p = (row.payload ?? {}) as Values;
   const str = (k: string) => (typeof p[k] === "string" ? (p[k] as string).trim().slice(0, 200) : "");
@@ -171,10 +171,10 @@ export async function claimPending(token: string, user: { id: string; email: str
   const sb = getSupabaseAdmin();
   if (!sb) return { error: "저장소 미설정", status: 503 };
   const { data: row } = await sb.from("rfq_pending").select("*").eq("token", token).maybeSingle();
-  if (!row) return { error: "맡겨 둔 요청서를 찾지 못했어요. 다시 보내 주세요.", status: 404 };
+  if (!row) return { error: "인증할 요청서를 찾지 못했어요. 요청서에서 다시 보내 주세요.", status: 404 };
   if (row.email.toLowerCase() !== user.email.toLowerCase()) return { error: "요청서를 쓸 때 입력한 이메일과 다른 계정으로 로그인되어 있어요.", status: 403 };
   if (row.claimed_rfq_no) return { rfqNo: row.claimed_rfq_no, started: true };
-  if (new Date(row.expires_at).getTime() < Date.now()) return { error: "요청서를 맡긴 지 7일이 지나 보관 기간이 끝났어요. 같은 브라우저에서 열면 임시 저장된 내용으로 다시 보낼 수 있어요.", status: 410 };
+  if (new Date(row.expires_at).getTime() < Date.now()) return { error: "인증 기한(7일)이 지났어요. 이 브라우저에 임시 저장된 요청서로 다시 보내 주세요.", status: 410 };
   if (row.verify_type === BLOCKED_VERIFY_TYPE) return { error: "이 계정으로는 견적 요청서를 보낼 수 없어요. 의뢰자로 쓰실 다른 이메일로 다시 보내 주세요.", status: 403 };
   // 의뢰자 계정으로만 접수한다 (기관·운영자 계정 세션으로 메일 버튼을 연 경우)
   const { data: prof } = await sb.from("profiles").select("role").eq("id", user.id).maybeSingle();

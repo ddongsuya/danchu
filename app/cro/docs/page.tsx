@@ -8,6 +8,7 @@ import { mmdd } from "@/lib/format";
 import "@/components/cro/quote/quote.css";
 import "@/components/cro/layout-quote.css";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,18 @@ export default async function CroDocs({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const raw = sp.q;
   const q = typeof raw === "string" ? raw.trim().slice(0, 60) : "";
-  const [all, trash] = dbReady() ? await Promise.all([listDocs(org.id), listTrash(org.id)]) : [[], []];
+  let all: Awaited<ReturnType<typeof listDocs>>, trash: Awaited<ReturnType<typeof listTrash>>;
+  try {
+    [all, trash] = dbReady() ? await Promise.all([listDocs(org.id), listTrash(org.id)]) : [[], []];
+  } catch {
+    // 불러오기 실패를 빈 목록으로 숨기지 않는다 (시안 c-docs err)
+    return (
+      <>
+        <div className="ph"><div><h1>견적서</h1></div></div>
+        <ErrorState title="견적서를 불러오지 못했어요" />
+      </>
+    );
+  }
   const trashView = sp.view === "trash";
   if (trashView) {
     return (

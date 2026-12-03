@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { inkOn, LAYOUTS, type DocData, type DocHead, type QuoteStyle } from "@/lib/quote-doc";
 import { uploadToSigned } from "@/lib/upload";
 import { useToast } from "@/components/ui/Toast";
 import { Cover, QuotePage, pageCount } from "./DocPages";
+import { PayScheduleField } from "@/components/cro/PayScheduleField";
+import { useLeaveGuard } from "@/components/cro/leave-guard";
 
 const SWATCHES = ["#1b1b19", "#23395b", "#1f4e46", "#5b2333", "#4a3f6b", "#6b4a1f"];
 const STEPS = [
@@ -53,12 +55,10 @@ export function StyleEditor({ initial, sample, sampleIsReal, requests, readOnly 
   const [hex, setHex] = useState(initial.brandColor ?? "#1b1b19");
   const logoRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  // 저장하지 않고 화면 안 링크로 나가면 확인 창, 새로고침·탭 닫기는 브라우저 경고 (시안 c-style leave)
+  useLeaveGuard({ dirty, what: "견적서 양식", manual: true });
+  /** 칸 바로 아래 오류 (시안 c-style ferr · logo) */
+  const [logoErr, setLogoErr] = useState("");
 
   const set = (p: Partial<QuoteStyle>) => { setSt((s) => ({ ...s, ...p })); setDirty(true); setMsg(null); };
   const setSup = (k: keyof QuoteStyle["supplier"], v: string) => set({ supplier: { ...st.supplier, [k]: v } });
@@ -66,8 +66,9 @@ export function StyleEditor({ initial, sample, sampleIsReal, requests, readOnly 
 
   const pickLogo = async (f: File | null) => {
     if (!f) return;
-    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return setMsg({ ok: false, text: "로고는 PNG·JPG·WEBP 이미지로 올려 주세요." });
-    try { set({ logo: await shrink(f) }); } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : "이미지를 읽지 못했어요." }); }
+    setLogoErr("");
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return setLogoErr("PNG, JPG, WEBP 파일만 올릴 수 있어요.");
+    try { set({ logo: await shrink(f) }); } catch (e) { setLogoErr(e instanceof Error ? e.message : "이미지를 읽지 못했어요."); }
   };
 
   const save = async () => {
@@ -77,11 +78,13 @@ export function StyleEditor({ initial, sample, sampleIsReal, requests, readOnly 
     setBusy(false);
     if (!r?.ok) return setMsg({ ok: false, text: d?.error || "저장하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요." });
     setDirty(false);
-    toast("견적서 양식을 저장했어요.");
+    toast("견적서 양식을 저장했어요");
     router.refresh();
   };
 
   const color = st.brandColor ?? "#1b1b19";
+  // 직접 입력한 색 코드가 #RRGGBB 가 아니면 칸 아래 오류. 저장되는 색은 마지막으로 맞게 적은 색이다
+  const hexOk = /^#[0-9a-f]{6}$/i.test(hex) || hex.length < 2;
   return (
     <div className="qsty">
       <div className="qsty__form">
@@ -112,7 +115,7 @@ export function StyleEditor({ initial, sample, sampleIsReal, requests, readOnly 
                 {st.logo && <button type="button" className="btxt" disabled={readOnly} onClick={() => set({ logo: null })}>로고 지우기</button>}
               </div>
             </div>
-            <p className="fld__help">PNG·JPG·WEBP. 가로가 긴 로고가 잘 맞아요. 없으면 기관명이 글자로 들어가요.</p>
+            {logoErr ? <p className="fld__err" role="alert">{logoErr}</p> : <p className="fld__help">PNG·JPG·WEBP. 가로가 긴 로고가 잘 맞아요. 없으면 기관명이 글자로 들어가요.</p>}
           </div>
           <div className="fld">
             <span className="fld__lab">로고 위치</span>
@@ -124,8 +127,9 @@ export function StyleEditor({ initial, sample, sampleIsReal, requests, readOnly 
             <span className="fld__lab">브랜드 색</span>
             <div className="qsty__sw" role="radiogroup" aria-label="브랜드 색">
               {SWATCHES.map((c) => <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={c} disabled={readOnly} style={{ background: c }} onClick={() => { set({ brandColor: c }); setHex(c); }} />)}
-              <input aria-label="색 직접 입력" className="inp qsty__hex tnum" value={hex} maxLength={7} disabled={readOnly} onChange={(e) => { const v = e.target.value.trim(); setHex(v); if (/^#[0-9a-f]{6}$/i.test(v)) set({ brandColor: v.toLowerCase() }); }} />
+              <input aria-label="색 직접 입력" className="inp qsty__hex tnum" value={hex} maxLength={7} disabled={readOnly} aria-invalid={!hexOk || undefined} aria-describedby={hexOk ? undefined : "hex-err"} onChange={(e) => { const v = e.target.value.trim(); setHex(v); if (/^#[0-9a-f]{6}$/i.test(v)) set({ brandColor: v.toLowerCase() }); }} />
             </div>
+            {!hexOk && <p className="fld__err" id="hex-err" role="alert">색 코드를 확인해 주세요.</p>}
             <p className="fld__help">표 머리글과 제목에 쓰여요. 글자색은 읽기 쉬운 색으로 자동 조정돼요{inkOn(color) === "#1b1b19" ? " (지금은 먹색 글자)" : ""}.</p>
           </div>
         </section>
@@ -143,7 +147,8 @@ export function StyleEditor({ initial, sample, sampleIsReal, requests, readOnly 
         <section className="qsty__sec">
           <h2 className="qsty__h2">거래 조건 기본 문구</h2>
           <p className="qed__muted">새 견적서에 미리 채워져요. 견적서마다 고칠 수 있어요.</p>
-          <div className="fld"><label className="fld__lab" htmlFor="t-pay">결제 조건</label><input id="t-pay" className="inp" disabled={readOnly} value={st.terms.pay} maxLength={300} placeholder="예: 계약 시 50%, 최종 보고서 제출 시 50%" onChange={(e) => setTerm("pay", e.target.value)} /></div>
+          {/* 기본 지급 조건 (시안 c-style pay): 줄이 없으면 "지급 조건 추가"가 착수금 30 · 중도금 40 · 잔금 30 을 채운다 */}
+          <PayScheduleField value={st.terms.pay} disabled={readOnly} onChange={(v) => setTerm("pay", v)} />
           <div className="fld"><label className="fld__lab" htmlFor="t-extra">별도 비용</label><input id="t-extra" className="inp" disabled={readOnly} value={st.terms.extra} maxLength={300} placeholder="예: 시험물질 운송, 영문 보고서" onChange={(e) => setTerm("extra", e.target.value)} /></div>
           <div className="fld"><label className="fld__lab" htmlFor="t-note">비고</label><textarea id="t-note" className="ta" rows={2} disabled={readOnly} value={st.terms.note} maxLength={600} placeholder="예: 시험 설계가 바뀌면 수정 견적서를 다시 드립니다." onChange={(e) => setTerm("note", e.target.value)} /></div>
         </section>

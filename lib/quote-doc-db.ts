@@ -144,7 +144,9 @@ export type DocListRow = { id: string; docNo: string; title: string; client: str
 export async function listDocs(orgId: string): Promise<DocListRow[]> {
   const sb = getSupabaseAdmin();
   if (!sb) return [];
-  const { data } = await sb.from("cro_quote_docs").select("id, doc_no, title, client, rfq_no, supply, data, updated_at").eq("org_id", orgId).order("updated_at", { ascending: false }).limit(200);
+  const { data, error } = await sb.from("cro_quote_docs").select("id, doc_no, title, client, rfq_no, supply, data, updated_at").eq("org_id", orgId).order("updated_at", { ascending: false }).limit(200);
+  // 못 읽으면 빈 목록이 아니라 오류로 (목록 화면이 "견적서를 불러오지 못했어요"를 보여 준다)
+  if (error) throw new Error(`listDocs: ${error.message}`);
   return (data ?? []).map((r) => ({
     id: r.id, docNo: r.doc_no, title: r.title, client: r.client, rfqNo: r.rfq_no, supply: r.supply, updatedAt: r.updated_at,
     tests: Array.isArray((r.data as { tests?: unknown })?.tests) ? ((r.data as { tests: unknown[] }).tests.length) : 0,

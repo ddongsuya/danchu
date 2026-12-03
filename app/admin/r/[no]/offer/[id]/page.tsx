@@ -35,7 +35,7 @@ export default async function OperatorOfferSummary({ params }: { params: Promise
           </div>
         </div>
         <p className="note note--tint q-note">기관이 보낸 견적서 PDF 기준 · 기관 열람으로 기록하지 않음</p>
-        <ReplyForm proxy token={inv.token} backHref={`/admin/r/${no}`} doneHref={`/admin/r/${no}`} catalogHref={null} />
+        <ReplyForm proxy proxyFor={got.croName} token={inv.token} backHref={`/admin/r/${no}`} doneHref={`/admin/r/${no}`} catalogHref={null} />
       </>
     );
   }

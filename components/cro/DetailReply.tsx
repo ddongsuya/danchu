@@ -7,6 +7,7 @@ import { Caret } from "@/components/app/ui";
 import { DETAIL_STATUS_LABEL, revisedTotal, type DetailDraft, type DetailLine, type DetailReplyItem, type DetailStatus } from "@/lib/detail-quote";
 import { md } from "@/lib/format";
 import { Ban, testsLine } from "./CroStory";
+import { OfflineBan, useOnline } from "./leave-guard";
 import "./layout-request.css";
 
 /**
@@ -112,6 +113,8 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
   const shownWeeks = view.reply ? view.reply.weeks : weeks;
 
   const [showPreview, setShowPreview] = useState(false);
+  // 연결이 끊기면 위에 띠 (시안 c-detail2 off). 쓰는 내용은 자동 저장이라 나가기 확인은 두지 않는다
+  const online = useOnline();
   const toggle = (seq: number) => setPicked((p) => (p.includes(seq) ? p.filter((x) => x !== seq) : [...p, seq]));
 
   // 2차 회신은 한 번이라 보내기 전에 확인 창에서 결과를 알리고, 창 안에서 보낸다 (시안 검토판 c-detail2~send · ~keep · q-detail~keep)
@@ -175,6 +178,7 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
           onClose={() => setShowPreview(false)}
         />
       )}
+      {live && !online && <OfflineBan onRetry={() => router.refresh()} />}
       {!live && <Ban tone="end" action={<Link href={backHref} className="b2">요청으로 돌아가기</Link>}>{endText}</Ban>}
 
       <div className="dr-grid">

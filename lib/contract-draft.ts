@@ -42,7 +42,7 @@ export type ContractInput = {
   sponsor: ContractParty;
   cro: ContractParty;
   items: { seq: number; name: string; avail: string | null; amount: number | null; weeks: number | null }[];
-  quote: { pay_terms: string | null; start_date: string | null; report_lang: string | null; includes: string[] | null; final_weeks: number | null; revision: number | null; glp?: boolean };
+  quote: { pay_terms: string | null; start_date: string | null; report_lang: string | null; includes: string[] | null; final_weeks: number | null; revision: number | null; glp?: boolean; submitted_at?: string | null };
   /** 기관 견적서 양식의 조건 (lib/quote-doc QuoteStyle.terms) */
   terms?: { extra?: string; note?: string } | null;
 };

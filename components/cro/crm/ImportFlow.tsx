@@ -7,7 +7,7 @@
 import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, FileXls, UploadSimple } from "@phosphor-icons/react";
-import { IMPORT_FIELDS, LOST_REASONS, STAGES, STAGE_LABEL, guessField, guessStage, planImport, type ImportField, type ImportMode, type StageValue } from "@/lib/crm-deals";
+import { IMPORT_FIELDS, LOST_REASONS, STAGES, STAGE_LABEL, guessField, guessStage, planImport, skippedRowsCsv, type ImportField, type ImportMode, type StageValue } from "@/lib/crm-deals";
 import { readCsv, readXlsx, type ReadSheet } from "@/lib/xlsx-read";
 import { Err } from "./forms";
 import "@/components/cro/layout-request.css";
@@ -164,6 +164,20 @@ export function ImportFlow({ companies, members, me, paths }: { companies: Co[];
                 <div><dt>안건</dt><dd className="tnum">{done.deals}건</dd></div>
                 {done.skipped > 0 && <div><dt>건너뛴 줄</dt><dd className="tnum">{done.skipped}줄</dd></div>}
               </dl>
+              {done.skipped > 0 && plan && (
+                <div className="lr-ban lr-ban--bad" role="alert">
+                  <p className="lr-ban__t"><span>{body.length.toLocaleString("ko-KR")}행 중 {(body.length - done.skipped).toLocaleString("ko-KR")}행을 가져왔어요. {done.skipped.toLocaleString("ko-KR")}행은 가져오지 못했어요.</span></p>
+                  <button type="button" className="b2 bsm" onClick={() => {
+                    // 브라우저에서 만든 표라 서버를 거치지 않는다. 엑셀이 한글을 읽도록 BOM 을 붙인다
+                    const url = URL.createObjectURL(new Blob(["\uFEFF" + skippedRowsCsv(header, body, plan.rows)], { type: "text/csv;charset=utf-8" }));
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `${file?.name.replace(/\.[^.]+$/, "") ?? "가져오기"}_가져오지_못한_행.csv`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}>실패한 행 내려받기</button>
+                </div>
+              )}
               <div className="cx-ph__acts">
                 <Link className="b1" href={paths.deals}>안건 보드 보기</Link>
                 <Link className="b2" href={paths.clients}>고객사 보기</Link>

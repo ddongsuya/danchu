@@ -39,7 +39,7 @@ export default async function CroTierPreview({ searchParams }: { searchParams: P
       <Shell session={SESSION} nav={nav} tabs={tabs} plan={PLANS[tier].name} usage={usage} recent={q.bell === "none" ? [] : RECENT}>
         {/* 시안 검토판 c-req-free: 시범 운영 중에는 모든 기관이 Pro 메뉴라 무료·Plus 메뉴는 2028년 이후 화면이다 */}
         {!c && <p className="cx-preview" role="note">2028년 이후 {PLANS[tier].name} 요금제 메뉴 예시 · 시범 운영 중에는 모든 기관이 Pro 메뉴를 봐요</p>}
-        {c ? <TodayView c={c} undecided={[...c.danchu.values()]} /> : <RequestsBoard items={items} awards={[]} query={{ tab: "all", q: "", cat: "", due: "", glp: "", sp: "", sel: null }} paths={PATHS} companyOf={{}} today={todaySeoul()} base="/design-preview/cro-tier" />}
+        {c ? <TodayView c={c} undecided={[...c.danchu.values()]} /> : <RequestsBoard items={items} awards={[]} query={{ tab: "all", q: "", cat: "", due: "", glp: "", sp: "", sel: null }} paths={PATHS} companyOf={{}} today={todaySeoul()} base="/design-preview/cro-tier" quota={tier === "free" ? { used, limit: 5 } : undefined} attach={Object.fromEntries(items.map((x, i) => [x.id, i % 3]))} />}
       </Shell>
     </AppState>
   );

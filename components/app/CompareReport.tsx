@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { Cite } from "@/components/Cite";
-import { availOf, differingRows, topCategoryAll, unavailableEverywhere } from "@/lib/compare-report";
+import { availOf, differingRows, ganttRows, topCategoryAll, unavailableEverywhere } from "@/lib/compare-report";
 import { boardDiffCount, short, totalOf, weeksOf, type CompareCol, type CompareRowDef } from "@/lib/compare-board";
 import { notesFor } from "@/lib/test-notes";
 import { md } from "@/lib/format";
@@ -26,7 +26,7 @@ export function CompareReport({ comparedAt, cols, rows, board, banner, detailHre
   const many = cols.length > 1;
   const top = topCategoryAll(cols, rows);
   const maxTotal = Math.max(...cols.map(totalOf), 1);
-  const maxSpan = Math.max(...cols.map((c) => weeksOf(c) || 0), 1);
+  const gantt = ganttRows(cols.map((c) => ({ id: c.id, name: c.name, start: c.start, weeks: weeksOf(c) ?? null })));
   const bar = (label: string, v: number, max: number, text: string) => (
     <div className="rs-bar" key={label}>
       <span className="rs-bar__l">{label}</span>
@@ -50,7 +50,19 @@ export function CompareReport({ comparedAt, cols, rows, board, banner, detailHre
         </div>
         <div>
           <h3>전체 일정</h3>
-          {cols.map((c) => bar(c.name, weeksOf(c) || 0, maxSpan, weeksOf(c) ? `${weeksOf(c)}주` : "미입력"))}
+          {/* 간트 (시안 r-compare-sum): 착수 가능일이 가장 빠른 기관이 0주. 막대 길이는 기관이 적은 기간 */}
+          <div className="rs-gantt">
+            {gantt.rows.map((r) => (
+              <div className="rs-gantt__row" key={r.id}>
+                <span className="rs-bar__l">{r.name}</span>
+                <span className="rs-gantt__t">
+                  {r.weeks ? <i style={{ left: `${(r.from / gantt.span) * 100}%`, width: `${(r.weeks / gantt.span) * 100}%` }} title={`${r.weeks}주`} /> : null}
+                </span>
+                <span className="rs-bar__v tnum">{r.weeks ? `${r.weeks}주` : "미입력"}</span>
+              </div>
+            ))}
+            <div className="rs-gantt__ax tnum" aria-hidden="true"><span /><span>{gantt.ends[0]}</span><span>{gantt.ends[1]}</span></div>
+          </div>
         </div>
       </div>
     </section>
