@@ -62,6 +62,9 @@
 .bd-tb tbody tr:has(.bd-row:focus-visible) td { box-shadow: inset 0 2px 0 var(--ink), inset 0 -2px 0 var(--ink); }
 .bd-mo { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink); }
 .bd-tt { font-weight: 500; }
+/* 표가 오른쪽 상세 칸을 덮던 것 (12-03): 시험 이름 칸이 남는 폭만 쓰고 말줄임, 그래도 넘치면 표 칸 안에서 가로로 넘긴다 */
+.bd-l { overflow-x: auto; }
+.bd-split:not(.bd-split--adm) .bd-tt { width: 100%; max-width: 0; }
 .bd-mut { color: var(--muted); }
 @media (hover: hover) and (pointer: fine) {
   .bd-tb tbody tr:has(.bd-row):hover td { background: var(--surface); }
