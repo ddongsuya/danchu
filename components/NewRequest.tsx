@@ -1,4 +1,5 @@
 "use client";
+import { eulReul } from "@/lib/josa";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -67,7 +68,7 @@ const FIELD_LABELS: Record<string, string> = {
   purpose: "의뢰 목적",
   intent: "요청 성격",
   devField: "개발 분야",
-  authority: "자료 제출처 (복수 선택)",
+  authority: "자료 제출처",
   substance: "시험물질명 또는 코드명",
   start: "희망 착수 시기",
   replyBy: "견적 회신 희망일",
@@ -433,7 +434,7 @@ export function NewRequest({
       }
       if (failed.length)
         throw new Error(
-          `요청서 ${no}를 접수했어요. 첨부 ${failed.length}개를 올리지 못했어요: ${failed.join(", ")}. 다시 올리거나 지금 있는 첨부로 참여 안내를 보낼 수 있어요.`,
+          `요청서 ${eulReul(no)} 접수했어요. 첨부 ${failed.length}개를 올리지 못했어요: ${failed.join(", ")}. 다시 올리거나 지금 있는 첨부로 참여 안내를 보낼 수 있어요.`,
         );
       await finish(no);
     } catch (e) {
@@ -677,7 +678,7 @@ export function NewRequest({
       </p>
       {pendingNo && (
         <Ban action={<Link className="b2 bsm" href={`/app/r/${pendingNo}`}>요청 보기</Link>}>
-          요청서 {pendingNo}를 접수했어요. 첨부가 모두 올라가면 참여 안내를 보내요.
+          요청서 {eulReul(pendingNo)} 접수했어요. 첨부가 모두 올라가면 참여 안내를 보내요.
         </Ban>
       )}
       <fieldset disabled={busy || !!pendingNo} className="request__fieldset">
@@ -768,7 +769,7 @@ export function NewRequest({
               </section>
             )}
             <section className="request__section">
-              <h2>{quick ? "의뢰 개요" : "물질과 의뢰 개요"}</h2>
+              <h2>{quick ? "의뢰 개요" : "물질과 의뢰 목적"}</h2>
               <div className="request__fields">
                 {baseFields(quick ? ["purpose", "devField", "authority"] : ["substance", "purpose", "intent", "devField", "authority"])}
               </div>

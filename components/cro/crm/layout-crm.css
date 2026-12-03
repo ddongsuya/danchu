@@ -215,7 +215,7 @@
 .cx-vr__files li { display: grid; gap: 8px; }
 .cx-vr__f { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cx-vr__files audio { width: 100%; max-width: 420px; }
-.cx-vr__del { justify-self: start; color: var(--danger, var(--ink)); }
+.cx-vr__del { justify-self: start; color: var(--error-fg); }
 .cx-vr__min .ta { width: 100%; min-height: 220px; }
 .cx-vr__bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 @media (max-width: 959px) { .cx-vr { grid-template-columns: minmax(0, 1fr); } }

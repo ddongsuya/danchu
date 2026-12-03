@@ -163,6 +163,8 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
   const [note, setNote] = useState("");
   const [steps, setSteps] = useState<ScheduleStep[]>([]);
   const [pdf, setPdf] = useState<File | null>(null);
+  // 시험별 일정·설계 칸은 접어 두고 줄마다 연다 (승인 시안 A안 c-reply: 한 줄 표)
+  const [more, setMore] = useState<Record<number, boolean>>({});
   const [pdfName, setPdfName] = useState("");
   const [saved, setSaved] = useState<SaveState>("idle");
   // 이 화면에서 마지막으로 저장한 시각. 불러온 초안은 저장된 시각을 모르므로 "저장됨"만 보인다
@@ -497,6 +499,11 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
                             {checks.length > 0 && <span className="pill pill--tint">확인 필요 · {checks.join(" · ")}</span>}
                           </span>
                         )}
+                        {!no && (
+                          <button type="button" className="btxt lr-item__toggle" aria-expanded={!!more[r.seq]} aria-controls={`reply-more-${r.seq}`} onClick={() => setMore((m) => ({ ...m, [r.seq]: !m[r.seq] }))}>
+                            {more[r.seq] ? "세부 조건 닫기" : "세부 조건"}
+                          </button>
+                        )}
                       </div>
                       <div className="seg seg--full lr-item__avail" role="group" aria-label={`${r.name} 수행 가능 여부`}>
                         {AVAILS.map((a) => (
@@ -513,7 +520,7 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
                       </div>
                     </div>
                     {itemErr && <p className="fld__err lr-item__err" role="alert">{itemErr}</p>}
-                    <div className="lr-item__more">
+                    <div className="lr-item__more" id={`reply-more-${r.seq}`}>
                       {checks.length > 0 && !readOnly && (
                         <div className="lr-item__check">
                           <span>요청 조건이 등록한 기본 조건과 달라요. 금액·기간을 이 조건에 맞게 고치거나, 등록한 조건을 모두 확인한 뒤 아래 버튼을 눌러 주세요.</span>
@@ -535,9 +542,9 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
                           </div>
                         </div>
                       )}
-                      {!no && <ItemSchedule it={it} rfq={rfq} nodes={nodes} disabled={readOnly} onChange={(patch) => update(r.seq, patch)} />}
-                      {!no && <DesignEditor value={it.design ?? {}} category={r.category} disabled={readOnly} onChange={(d) => update(r.seq, { design: d })} />}
-                      {!no && r.category === EFFICACY_CAT && <EfficacyCosts value={it.design ?? {}} disabled={readOnly} onChange={(d, t) => update(r.seq, t ? { design: d, amount: t } : { design: d })} />}
+                      {!no && more[r.seq] && <ItemSchedule it={it} rfq={rfq} nodes={nodes} disabled={readOnly} onChange={(patch) => update(r.seq, patch)} />}
+                      {!no && more[r.seq] && <DesignEditor value={it.design ?? {}} category={r.category} disabled={readOnly} onChange={(d) => update(r.seq, { design: d })} />}
+                      {!no && more[r.seq] && r.category === EFFICACY_CAT && <EfficacyCosts value={it.design ?? {}} disabled={readOnly} onChange={(d, t) => update(r.seq, t ? { design: d, amount: t } : { design: d })} />}
                     </div>
                   </div>
                 );

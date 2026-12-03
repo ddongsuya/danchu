@@ -1,66 +1,86 @@
-/* ── 로그인 뒤 화면(.pt: /app · /cro · /admin · /q) 토큰, 2026-11-26 시안 v7 ─────────────────
-   OpenAI Platform·ChatGPT 짜임에 맞춘 흑백 중립. 형광펜 노랑과 Host Grotesk는 쓰지 않는다(사용자 결정 11-26).
-   "차이" 강조는 노랑 대신 옅은 회색 바탕 + 굵기로.
-   모서리: 입력·버튼 8, 카드·패널 12, 필터·배지만 pill.
-   랜딩(.a)은 그대로 둔다. 랜딩을 바꿀지는 시안을 보고 정하기로 함(사용자 11-26). 그때까지 CLAUDE.md "랜딩과 앱 체계 일치"의 예외.
-   이름은 app/globals.css 와 같은 변수를 .pt 안에서 덮어쓴다. 화면 코드는 바꾸지 않아도 된다. */
+/* ── 로그인 뒤 화면(.pt: /app · /cro · /admin · /q) 토큰. 방향 A "조용한 작업대" (2026-11-30 사용자 선택) ──
+   시안: https://claude.ai/artifact/7aRj8TBgkWTKPfdZPppjgt (시각 방향 A·B 절).
+   - 색: 중립 회색(약간 따뜻한 종이색) + 잉크 하나. 상태색은 실패(빨강)·완료(초록)에만, 주의는 색 없이 테두리로.
+   - 글꼴: Pretendard 하나. 숫자도 같은 글꼴 + tabular-nums (IBM Plex Mono·Host Grotesk 쓰지 않음).
+   - 모서리: 카드·패널 14, 입력·안쪽 상자 10, 작은 표시 6. 버튼·칩·세그먼트·배지는 알약(look-a.css).
+   - "차이"는 바탕색이 아니라 값 앞 점 + 굵게 (look-a.css .cmp-gap 등).
+   이름은 app/globals.css 와 같은 변수를 .pt 안에서 덮어쓴다. 모양 규칙은 look-a.css.
+   랜딩(.a)은 그대로 둔다(사용자 11-26, 랜딩은 시안 보고 정함). */
 
 .pt {
-  --brand: #0d0d0d;
-  --brand-dark: #2b2b2b;
-  --brand-tint: #ececec;   /* 예전 형광펜 옅게 → 옅은 회색 */
-  --brand-line: #d4d4d4;
-  --acc-fill: #e3e3e3;     /* 예전 형광펜 진하게 → 회색 */
+  --brand: #1b1b19;
+  --brand-dark: #33332f;
+  --brand-tint: #efefea;   /* 고른 것·바뀐 칸의 옅은 바탕 */
+  --brand-line: #d2d2ca;
+  --acc-fill: #e4e4de;     /* 예전 형광펜 진하게 → 선 색. 글자 바탕으로만 남은 곳용 */
 
-  --ink: #0d0d0d;
-  --ink-2: #2b2b2b;
-  --body: #2b2b2b;
-  --muted: #5d5d5d;
-  --placeholder: #6b6b6b;
-  --faint: #a3a3a3;
+  --ink: #1b1b19;
+  --ink-2: #33332f;
+  --body: #33332f;
+  --muted: #64645d;
+  --placeholder: #6a6a63;
+  --faint: #a8a8a0;
 
-  --input-line: #d4d4d4;
-  --card-line: #e6e6e6;
-  --dash: #cfcfcf;
-  --track: #ececec;
+  --input-line: #c9c9c0;
+  --card-line: #e4e4de;
+  --dash: #d2d2ca;
+  --track: #ecece8;
 
-  --surface: #f3f3f3;      /* 바깥 캔버스 */
-  --white: #fdfdfd;        /* 본문 패널 */
-  --band: #ececec;
-  --on-brand: #fdfdfd;
+  --surface: #ecece8;      /* 바깥 캔버스 */
+  --white: #fdfdfb;        /* 본문 패널 */
+  --band: #f3f3ef;
+  --on-brand: #fdfdfb;
 
-  --r-sm: 8px;
-  --r-md: 8px;
-  --r-lg: 12px;
+  --error-bg: #f8e7e3;
+  --error-fg: #a3382c;
+  --ok-bg: #e3f0e8;
+  --ok-fg: #2c6a4c;
+  --warn-bg: #f3f3ef;      /* 주의는 색 없이 */
+  --warn-fg: #1b1b19;
+  --ok: var(--ok-fg);      /* portal.css 의 "완료도 잉크" 덮어쓰기를 되돌린다 (A: 완료는 초록) */
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-pill: 999px;
 
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-mono: var(--font-sans);
   font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.005em;
 }
 
 :root[data-theme="dark"] .pt {
-  --brand: #ececec;
-  --brand-dark: #cfcfcf;
-  --brand-tint: #2f2f2f;
-  --brand-line: #3a3a3a;
-  --acc-fill: #3a3a3a;
+  --brand: #ececE6;
+  --brand-dark: #cfcfc8;
+  --brand-tint: #2b2b27;
+  --brand-line: #45453f;
+  --acc-fill: #3a3a35;
 
-  --ink: #ececec;
-  --ink-2: #cfcfcf;
-  --body: #cfcfcf;
-  --muted: #a8a8a8;
-  --placeholder: #9a9a9a;
-  --faint: #6a6a6a;
+  --ink: #ececE6;
+  --ink-2: #cfcfc8;
+  --body: #cfcfc8;
+  --muted: #a3a39b;
+  --placeholder: #9a9a92;
+  --faint: #6a6a63;
 
-  --input-line: #3a3a3a;
-  --card-line: #2f2f2f;
-  --dash: #4a4a4a;
-  --track: #2a2a2a;
+  --input-line: #4a4a44;
+  --card-line: #2f2f2b;
+  --dash: #4a4a44;
+  --track: #2a2a26;
 
-  --surface: #131313;
-  --white: #212121;
-  --band: #262626;
-  --on-brand: #131313;
+  --surface: #151513;
+  --white: #1f1f1c;
+  --band: #272723;
+  --on-brand: #151513;
+
+  --error-bg: #3a201c;
+  --error-fg: #eba297;
+  --ok-bg: #1b3126;
+  --ok-fg: #94cfab;
+  --warn-bg: #272723;
+  --warn-fg: #ececE6;
 }
 
 .pt ::selection { background: var(--ink); color: var(--white); }

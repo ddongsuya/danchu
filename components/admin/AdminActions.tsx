@@ -17,14 +17,11 @@ export function AdminActions({ no, status, submitted, pending, early, closed, aw
   const confirm = useConfirm();
   const [busy, setBusy] = useState("");
 
-  const run = async (key: string, opts: Parameters<typeof confirm>[0]) => {
+  // 확인 창이 떠 있는 동안 누른 버튼은 처리 중으로 보이지 않는다 (처리 중은 창 안 "…하는 중"). 다른 버튼만 잠근다
+  const run = (key: string, opts: Parameters<typeof confirm>[0]): void => {
     if (busy) return;
     setBusy(key);
-    try {
-      if (await confirm(opts)) router.refresh();
-    } finally {
-      setBusy("");
-    }
+    void confirm(opts).then((ok) => { if (ok) router.refresh(); }).finally(() => setBusy(""));
   };
   const post = (body: unknown, fallback: string) => async () => { await adminPost(`/api/admin/rfqs/${no}/status`, body, fallback); };
   const done = status === "closed" || status === "cancelled";
@@ -35,7 +32,7 @@ export function AdminActions({ no, status, submitted, pending, early, closed, aw
     <div className="stack" style={{ gap: 12 }}>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {canClose && (
-          <Button className="b1" pending={busy === "close-replies"} disabled={submitted === 0 || (!!busy && busy !== "close-replies")} title={submitted === 0 ? "제출된 견적이 있어야 마감할 수 있습니다" : undefined} onClick={() => run("close-replies", {
+          <Button className="b1" disabled={submitted === 0 || (!!busy && busy !== "close-replies")} title={submitted === 0 ? "제출된 견적이 있어야 마감할 수 있습니다" : undefined} onClick={() => run("close-replies", {
             title: `견적 ${submitted}건으로 회신을 마감할까요?`,
             body: `마감하면 비교표가 열리고${pending ? ` 제출하지 않은 ${pending}곳의 회신 링크가 닫히며` : ""}, 열린 비교표는 다시 닫거나 회신 기한을 늘릴 수 없습니다.`,
             confirmLabel: "회신 마감",
@@ -47,7 +44,7 @@ export function AdminActions({ no, status, submitted, pending, early, closed, aw
           </Button>
         )}
         {!done && (
-          <Button className="b2" pending={busy === "close"} disabled={!!busy && busy !== "close"} onClick={() => run("close", {
+          <Button className="b2" disabled={!!busy && busy !== "close"} onClick={() => run("close", {
             title: `${josa(no, "을", "를")} 종료할까요?`,
             body: "종료하면 의뢰자에게 종료 알림이 갑니다.",
             confirmLabel: "종료",
@@ -56,10 +53,10 @@ export function AdminActions({ no, status, submitted, pending, early, closed, aw
           })}>종료</Button>
         )}
         {!done && (
-          <Button className="b2 b2--danger" pending={busy === "cancel"} disabled={!!busy && busy !== "cancel"} onClick={() => run("cancel", mopUp(no))}>요청 마무리</Button>
+          <Button className="b2 b2--danger" disabled={!!busy && busy !== "cancel"} onClick={() => run("cancel", mopUp(no))}>요청 마무리</Button>
         )}
         {done && (
-          <Button className="b2" pending={busy === "reopen"} disabled={!!busy} onClick={() => run("reopen", {
+          <Button className="b2" disabled={!!busy} onClick={() => run("reopen", {
             title: `${josa(no, "을", "를")} 다시 열까요?`,
             body: "다시 열면 마무리 전 단계로 돌아갑니다.",
             confirmLabel: "다시 열기",

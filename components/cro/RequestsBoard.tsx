@@ -394,7 +394,7 @@ function WonView({ awards, query, base, today }: { awards: AwardLite[]; query: B
           <div><dt>선정일</dt><dd className="tnum">{mdKo(a.awardedAt)}</dd></div>
           {!a.reportedAt && <div><dt>보고 기한</dt><dd className="tnum">{reportDue(a.awardedAt, today)}</dd></div>}
           <div><dt>선정 금액</dt><dd className="tnum">{a.quoteAmount != null ? a.quoteAmount.toLocaleString("ko-KR") : "-"}</dd></div>
-          {a.reportedAt && <div><dt>체결일</dt><dd className="tnum">{a.contractDate ?? "-"}</dd></div>}
+          {a.reportedAt && <div><dt>체결일</dt><dd className="tnum">{a.contractDate ? mdKo(a.contractDate) : "-"}</dd></div>}
           {a.reportedAt && <div><dt>계약 금액</dt><dd className="tnum">{won(a.contractAmount ?? 0)}</dd></div>}
           {a.reportedAt && a.gapReason && <div><dt>차이 사유</dt><dd>{a.gapReason}</dd></div>}
           {a.reportedAt && a.contractNote && <div><dt>비고</dt><dd>{a.contractNote}</dd></div>}

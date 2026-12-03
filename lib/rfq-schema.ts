@@ -187,6 +187,7 @@ export const WIZ: WizStep[] = [
   {
     eyebrow: "의뢰 개요",
     q: "어디에 제출할 자료인가요?",
+    sub: "복수 선택",
     fields: [
       {
         id: "authority",

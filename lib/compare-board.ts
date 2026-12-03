@@ -3,7 +3,7 @@
  * 브라우저·서버 양쪽에서 부르는 순수 함수만 둔다. 단추는 순위를 매기지 않으므로 기본 순서는 회신 도착 순이다.
  */
 import { INCL_KEYS } from "./cro-data";
-import { comma, md, payTerms, won } from "./format";
+import { comma, md, payTerms } from "./format";
 import { quoteKindLabel } from "./concierge";
 import { compareIncl, oddOnes } from "./compare-incl";
 import type { DetailReplyItem, DetailStatus } from "./detail-quote";
@@ -70,25 +70,40 @@ export const SORTS: [SortKey, string][] = [
 export type View = "all" | "diff";
 
 /** 주소 상태: ?sort=total&view=diff#q-<견적 id>(/doc). 알 수 없는 값은 기본값으로 */
-export type BoardUrl = { sort: SortKey; view: View; quote: string | null; doc: boolean };
+/** pick: 휴대폰에서 나란히 볼 기관 2곳 (2026-11-30 방향 A "조용한 작업대"). 비어 있으면 정렬 순 앞 2곳 */
+export type BoardUrl = { sort: SortKey; view: View; quote: string | null; doc: boolean; pick: string[] };
 export function readBoardUrl(search: string, hash: string): BoardUrl {
   const p = new URLSearchParams(search);
   const s = p.get("sort");
   const m = /^#q-([0-9A-Za-z_-]+)(\/doc)?$/.exec(hash);
-  return { sort: SORTS.some(([k]) => k === s) ? (s as SortKey) : "default", view: p.get("view") === "diff" ? "diff" : "all", quote: m ? m[1] : null, doc: !!m?.[2] };
+  const pick = (p.get("pick") ?? "").split(",").filter((x) => /^[0-9A-Za-z_-]+$/.test(x)).slice(0, 2);
+  return { sort: SORTS.some(([k]) => k === s) ? (s as SortKey) : "default", view: p.get("view") === "diff" ? "diff" : "all", quote: m ? m[1] : null, doc: !!m?.[2], pick };
 }
 /** 지금 주소(search)에 보드 상태를 덮어쓴 search + hash. 기본값은 주소에서 뺀다 */
 export function writeBoardUrl(search: string, u: BoardUrl): string {
   const p = new URLSearchParams(search);
   if (u.sort === "default") p.delete("sort"); else p.set("sort", u.sort);
   if (u.view === "all") p.delete("view"); else p.set("view", u.view);
-  const q = p.toString();
+  if (u.pick.length) p.set("pick", u.pick.join(",")); else p.delete("pick");
+  const q = p.toString().replace(/%2C/g, ",");
   return `${q ? `?${q}` : ""}${u.quote ? `#q-${u.quote}${u.doc ? "/doc" : ""}` : ""}`;
+}
+/** 휴대폰에서 나란히 볼 2곳: 주소에 고른 기관이 있으면 그 순서(정렬 순) 그대로, 없거나 사라졌으면 정렬 순 앞 2곳으로 채운다 */
+export function pickCols(sorted: CompareCol[], pick: string[]): CompareCol[] {
+  const chosen = sorted.filter((c) => pick.includes(c.id));
+  for (const c of sorted) { if (chosen.length >= 2) break; if (!chosen.includes(c)) chosen.push(c); }
+  return sorted.filter((c) => chosen.includes(c));
+}
+/** 칩을 눌렀을 때 새 2곳: 이미 고른 곳이면 그대로, 아니면 표에서 앞쪽 기관을 빼고 새 곳을 넣는다 */
+export function togglePick(current: CompareCol[], id: string): string[] {
+  const ids = current.map((c) => c.id);
+  if (ids.includes(id)) return ids;
+  return [...ids.slice(-1), id];
 }
 export const sortLabel = (k: SortKey) => SORTS.find(([s]) => s === k)?.[1] ?? SORTS[0][1];
 
-/** 표 칸에 쓰는 짧은 금액. 만 원 단위로 떨어지면 "2억 700만", 아니면 원 단위 그대로 */
-export const short = (n: number | null | undefined) => (n == null ? "미입력" : n % 10000 === 0 && n > 0 ? won(n).replace(/만 원$/, "만").trim() : comma(n));
+/** 비교 보고서 금액 표기: 원 단위 전체 (2026-11-27 승인 시안 A안. "6,830만" 같은 줄임 표기는 쓰지 않는다) */
+export const short = (n: number | null | undefined) => (n == null ? "미입력" : comma(n));
 /** 최종보고서 순 정렬 값: 일정이 있으면 최종 주, 예전 견적은 가장 긴 항목 기간, 둘 다 없으면 맨 뒤 */
 const finalOf = (c: CompareCol) => c.final ?? (c.weeks || Infinity);
 export const second = (c: CompareCol) => (c.detail?.status === "submitted" ? c.detail : null);
@@ -99,8 +114,10 @@ export const weeksOf = (c: CompareCol) => second(c)?.weeks ?? c.final ?? c.weeks
 export function sortCols(cols: CompareCol[], by: SortKey): CompareCol[] {
   if (by === "default") return cols;
   const money = (c: CompareCol) => totalOf(c) || Infinity;
+  // 불가 항목이 있는 견적은 총액에 빠진 시험이 있어 같은 범위가 아니다. 금액 순에서는 뒤로 보낸다
+  const gap = (c: CompareCol) => (c.unavailable.length ? 1 : 0);
   return [...cols].sort((a, b) =>
-    by === "total" ? money(a) - money(b) : by === "final" ? finalOf(a) - finalOf(b) || money(a) - money(b) : (a.start || "9999").localeCompare(b.start || "9999"),
+    by === "total" ? gap(a) - gap(b) || money(a) - money(b) : by === "final" ? finalOf(a) - finalOf(b) || money(a) - money(b) : (a.start || "9999").localeCompare(b.start || "9999"),
   );
 }
 

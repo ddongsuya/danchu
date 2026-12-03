@@ -48,11 +48,11 @@ export function InvoiceIssue({ month, label, orgs, due }: { month: string; label
   };
   return (
     <>
-      <Button className="b1" onClick={go}>청구서 만들고 보내기</Button>
+      <Button className="b1" onClick={() => { void go(); }}>청구서 만들고 보내기</Button>
       {partial && (
         <div className="note note--err adm-part" role="alert" style={{ flexBasis: "100%" }}>
           <span>{partial}</span>
-          <Button className="b2 bsm" onClick={retry}>그곳만 다시 보내기</Button>
+          <Button className="b2 bsm" onClick={() => { void retry(); }}>그곳만 다시 보내기</Button>
         </div>
       )}
     </>

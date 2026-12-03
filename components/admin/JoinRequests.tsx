@@ -57,7 +57,7 @@ export function JoinRequests({ orgId, members, orgEmail = null, managed = false 
             {orgEmail && domainOf(m.email) !== domainOf(orgEmail) && <span className="pill pill--warn" style={{ marginTop: 4 }}>대표 이메일과 도메인이 다릅니다</span>}
           </span>
           <span style={{ display: "inline-flex", gap: 6, flex: "none" }}>
-            <Button className="b1 bsm" pending={busy === m.id} disabled={!!busy && busy !== m.id} onClick={() => act(m, true)}>연결</Button>
+            <Button className="b1 bsm" pending={busy === m.id} disabled={!!busy && busy !== m.id} onClick={() => { void act(m, true); }}>연결</Button>
             <button type="button" className="b2 bsm b2--danger" disabled={!!busy} onClick={() => act(m, false)}>거절</button>
           </span>
         </div>
