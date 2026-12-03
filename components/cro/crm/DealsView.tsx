@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { MagnifyingGlass, Plus } from "@phosphor-icons/react/dist/ssr";
-import { DEAL_KINDS, STAGES, STAGE_LABEL, isStage, amountLabel, board, filterDeals, nextLabel, type Stage, closedLabel } from "@/lib/crm-deals";
+import { DEAL_ASK, DEAL_KINDS, STAGES, STAGE_LABEL, isStage, amountLabel, board, filterDeals, nextLabel, type Stage, closedLabel } from "@/lib/crm-deals";
 import { buildQuoteFunnel, quoteRows } from "@/lib/crm-analysis";
 import { periodRange } from "./ReportsView";
 import { wonKo, ymdKst } from "@/lib/crm-shape";
 import { SheetButton } from "./forms";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Board, DealForm, type BoardColumn } from "./deal-ui";
 import { buildOpts, qs } from "./opts";
 import { rowsOf, type CrmCtx } from "./ctx";
@@ -104,10 +105,14 @@ export function DealsView({ c, q }: { c: CrmCtx; q: DealsQuery }) {
             <input id="deal-q" name="q" defaultValue={q.q} placeholder="안건 · 고객사 · 담당자" maxLength={60} />
           </form>
           <Link href={link({ v: q.v === "list" ? "board" : "list" })} className="b2 bsm">{q.v === "list" ? "보드 보기" : "목록 보기"}</Link>
-          <SheetButton className="b1 bsm" title="안건 만들기" label={<><Plus size={16} aria-hidden="true" />안건 만들기</>}><DealForm opts={opts} base={paths.deals} /></SheetButton>
+          <SheetButton className="b1 bsm" title="안건 만들기" askClose={DEAL_ASK} label={<><Plus size={16} aria-hidden="true" />안건 만들기</>}><DealForm opts={opts} base={paths.deals} /></SheetButton>
         </div>
       </header>
 
+      {/* 첫 사용 (시안 c-deals first): 안건이 하나도 없으면 표 대신 만들기 */}
+      {all.length === 0 ? (
+        <EmptyState kind="first" title="아직 안건이 없어요" action={<SheetButton className="b1 bsm" title="안건 만들기" askClose={DEAL_ASK} label="안건 만들기"><DealForm opts={opts} base={paths.deals} /></SheetButton>} />
+      ) : <>
       {q.v === "board" && <dl className="cx-stats">
         <div><dt>보낸 견적 (최근 3개월)</dt><dd className="tnum">{fun.sent}건</dd></div>
         <div><dt>선정</dt><dd className="tnum">{fun.selected}건{pct(fun.selectRate)}</dd></div>
@@ -157,6 +162,7 @@ export function DealsView({ c, q }: { c: CrmCtx; q: DealsQuery }) {
           ) : <p className="cx-none">조건에 맞는 안건이 없어요</p>}
         </>
       )}
+      </>}
     </div>
   );
 }
