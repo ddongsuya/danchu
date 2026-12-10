@@ -29,6 +29,17 @@ export type ContractConfirmVia = "sponsor" | "auto" | "operator" | "legacy";
 /** billing_lines().join_status (0023). joined 만 청구한다 */
 export type JoinStatus = "joined" | "legacy" | "not_joined" | "pilot";
 
+/** 견적서 툴 분류 (0027, lib/quote-calc.ts QuoteClass 와 같은 값) */
+export type QuoteClassDb = "tox" | "pk" | "pd" | "other";
+/** 효력 비용 구분 (lib/efficacy.ts COST_PARTS) */
+export type CostPartDb = "cost_animal" | "cost_dosing" | "cost_eval" | "cost_path" | "cost_report";
+/** 표준 시험 가격 구성 한 줄 */
+export type PricePartDb = { key: string; label: string; amount: number };
+/** 표준 시험 기본 평가항목 한 줄 */
+export type EndpointDb = { key: string; label: string; on: boolean };
+/** cro_quote_docs.status */
+export type QuoteDocStatus = "draft" | "sent" | "revised" | "expired";
+
 /** Row 에서 Insert 를 만든다: 기본값이 있는 컬럼은 선택 */
 type Ins<Row, Optional extends keyof Row> = Omit<Row, Optional> & Partial<Pick<Row, Optional>>;
 
@@ -422,6 +433,14 @@ export type Database = {
           updated_at: string;
           method: string | null;
           sort: number;
+          /** 견적서 툴 표준 시험 (0027). quote_class 를 비우면 category 로 정한다 */
+          quote_class: QuoteClassDb | null;
+          std_price: number | null;
+          std_price_glp: boolean;
+          nonglp_price: number | null;
+          price_parts: PricePartDb[];
+          endpoints: EndpointDb[];
+          detail: string | null;
         };
         Insert: Ins<Database["public"]["Tables"]["cro_catalog"]["Row"], Exclude<keyof Database["public"]["Tables"]["cro_catalog"]["Row"], "org_id" | "item_key" | "category" | "item">>;
         Update: Partial<Database["public"]["Tables"]["cro_catalog"]["Row"]>;
@@ -432,6 +451,104 @@ export type Database = {
         Insert: Ins<Database["public"]["Tables"]["cro_org_presets"]["Row"], "offered" | "package_price" | "note" | "updated_at">;
         Update: Partial<Database["public"]["Tables"]["cro_org_presets"]["Row"]>;
         Relationships: [{ foreignKeyName: "cro_org_presets_org_id_fkey"; columns: ["org_id"]; isOneToOne: false; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
+      };
+      /** 견적서 툴 단가표 (0027) */
+      cro_price_table: {
+        Row: {
+          id: string;
+          org_id: string;
+          quote_class: QuoteClassDb;
+          key: string;
+          label: string;
+          unit: string;
+          amount: number;
+          cost_part: CostPartDb | null;
+          note: string | null;
+          sort: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: Ins<Database["public"]["Tables"]["cro_price_table"]["Row"], "id" | "cost_part" | "note" | "sort" | "created_at" | "updated_at">;
+        Update: Partial<Database["public"]["Tables"]["cro_price_table"]["Row"]>;
+        Relationships: [{ foreignKeyName: "cro_price_table_org_id_fkey"; columns: ["org_id"]; isOneToOne: false; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
+      };
+      /** 견적서 툴 기관 계산 규칙 (0027). 기관마다 한 행 */
+      cro_pricing_rules: {
+        Row: {
+          org_id: string;
+          nonglp_method: "rate" | "items" | "separate";
+          nonglp_rate: number;
+          nonglp_deduct_keys: string[];
+          adjust: Partial<Record<QuoteClassDb, number>>;
+          discount_limit: number;
+          round_unit: number;
+          round_mode: "floor" | "round" | "ceil";
+          round_at: "line" | "total";
+          vat_rate: number;
+          pay_terms: string | null;
+          valid_days: number | null;
+          updated_at: string;
+        };
+        Insert: Ins<Database["public"]["Tables"]["cro_pricing_rules"]["Row"], Exclude<keyof Database["public"]["Tables"]["cro_pricing_rules"]["Row"], "org_id">>;
+        Update: Partial<Database["public"]["Tables"]["cro_pricing_rules"]["Row"]>;
+        Relationships: [{ foreignKeyName: "cro_pricing_rules_org_id_fkey"; columns: ["org_id"]; isOneToOne: true; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
+      };
+      /** 견적서 툴 견적서 (0027). 초안으로만 만들고, 발송한 판은 고치지 않는다 (트리거) */
+      cro_quote_docs: {
+        Row: {
+          id: string;
+          org_id: string;
+          doc_no: string | null;
+          version: number;
+          parent_id: string | null;
+          rfq_id: string | null;
+          invite_id: string | null;
+          status: QuoteDocStatus;
+          client: Obj;
+          terms: Obj;
+          rule: Obj;
+          subtotal: number | null;
+          total: number | null;
+          vat: number | null;
+          checks: Json;
+          template: string | null;
+          valid_until: string | null;
+          sent_at: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: Ins<Database["public"]["Tables"]["cro_quote_docs"]["Row"], Exclude<keyof Database["public"]["Tables"]["cro_quote_docs"]["Row"], "org_id">>;
+        Update: Partial<Database["public"]["Tables"]["cro_quote_docs"]["Row"]>;
+        Relationships: [
+          { foreignKeyName: "cro_quote_docs_org_id_fkey"; columns: ["org_id"]; isOneToOne: false; referencedRelation: "cro_orgs"; referencedColumns: ["id"] },
+          { foreignKeyName: "cro_quote_docs_rfq_id_fkey"; columns: ["rfq_id"]; isOneToOne: false; referencedRelation: "rfq_requests"; referencedColumns: ["id"] },
+        ];
+      };
+      /** 견적서 툴 견적 행 (0027). 계산 내역(steps)과 표준 시험 사본(study)을 저장한다 */
+      cro_quote_doc_lines: {
+        Row: {
+          id: string;
+          doc_id: string;
+          sort: number;
+          catalog_id: string | null;
+          name: string;
+          quote_class: QuoteClassDb;
+          want_glp: boolean;
+          study: Obj;
+          design: Obj;
+          changes: { key: string; qty: number }[];
+          discount: number;
+          manual_amount: number | null;
+          manual_reason: string | null;
+          amount: number;
+          steps: { label: string; delta: number; after: number }[];
+          checks: Json;
+          created_at: string;
+        };
+        Insert: Ins<Database["public"]["Tables"]["cro_quote_doc_lines"]["Row"], Exclude<keyof Database["public"]["Tables"]["cro_quote_doc_lines"]["Row"], "doc_id" | "name" | "quote_class">>;
+        Update: Partial<Database["public"]["Tables"]["cro_quote_doc_lines"]["Row"]>;
+        Relationships: [{ foreignKeyName: "cro_quote_doc_lines_doc_id_fkey"; columns: ["doc_id"]; isOneToOne: false; referencedRelation: "cro_quote_docs"; referencedColumns: ["id"] }];
       };
       invite_reminders: {
         Row: { invite_id: string; kind: string; sent_at: string };

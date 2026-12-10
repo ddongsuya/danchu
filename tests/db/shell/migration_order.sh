@@ -8,6 +8,7 @@
 #     0023 다음에 적용하면 판이 24 가 된다.
 #  6) 0025 는 0024 없이 적용하면 멈추고 아무것도 바꾸지 않으며, 0024 다음에 적용하면 판이 25 가 된다.
 #  7) 0026 은 0025 없이 적용하면 멈추고 아무것도 바꾸지 않으며, 0025 다음에 적용하면 판이 26 이 된다.
+#  8) 0027 은 0026 없이 적용하면 멈추고 아무것도 바꾸지 않으며, 0026 다음에 적용하면 판이 27 이 된다.
 # 별도 데이터베이스(danchu_order)를 만들어 쓰고 지운다. scripts/db-test.sh 가 PSQL·ROOT·PG* 환경을 넘겨 부른다.
 set -uo pipefail
 DB=danchu_order
@@ -60,6 +61,11 @@ grep -q "0019 부터 0025 까지 순서대로" "$TMPD/out" || fail "0026 의 멈
 [[ "$(q -d "$DB" -c "select count(*) from pg_trigger where tgname = 'rfq_requests_compare_lock'")" == "0" ]] || fail "멈춘 0026 이 트리거를 만들었습니다"
 echo "  0026 을 0025 없이 적용: 멈춤 (0019~0025 필요), 바뀐 것 없음"
 
+if q -d "$DB" -f "$ROOT/supabase/migrations/0027_quote_tool.sql" >"$TMPD/out" 2>&1; then fail "0026 없이 0027 이 적용되면 안 됩니다"; fi
+grep -q "0026 까지 순서대로" "$TMPD/out" || fail "0027 의 멈춤 메시지가 다릅니다: $(cat "$TMPD/out")"
+[[ "$(q -d "$DB" -c "select count(*) from information_schema.tables where table_name = 'cro_quote_docs'")" == "0" ]] || fail "멈춘 0027 이 표를 만들었습니다"
+echo "  0027 을 0026 없이 적용: 멈춤 (0026 까지 필요), 바뀐 것 없음"
+
 if q -d "$DB" -f "$ROOT/supabase/migrations/0025_flow_redesign.sql" >"$TMPD/out" 2>&1; then fail "0024 없이 0025 가 적용되면 안 됩니다"; fi
 grep -q "0019 부터 0024 까지 순서대로" "$TMPD/out" || fail "0025 의 멈춤 메시지가 다릅니다: $(cat "$TMPD/out")"
 [[ "$(q -d "$DB" -c "select count(*) from information_schema.columns where table_name = 'rfq_requests' and column_name = 'started_at'")" == "0" ]] || fail "멈춘 0025 가 일부를 바꿨습니다"
@@ -89,3 +95,9 @@ V="$(q -d "$DB" -c "select public.danchu_schema_version()")"
 [[ "$V" == "26" ]] || fail "판은 26 이어야 합니다 (실제 $V)"
 [[ "$(q -d "$DB" -c "select count(*) from pg_trigger where tgname in ('rfq_requests_compare_lock', 'cro_quotes_compare_lock', 'cro_quote_items_compare_lock', 'cro_quote_addons_compare_lock')")" == "4" ]] || fail "0026 트리거 4개가 있어야 합니다"
 echo "  0025 → 0026: 판 26, 열린 비교표 고정 트리거 4개"
+
+q -d "$DB" -f "$ROOT/supabase/migrations/0027_quote_tool.sql" >"$TMPD/out" 2>&1 || { cat "$TMPD/out" >&2; fail "0027 적용 실패"; }
+V="$(q -d "$DB" -c "select public.danchu_schema_version()")"
+[[ "$V" == "27" ]] || fail "판은 27 이어야 합니다 (실제 $V)"
+[[ "$(q -d "$DB" -c "select count(*) from information_schema.tables where table_name in ('cro_price_table', 'cro_pricing_rules', 'cro_quote_docs', 'cro_quote_doc_lines')")" == "4" ]] || fail "0027 표 4개가 있어야 합니다"
+echo "  0026 → 0027: 판 27, 견적서 툴 표 4개"

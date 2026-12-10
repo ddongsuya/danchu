@@ -185,13 +185,13 @@ begin
   perform pg_temp.t_eq((select count(*)::int from pg_constraint where conname = 'billing_adjustments_credit_only'), 1, '제약 하나');
 end $$;
 
--- 4) 두 번 적용해도 트리거가 하나씩이고 판은 26
+-- 4) 두 번 적용해도 트리거가 하나씩이고 판은 26 이상 (뒤 마이그레이션이 판을 올린다)
 do $$
 begin
   perform pg_temp.t_eq((select count(*)::int from pg_trigger where tgname = 'rfq_requests_compare_lock' and not tgisinternal), 1, '요청 트리거 하나');
   perform pg_temp.t_eq((select count(*)::int from pg_trigger where tgname = 'cro_quotes_compare_lock' and not tgisinternal), 1, '견적 트리거 하나');
   perform pg_temp.t_eq((select count(*)::int from pg_trigger where tgname = 'cro_quote_items_compare_lock' and not tgisinternal), 1, '항목 트리거 하나');
   perform pg_temp.t_eq((select count(*)::int from pg_trigger where tgname = 'cro_quote_addons_compare_lock' and not tgisinternal), 1, '별도 옵션 트리거 하나');
-  perform pg_temp.t_eq(public.danchu_schema_version(), 26, '판 26');
+  perform pg_temp.t_assert(public.danchu_schema_version() >= 26, '판 26 이상');
   perform pg_temp.t_assert(not has_function_privilege('authenticated', 'public.rfq_requests_compare_lock()', 'execute'), '트리거 함수는 로그인 사용자가 부르지 못한다');
 end $$;
