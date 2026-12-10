@@ -228,7 +228,7 @@ export function PricingEditor({ initialTable, initialRule, partOptions, preview 
           <h2 id="pv-title" style={{ fontSize: 17, margin: 0 }}>이 규칙으로 계산하면</h2>
           <p style={{ fontSize: 13.5, color: "var(--muted)", margin: "4px 0 0" }}>GLP 표준 가격 1억 원인 독성 시험을 비GLP로 요청받은 예시입니다. 위 규칙을 바꾸면 바로 다시 계산됩니다.</p>
         </div>
-        <table className="tbl">
+        <div className="tbl-wrap"><table className="tbl">
           <thead><tr><th scope="col">단계</th><th scope="col" style={{ textAlign: "right" }}>변동</th><th scope="col" style={{ textAlign: "right" }}>금액</th></tr></thead>
           <tbody>
             {pv.steps.map((s, i) => (
@@ -241,7 +241,7 @@ export function PricingEditor({ initialTable, initialRule, partOptions, preview 
             <tr><td>VAT</td><td /><td style={{ textAlign: "right" }}>{comma(pv.vat)}</td></tr>
             <tr style={{ fontWeight: 600 }}><td>합계 (VAT 포함)</td><td /><td style={{ textAlign: "right" }}>{comma(pv.total + pv.vat)}</td></tr>
           </tbody>
-        </table>
+        </table></div>
         {pv.checks.length > 0 && (
           <div className="note note--tint" style={{ flexDirection: "column", gap: 4 }}>{pv.checks.map((c) => <div key={c}>{c}</div>)}</div>
         )}

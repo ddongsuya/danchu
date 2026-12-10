@@ -484,4 +484,5 @@
 @media (max-width: 640px) {
   .pt .pr-row, .pt .pr-row:has(select) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-bottom: 10px; border-bottom: 1px solid var(--track); }
   .pt .pr-row > input:first-child { grid-column: 1 / -1; }
+  .pt .pr-row > button:last-child { grid-column: 1 / -1; justify-self: end; }
 }
