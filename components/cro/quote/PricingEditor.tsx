@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { comma } from "@/lib/format";
+import { Caret } from "@/components/app/ui";
 import { QUOTE_CLASS_LABEL, type QuoteClass } from "@/lib/quote-calc";
 import { QUOTE_CLASSES } from "@/lib/quote-studies";
 import {
@@ -107,17 +108,17 @@ export function PricingEditor({ initialTable, initialRule, partOptions, preview 
           <div className="stack" style={{ gap: 10 }}>
             {rows.map((r) => (
               <div key={r.id} className="pr-row">
-                <input aria-label="항목 이름" placeholder="항목 이름" value={r.label} onChange={(e) => edit(r.id, { label: e.target.value.slice(0, 80) })} />
-                <input aria-label={`${r.label || "항목"} 단위`} placeholder="단위" value={r.unit} onChange={(e) => edit(r.id, { unit: e.target.value.slice(0, 20) })} />
+                <input className="inp" aria-label="항목 이름" placeholder="항목 이름" value={r.label} onChange={(e) => edit(r.id, { label: e.target.value.slice(0, 80) })} />
+                <input className="inp" aria-label={`${r.label || "항목"} 단위`} placeholder="단위" value={r.unit} onChange={(e) => edit(r.id, { unit: e.target.value.slice(0, 20) })} />
                 <div className="numin">
                   <input aria-label={`${r.label || "항목"} 금액`} type="text" inputMode="numeric" placeholder="0" value={r.amount != null ? r.amount.toLocaleString("ko-KR") : ""} onChange={(e) => { const v = e.target.value.replace(/[^\d]/g, "").slice(0, 13); edit(r.id, { amount: v ? Number(v) : null }); }} />
                   <span>원</span>
                 </div>
                 {cls === "pd" && (
-                  <select aria-label={`${r.label || "항목"} 비용 구분`} value={r.cost_part ?? ""} onChange={(e) => edit(r.id, { cost_part: (e.target.value || null) as CostPart | null })}>
+                  <div className="selwrap"><select className="sel" aria-label={`${r.label || "항목"} 비용 구분`} value={r.cost_part ?? ""} onChange={(e) => edit(r.id, { cost_part: (e.target.value || null) as CostPart | null })}>
                     <option value="">비용 구분</option>
                     {COST_PARTS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-                  </select>
+                  </select><Caret dir="down" color="var(--muted)" /></div>
                 )}
                 <button type="button" className="btxt" aria-label={`${r.label || "항목"} 빼기`} onClick={() => remove(r.id)}>빼기</button>
               </div>
@@ -175,26 +176,26 @@ export function PricingEditor({ initialTable, initialRule, partOptions, preview 
         <div className="pr-grid">
           <div className="fld">
             <label className="fld__lab" htmlFor="r-ru">절사 단위</label>
-            <select id="r-ru" value={rule.round_unit} onChange={(e) => set({ round_unit: Number(e.target.value) })}>
+            <div className="selwrap"><select className="sel" id="r-ru" value={rule.round_unit} onChange={(e) => set({ round_unit: Number(e.target.value) })}>
               {ROUND_UNITS.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
-            </select>
+            </select><Caret dir="down" color="var(--muted)" /></div>
           </div>
           {rule.round_unit > 1 && (
             <>
               <div className="fld">
                 <label className="fld__lab" htmlFor="r-rm">절사 방법</label>
-                <select id="r-rm" value={rule.round_mode} onChange={(e) => set({ round_mode: e.target.value as RuleForm["round_mode"] })}>
+                <div className="selwrap"><select className="sel" id="r-rm" value={rule.round_mode} onChange={(e) => set({ round_mode: e.target.value as RuleForm["round_mode"] })}>
                   <option value="floor">버림</option>
                   <option value="round">반올림</option>
                   <option value="ceil">올림</option>
-                </select>
+                </select><Caret dir="down" color="var(--muted)" /></div>
               </div>
               <div className="fld">
                 <label className="fld__lab" htmlFor="r-ra">절사 위치</label>
-                <select id="r-ra" value={rule.round_at} onChange={(e) => set({ round_at: e.target.value as RuleForm["round_at"] })}>
+                <div className="selwrap"><select className="sel" id="r-ra" value={rule.round_at} onChange={(e) => set({ round_at: e.target.value as RuleForm["round_at"] })}>
                   <option value="total">합계에서 한 번</option>
                   <option value="line">시험마다</option>
-                </select>
+                </select><Caret dir="down" color="var(--muted)" /></div>
               </div>
             </>
           )}
@@ -203,7 +204,7 @@ export function PricingEditor({ initialTable, initialRule, partOptions, preview 
         <div className="pr-grid">
           <div className="fld">
             <label className="fld__lab" htmlFor="r-pay">결제 조건 <span style={{ fontWeight: 400, color: "var(--muted)" }}>비워 두면 견적서마다 적습니다</span></label>
-            <input id="r-pay" value={rule.pay_terms ?? ""} placeholder="예: 착수금 30%, 중도금 40%, 잔금 30%" maxLength={200} onChange={(e) => set({ pay_terms: e.target.value || null })} />
+            <input className="inp" id="r-pay" value={rule.pay_terms ?? ""} placeholder="예: 착수금 30%, 중도금 40%, 잔금 30%" maxLength={200} onChange={(e) => set({ pay_terms: e.target.value || null })} />
           </div>
           <div className="fld">
             <label className="fld__lab" htmlFor="r-valid">유효기간 <span style={{ fontWeight: 400, color: "var(--muted)" }}>발행일부터</span></label>
