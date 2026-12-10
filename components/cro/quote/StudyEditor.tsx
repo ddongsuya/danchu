@@ -151,7 +151,7 @@ function StudyCard({ study: s, dirty, preview, startOpen, onChange, onSaved }: {
               <div className="stack" style={{ gap: 8 }}>
                 {s.price_parts.map((p, i) => (
                   <div key={i} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                    <input aria-label="구성 이름" value={p.label} placeholder="이름" onChange={(e) => setPart(i, { label: e.target.value.slice(0, 60) })} style={{ flex: 1, minWidth: 0 }} />
+                    <input className="inp" aria-label="구성 이름" value={p.label} placeholder="이름" onChange={(e) => setPart(i, { label: e.target.value.slice(0, 60) })} style={{ flex: 1, minWidth: 0 }} />
                     <div className="numin" style={{ width: 170 }}>
                       <input aria-label={`${p.label || "구성"} 금액`} type="text" inputMode="numeric" value={p.amount ? p.amount.toLocaleString("ko-KR") : ""} placeholder="0" onChange={(e) => { const v = e.target.value.replace(/[^\d]/g, "").slice(0, 13); setPart(i, { amount: v ? Number(v) : 0 }); }} />
                       <span>원</span>
@@ -185,7 +185,7 @@ function StudyCard({ study: s, dirty, preview, startOpen, onChange, onSaved }: {
 
           <div className="fld">
             <label className="fld__lab" htmlFor={`${k}-detail`}>세부 설명 <span style={{ fontWeight: 400, color: "var(--muted)" }}>견적서의 시험 설명에 들어갑니다</span></label>
-            <textarea id={`${k}-detail`} rows={3} maxLength={2000} value={s.detail ?? ""} onChange={(e) => onChange({ detail: e.target.value || null })} />
+            <textarea className="ta" id={`${k}-detail`} rows={3} maxLength={2000} value={s.detail ?? ""} onChange={(e) => onChange({ detail: e.target.value || null })} />
           </div>
 
           {checks.length > 0 && (
@@ -221,7 +221,7 @@ function AddEndpoint({ onAdd }: { onAdd: (label: string) => void }) {
   const add = () => { const t = v.trim().slice(0, 60); if (t) { onAdd(t); setV(""); } };
   return (
     <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-      <input aria-label="평가항목 추가" value={v} placeholder="평가항목 추가" onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} style={{ flex: 1, minWidth: 0 }} />
+      <input className="inp" aria-label="평가항목 추가" value={v} placeholder="평가항목 추가" onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} style={{ flex: 1, minWidth: 0 }} />
       <button type="button" className="b2 bsm" onClick={add} disabled={!v.trim()}>추가</button>
     </div>
   );
