@@ -28,6 +28,7 @@ type Props = {
 
 let seq = 0;
 const newId = () => `new-${Date.now().toString(36)}-${++seq}`;
+const CARD = { display: "flex", flexDirection: "column", gap: 16 } as const;
 
 /**
  * 단가표와 계산 규칙 편집 (명세서 v0.2 §4-3, §4-4).
@@ -85,7 +86,7 @@ export function PricingEditor({ initialTable, initialRule, partOptions, preview 
 
   return (
     <div className="stack">
-      <section className="card card--pad stack" aria-labelledby="pt-title">
+      <section className="card card--pad stack" style={CARD} aria-labelledby="pt-title">
         <div>
           <h2 id="pt-title" style={{ fontSize: 17, margin: 0 }}>단가표</h2>
           <p style={{ fontSize: 13.5, color: "var(--muted)", margin: "4px 0 0" }}>표준 설계에서 군·동물·검체를 늘리거나 줄일 때 쓰는 단위 금액입니다. 견적서를 쓸 때 수량만 적으면 이 금액으로 계산합니다.</p>
@@ -128,7 +129,7 @@ export function PricingEditor({ initialTable, initialRule, partOptions, preview 
         )}
       </section>
 
-      <section className="card card--pad stack" aria-labelledby="rule-title">
+      <section className="card card--pad stack" style={CARD} aria-labelledby="rule-title">
         <div>
           <h2 id="rule-title" style={{ fontSize: 17, margin: 0 }}>계산 규칙</h2>
           <p style={{ fontSize: 13.5, color: "var(--muted)", margin: "4px 0 0" }}>이 기관의 모든 견적서에 같이 쓰입니다. 계산 순서는 표준 가격, 설계 변경, 비GLP 전환, 조정률, 할인, 절사 순으로 고정입니다.</p>
@@ -222,7 +223,7 @@ export function PricingEditor({ initialTable, initialRule, partOptions, preview 
         )}
       </section>
 
-      <section className="card card--pad stack" aria-labelledby="pv-title">
+      <section className="card card--pad stack" style={CARD} aria-labelledby="pv-title">
         <div>
           <h2 id="pv-title" style={{ fontSize: 17, margin: 0 }}>이 규칙으로 계산하면</h2>
           <p style={{ fontSize: 13.5, color: "var(--muted)", margin: "4px 0 0" }}>GLP 표준 가격 1억 원인 독성 시험을 비GLP로 요청받은 예시입니다. 위 규칙을 바꾸면 바로 다시 계산됩니다.</p>
@@ -238,7 +239,7 @@ export function PricingEditor({ initialTable, initialRule, partOptions, preview 
               </tr>
             ))}
             <tr><td>VAT</td><td /><td style={{ textAlign: "right" }}>{comma(pv.vat)}</td></tr>
-            <tr><th scope="row" style={{ textAlign: "left" }}>합계 (VAT 포함)</th><td /><th style={{ textAlign: "right" }}>{comma(pv.total + pv.vat)}</th></tr>
+            <tr style={{ fontWeight: 600 }}><td>합계 (VAT 포함)</td><td /><td style={{ textAlign: "right" }}>{comma(pv.total + pv.vat)}</td></tr>
           </tbody>
         </table>
         {pv.checks.length > 0 && (
