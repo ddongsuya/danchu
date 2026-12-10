@@ -4,6 +4,7 @@ import { loadStudies } from "@/lib/quote-studies-db";
 import { studyReady } from "@/lib/quote-studies";
 import { PendingOrg } from "@/components/cro/PendingOrg";
 import { StudyEditor } from "@/components/cro/quote/StudyEditor";
+import { QuoteTabs } from "@/components/cro/quote/QuoteTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,7 @@ export default async function CroQuotePage() {
         </div>
         <span className="pill pill--tint">표준 가격 {ready} / {studies.length}</span>
       </div>
+      <QuoteTabs current="studies" />
       {studies.length === 0 ? (
         <div className="card card--pad stack">
           <p>아직 카탈로그에 등록한 조합이 없습니다. 표준 시험은 카탈로그의 조합에서 시작합니다.</p>

@@ -1,4 +1,5 @@
 import type { StudyQuote } from "@/lib/quote-studies";
+import { DEFAULT_RULE, type PriceRow, type RuleForm } from "@/lib/quote-pricing";
 import { defaultEndpoints } from "@/lib/quote-studies";
 
 /** 견적서 툴 예시 화면용 표준 시험 (실제 기관·금액이 아닌 설계 예) */
@@ -44,4 +45,31 @@ export const QUOTE_STUDIES: StudyQuote[] = [
     ],
     endpoints: defaultEndpoints("pd"), detail: null,
   },
+];
+
+/** 단가표 예시 (설계 예. 금액은 화면 검토용 숫자) */
+export const QUOTE_PRICE_TABLE: PriceRow[] = [
+  { id: "00000000-0000-4000-8000-000000000101", quote_class: "tox", key: "tox_시험군_추가", label: "시험군 추가", unit: "군", amount: 14_000_000, cost_part: null, note: null },
+  { id: "00000000-0000-4000-8000-000000000102", quote_class: "tox", key: "tox_동물_추가", label: "동물 추가", unit: "마리(암·수 각)", amount: 450_000, cost_part: null, note: null },
+  { id: "00000000-0000-4000-8000-000000000103", quote_class: "tox", key: "tox_특수염색", label: "특수염색", unit: "장기", amount: 800_000, cost_part: null, note: null },
+  { id: "00000000-0000-4000-8000-000000000104", quote_class: "tox", key: "tox_TK_채혈", label: "TK 채혈", unit: "시점", amount: 1_200_000, cost_part: null, note: null },
+  { id: "00000000-0000-4000-8000-000000000111", quote_class: "pd", key: "pd_군_추가", label: "군 추가", unit: "군", amount: 6_000_000, cost_part: "cost_animal", note: null },
+  { id: "00000000-0000-4000-8000-000000000112", quote_class: "pd", key: "pd_평가_지표_추가", label: "평가 지표 추가", unit: "항목", amount: 2_500_000, cost_part: "cost_eval", note: null },
+];
+
+/** 계산 규칙 예시: 항목 차감 방식, 할인 한도 10%, 합계에서 10만 원 버림 */
+export const QUOTE_RULE: RuleForm = {
+  ...DEFAULT_RULE,
+  nonglp_method: "items",
+  nonglp_deduct_keys: ["qa", "archive"],
+  discount_limit: 0.1,
+  round_unit: 100_000,
+  pay_terms: "착수금 30%, 중도금 40%, 잔금 30%",
+};
+
+export const QUOTE_PART_OPTIONS = [
+  { key: "qa", label: "QA 점검" },
+  { key: "archive", label: "GLP 자료보관" },
+  { key: "report", label: "보고서" },
+  { key: "path", label: "병리" },
 ];

@@ -159,6 +159,8 @@
 .pt .chip { border: 1px solid var(--iline); border-radius: var(--r-pill); padding: 0 13px; height: 38px; font-size: 14px; background: var(--wh); color: var(--ink); }
 .pt .chip[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--onbrand); font-weight: 600; }
 .pt .chip--sm { height: 26px; padding: 0 10px; font-size: 12px; color: var(--body); }
+.pt a.chip { display: inline-flex; align-items: center; text-decoration: none; }
+.pt a.chip[aria-current="page"] { background: var(--brand); border-color: var(--brand); color: var(--onbrand); font-weight: 600; }
 
 /* ── 카드·리스트 ── */
 .card { background: var(--wh); border: 1px solid var(--cline); border-radius: var(--r-lg); }
@@ -473,3 +475,13 @@
 .pt--guest .pt__main { padding-bottom: calc(48px + var(--bot)); }
 .pt .pt__guest-login { font-size: 14px; color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .pt .pt__guest-login:hover { color: var(--ink); text-decoration: underline; } }
+
+/* 견적서 툴: 단가표·계산 규칙 */
+.pt .pr-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 8px; align-items: center; }
+.pt .pr-row:has(select) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr) auto; }
+.pt .pr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.pt .pr-save { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .pt .pr-row, .pt .pr-row:has(select) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-bottom: 10px; border-bottom: 1px solid var(--track); }
+  .pt .pr-row > input:first-child { grid-column: 1 / -1; }
+}
