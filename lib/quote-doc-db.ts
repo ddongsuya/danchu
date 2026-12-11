@@ -17,6 +17,7 @@ import { toxBookRates } from "./tox-price";
 import { snapFor } from "./pd-quote";
 import { featureError } from "./plan-usage";
 import { rfqViewOf } from "./quote-load";
+import { cleanRules, isEmptyRules } from "./quote-rules";
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -99,6 +100,7 @@ export async function loadStyle(orgId: string, orgName = ""): Promise<QuoteStyle
     supplier: { name: sstr(s.name, 120) || orgName, address: sstr(s.address, 200), contact: sstr(s.contact, 80), person: sstr(s.person, 60), email: sstr(s.email, 120), reg: sstr(s.reg, 20), ceo: sstr(s.ceo, 60) },
     terms: { pay: sstr(t.pay, 300), extra: sstr(t.extra, 300), note: sstr(t.note, 600) },
     layout: isLayout(data.layout) ? data.layout : "basic",
+    rules: cleanRules((data as { rules?: unknown }).rules),
   };
 }
 
@@ -121,6 +123,8 @@ export async function saveStyle(orgId: string, raw: unknown): Promise<{ ok: bool
     org_id: orgId, brand_color: color, logo_data: logo, logo_pos: o.logoPos === "right" ? "right" : "left",
     supplier, terms: { pay: sstr(t.pay, 300), extra: sstr(t.extra, 300), note: sstr(t.note, 600) },
     layout: isLayout(o.layout) ? o.layout : "basic",
+    // 계산 규칙은 보낸 때만 바꾼다 (규칙 칸이 없는 예전 화면이 저장해도 규칙을 지우지 않게)
+    ...("rules" in o ? { rules: cleanRules(o.rules) } : {}),
     updated_at: new Date().toISOString(),
   }, { onConflict: "org_id" });
   if (error) {
@@ -203,7 +207,8 @@ async function attachPrices(orgId: string, data: DocData): Promise<void> {
 }
 
 function emptyData(style: QuoteStyle): DocData {
-  return { tests: [], visible: { ...DEFAULT_VISIBLE }, discount: 0, terms: { ...style.terms }, glp: "" };
+  // 계산 규칙은 만들 때의 사본을 담는다. 기관이 규칙을 바꿔도 이 견적서 금액은 그대로다 (0055)
+  return { tests: [], visible: { ...DEFAULT_VISIBLE }, discount: 0, terms: { ...style.terms }, glp: "", ...(style.rules && !isEmptyRules(style.rules) ? { rules: style.rules } : {}) };
 }
 
 /** 카탈로그 조합으로 새 견적서 */

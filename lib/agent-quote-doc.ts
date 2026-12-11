@@ -49,7 +49,7 @@ export function hasCatalogPrice(t: DocTest): boolean {
 export function docView(head: DocHead, data: DocData): DocView {
   const totals = docTotals(data);
   const tests = data.tests.map((t): DocLineView => {
-    const l = testLines(t);
+    const l = testLines(t, data.rules);
     const catalog = hasCatalogPrice(t);
     return {
       uid: t.uid,
@@ -196,7 +196,7 @@ export function applyDocEdits(data: DocData, edits: DocEdits): { data: DocData; 
   for (const e of edits.tests ?? []) {
     const t = next.tests.find((x) => x.uid === e.uid);
     if (!t) return "not_found";
-    const before = testLines(t).total;
+    const before = testLines(t, data.rules).total;
     const fields: string[] = [];
     if (e.cond) {
       for (const [k, v] of Object.entries(e.cond)) if (t.cond[k as keyof TestCond] !== v) { t.cond[k as keyof TestCond] = v as string; fields.push(`cond.${k}`); }
@@ -222,7 +222,7 @@ export function applyDocEdits(data: DocData, edits: DocEdits): { data: DocData; 
     if (e.weeks !== undefined && t.weeks !== e.weeks) { t.weeks = e.weeks; fields.push("weeks"); }
     if (e.why !== undefined && (t.why ?? "") !== e.why) { t.why = e.why; fields.push("why"); }
     if (e.asks !== undefined) { t.asks = e.asks; fields.push("asks"); }
-    if (fields.length) diffs.push({ uid: t.uid, title: t.title, before, after: testLines(t).total, fields });
+    if (fields.length) diffs.push({ uid: t.uid, title: t.title, before, after: testLines(t, data.rules).total, fields });
   }
   if (edits.terms) next.terms = { ...next.terms, ...edits.terms };
   return { data: next, diffs, before: docTotals(data).supply, after: docTotals(next).supply };
@@ -281,7 +281,9 @@ export function spreadDiscount(totals: number[], discount: number): number[] {
  */
 export function replyFromDoc(data: DocData, items: ReplyItem[]): { items: ReplyItem[]; filled: number[]; empty: number[] } {
   const linked = data.tests.filter((t) => typeof t.rfqSeq === "number");
-  const totals = spreadDiscount(linked.map((t) => testLines(t).total), docTotals(data).discount);
+  // 합계 절사(0055)도 할인처럼 나눠 넣어 행 금액 합이 공급가액과 같게 한다 (올림이면 0)
+  const tt = docTotals(data);
+  const totals = spreadDiscount(linked.map((t) => testLines(t, data.rules).total), tt.sum - tt.supply);
   const bySeq = new Map<number, { amount: number; weeks: number | null; extra: Record<string, string | string[]> }>();
   linked.forEach((t, i) => {
     const prev = bySeq.get(t.rfqSeq!);
@@ -414,7 +416,7 @@ export function submitPreview(data: DocData, rowNames: Map<number, string>): Sub
       amount: filled.has(it.seq) ? Number(it.amount) : null,
       weeks: filled.has(it.seq) && it.weeks ? Number(it.weeks) : null,
       extra: Object.fromEntries(Object.entries(ex).filter((e): e is [string, string] => typeof e[1] === "string")),
-      tests: data.tests.filter((t) => t.rfqSeq === it.seq).map((t) => ({ uid: t.uid, title: t.title || t.item, total: testLines(t).total, manual: !hasCatalogPrice(t) })),
+      tests: data.tests.filter((t) => t.rfqSeq === it.seq).map((t) => ({ uid: t.uid, title: t.title || t.item, total: testLines(t, data.rules).total, manual: !hasCatalogPrice(t) })),
     };
   });
   return {

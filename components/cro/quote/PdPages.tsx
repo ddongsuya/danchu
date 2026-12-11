@@ -112,6 +112,7 @@ export function PdQuotePage({ head, data, t, q, style, i }: P & { i: number }) {
           <tbody>
             {rows.map((r) => <tr key={r.key}><th scope="row">{r.label}</th><td className="qp__mut">{r.note}</td><td className="r qd__num">{n(r.amount)}</td></tr>)}
             {total.discount > 0 && <tr className="qp__sub"><td colSpan={2}>할인</td><td className="r qd__num">- {n(total.discount)}</td></tr>}
+            {total.rounding !== 0 && <tr className="qp__sub"><td colSpan={2}>단수 정리</td><td className="r qd__num">{signed(total.rounding)}</td></tr>}
             <tr className="qp__sub"><td colSpan={2}>공급가액</td><td className="r qd__num">{n(total.supply)}</td></tr>
             <tr className="qp__sub"><td colSpan={2}>부가세 10%</td><td className="r qd__num">{n(total.vat)}</td></tr>
           </tbody>

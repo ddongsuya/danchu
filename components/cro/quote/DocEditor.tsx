@@ -12,6 +12,7 @@ import {
   docStyle, LAYOUTS, layoutName,
   type DocData, type DocGroup, type DocHead, type DocTest, type Phase, type PhaseKind, type QuoteStyle, type Rate,
 } from "@/lib/quote-doc";
+import { isEmptyRules, type QuoteRules } from "@/lib/quote-rules";
 import type { CatalogRow } from "@/lib/catalog";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
@@ -183,7 +184,7 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
             {!pdx && data.tests.length > 0 && (
               <ol className="qed__tests">
                 {data.tests.map((t) => {
-                  const ch = testLines(t).changes;
+                  const ch = testLines(t, data.rules).changes;
                   return (
                     <li key={t.uid}>
                       <button type="button" aria-current={test?.uid === t.uid ? "true" : undefined} onClick={() => { setPage(`detail:${t.uid}`); setPane("desk"); }}>
@@ -248,7 +249,7 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
             <div className="qed__paper">
               {page === "cover" && <CoverEdit head={head} setH={setH} readOnly={readOnly} style={style} data={data} total={total} />}
               {page === "quote" && <QuoteEdit head={head} data={data} setDoc={setDoc} style={style} total={total} readOnly={readOnly} />}
-              {test && <TestEdit t={test} idx={data.tests.indexOf(test)} count={data.tests.length} head={head} style={style} set={(p) => setTest(test.uid, p)} onRemove={() => removeTest(test)} onMove={(d) => move(test, d)} pageNo={pageNo} total={total} readOnly={readOnly} />}
+              {test && <TestEdit t={test} idx={data.tests.indexOf(test)} count={data.tests.length} head={head} style={style} set={(p) => setTest(test.uid, p)} onRemove={() => removeTest(test)} onMove={(d) => move(test, d)} pageNo={pageNo} total={total} readOnly={readOnly} rules={data.rules} />}
               {page === "schedule" && <ScheduleEdit data={data} setTest={setTest} head={head} style={style} total={total} readOnly={readOnly} />}
               {guideEl}
               {page.startsWith("detail:") && !test && <div className="qd"><p className="qed__empty">아직 시험이 없어요.</p></div>}
@@ -258,7 +259,7 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
 
         {/* 오른쪽: 금액 장부 */}
         <aside className="qed__ledger" aria-label="금액">
-          {test && <TestLedger t={test} set={(p) => setTest(test.uid, p)} readOnly={readOnly} />}
+          {test && <TestLedger t={test} set={(p) => setTest(test.uid, p)} readOnly={readOnly} rules={data.rules} />}
 
           <section className="qed__sec">
             <div className="qed__sech"><h2 className="qed__h">의뢰자에게 보이는 항목</h2><span>이 견적서만</span></div>
@@ -283,23 +284,34 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
             <table className="qed__sum">
               <tbody>
                 {data.tests.map((t) => {
-                  const c = testLines(t);
+                  const c = testLines(t, data.rules);
                   return <tr key={t.uid}><td><button type="button" onClick={() => { setPage(`detail:${t.uid}`); setPane("desk"); }}>{t.title}</button>{c.changes > 0 && <small> 변경 {c.changes}</small>}</td><td className="tnum">{n(c.total)}</td></tr>;
                 })}
                 {!data.tests.length && <tr><td colSpan={2} className="qed__muted">아직 시험이 없어요.</td></tr>}
               </tbody>
               <tbody className="qed__sumfoot">
-                {totals.discount > 0 && <tr><td>시험 금액 합계</td><td className="tnum">{n(totals.sum)}</td></tr>}
+                {(totals.discount > 0 || totals.rounding !== 0) && <tr><td>시험 금액 합계</td><td className="tnum">{n(totals.sum)}</td></tr>}
                 <tr>
                   <td><label htmlFor="qed-discount">할인</label></td>
                   <td><input id="qed-discount" className="qed__num" inputMode="numeric" disabled={readOnly} value={data.discount ? n(data.discount) : ""} placeholder="0" onChange={(e) => setDoc({ discount: Number(digits(e.target.value) || 0) })} /></td>
                 </tr>
+                {totals.overLimit && (
+                  <tr className="qed__limit">
+                    <td colSpan={2}>
+                      <p className="qed__warn">할인이 기관 한도 {data.rules?.discountLimit}%를 넘었어요. 저장은 되고, 넘은 이유를 적어 두면 나중에 확인할 수 있어요.</p>
+                      <label htmlFor="qed-dreason" className="qed__muted">한도를 넘은 이유 (의뢰자에게는 보이지 않아요)</label>
+                      <input id="qed-dreason" className="qed__in" disabled={readOnly} value={data.discountReason ?? ""} placeholder="예: 3건 묶음 계약" onChange={(e) => setDoc({ discountReason: e.target.value.slice(0, 300) })} />
+                    </td>
+                  </tr>
+                )}
+                {totals.rounding !== 0 && <tr><td>단수 정리</td><td className="tnum">{signed(totals.rounding)}</td></tr>}
                 <tr><td>공급가액</td><td className="tnum">{n(totals.supply)}</td></tr>
                 <tr><td>부가세 (10%)</td><td className="tnum">{n(totals.vat)}</td></tr>
                 <tr className="qed__grand"><td>합계금액</td><td className="tnum">{n(totals.grand)}</td></tr>
               </tbody>
             </table>
             <p className="qed__muted">{head.validUntil ? <>견적 유효기간 <b className="tnum">{head.validUntil}</b>까지</> : "견적 유효기간은 표지에서 정해요"}{scheduleWeeks(data) ? <> · 착수부터 최종 보고서까지 <b>{scheduleWeeks(data)}주</b></> : null}</p>
+            <RulesNote data={data} org={orgStyle.rules} readOnly={readOnly} onApply={(r) => setDoc({ rules: r })} />
           </section>
 
           <section className="qed__memo">
@@ -403,7 +415,7 @@ function QuoteEdit({ head, data, setDoc, style, total, readOnly, pv }: { head: D
   );
 }
 
-function TestEdit({ t, idx, count, head, style, set, onRemove, onMove, pageNo, total, readOnly }: { t: DocTest; idx: number; count: number; head: DocHead; style: QuoteStyle; set: (p: Partial<DocTest>) => void; onRemove: () => void; onMove: (d: -1 | 1) => void; pageNo: number; total: number; readOnly: boolean }) {
+function TestEdit({ t, idx, count, head, style, set, onRemove, onMove, pageNo, total, readOnly, rules }: { rules?: QuoteRules | null; t: DocTest; idx: number; count: number; head: DocHead; style: QuoteStyle; set: (p: Partial<DocTest>) => void; onRemove: () => void; onMove: (d: -1 | 1) => void; pageNo: number; total: number; readOnly: boolean }) {
   const stdById = new Map(t.std.groups.map((g) => [g.id, g]));
   const rec = t.groups.some((g) => g.rm + g.rf > 0) || t.std.groups.some((g) => g.rm + g.rf > 0);
   const setG = (id: string, p: Partial<DocGroup>) => set({ groups: t.groups.map((g) => (g.id === id ? { ...g, ...p } : g)) });
@@ -453,7 +465,7 @@ function TestEdit({ t, idx, count, head, style, set, onRemove, onMove, pageNo, t
         })}
       </dl>
 
-      {kind !== "tox" && t.kd && <KindEdit t={t} set={set} readOnly={readOnly} />}
+      {kind !== "tox" && t.kd && <KindEdit t={t} set={set} readOnly={readOnly} rules={rules} />}
 
       {(t.groups.length > 0 || t.std.groups.length > 0 || kind === "tox") && (
         <>
@@ -563,13 +575,13 @@ function TestEdit({ t, idx, count, head, style, set, onRemove, onMove, pageNo, t
 
 /** 효력·약동학·개별 분석 설계. 질문으로 쓰기와 같은 칸을 쓴다 (KindQ) */
 const KIND_H: Record<string, string> = { pd: "효력 설계", pk: "약동학 설계", other: "검체" };
-function KindEdit({ t, set, readOnly }: { t: DocTest; set: (p: Partial<DocTest>) => void; readOnly: boolean }) {
+function KindEdit({ t, set, readOnly, rules }: { t: DocTest; set: (p: Partial<DocTest>) => void; readOnly: boolean; rules?: QuoteRules | null }) {
   const k = testKind(t);
   const tabs = kindTabs(k);
   const [tab, setTab] = useState<KTab>(tabs[0][0]);
   const cur = tabs.some(([x]) => x === tab) ? tab : tabs[0][0];
   const setK = (p: Partial<DocTest> | ((x: DocTest) => DocTest)) => set(typeof p === "function" ? p(t) : p);
-  const rows = kindRows(t) ?? [];
+  const rows = kindRows(t, rules) ?? [];
   const ch = rows.filter((r) => r.changed).length;
   return (
     <div className="qed__kind">
@@ -696,8 +708,28 @@ function EvalAdder({ onAdd }: { onAdd: (name: string) => void }) {
   );
 }
 
-function TestLedger({ t, set, readOnly }: { t: DocTest; set: (p: Partial<DocTest>) => void; readOnly: boolean }) {
-  const c = testLines(t);
+/**
+ * 이 견적서가 쓰는 계산 규칙 (0055). 견적서는 만들 때의 사본을 쓰고, 기관 규칙이 바뀌었으면 바꿀지 고르게 한다.
+ * 바꾸는 것은 이 견적서 금액만이다
+ */
+function RulesNote({ data, org, readOnly, onApply }: { data: DocData; org?: QuoteRules; readOnly: boolean; onApply: (r: QuoteRules | null) => void }) {
+  const mine = data.rules && !isEmptyRules(data.rules) ? data.rules : null;
+  const theirs = org && !isEmptyRules(org) ? org : null;
+  const differs = JSON.stringify(mine) !== JSON.stringify(theirs);
+  if (!mine && !theirs) return null;
+  return (
+    <p className="qed__muted qed__rules">
+      {mine ? "이 견적서는 만들 때의 기관 계산 규칙으로 금액을 내요." : "이 견적서는 계산 규칙 없이 금액을 내요."}
+      {" "}<Link href="/cro/docs/style#rules">기관 계산 규칙</Link>
+      {differs && !readOnly && <> · <button type="button" className="btxt" onClick={() => onApply(theirs)}>지금 기관 규칙으로 다시 계산</button></>}
+    </p>
+  );
+}
+
+function TestLedger({ t, set, readOnly, rules }: { t: DocTest; set: (p: Partial<DocTest>) => void; readOnly: boolean; rules?: QuoteRules | null }) {
+  const c = testLines(t, rules);
+  // 조정률·시험별 절사는 의뢰자 견적서에서 표준가에 녹아 보인다. 여기(기관 화면)에서는 따로 보여 준다 (0055)
+  const stdShown = c.base - (c.adjust?.amount ?? 0) - (c.rounded ?? 0);
   const kindPriced = testKind(t) !== "tox" && !!t.kd;
   const manualPrice = !t.catalogId && !kindPriced;
   return (
@@ -706,7 +738,7 @@ function TestLedger({ t, set, readOnly }: { t: DocTest; set: (p: Partial<DocTest
       <p className="qed__muted">표준가에 달라진 곳의 추가 비용만 더해요</p>
       <ul className="qed__ledgerrows">
         <li>
-          <div><span>표준가</span>{!kindPriced && (manualPrice || t.std.price == null) ? <input aria-label="표준가" className="qed__num" inputMode="numeric" disabled={readOnly} value={t.std.price ? n(t.std.price) : ""} placeholder="금액 입력" onChange={(e) => set({ std: { ...t.std, price: e.target.value ? Number(digits(e.target.value)) : null } })} /> : <b className="tnum">{n(c.base)}</b>}</div>
+          <div><span>표준가</span>{!kindPriced && (manualPrice || t.std.price == null) ? <input aria-label="표준가" className="qed__num" inputMode="numeric" disabled={readOnly} value={t.std.price ? n(t.std.price) : ""} placeholder="금액 입력" onChange={(e) => set({ std: { ...t.std, price: e.target.value ? Number(digits(e.target.value)) : null } })} /> : <b className="tnum">{n(stdShown)}</b>}</div>
           <small>{[t.subtitle, t.std.summary].filter(Boolean).join(" · ") || (manualPrice ? "시험 목록에 없는 시험이에요" : "")}</small>
           {kindPriced && c.base === 0 && <small className="qed__warn">기관 표준 금액이 비어 있어요. 왼쪽 설계의 금액 칸에 넣거나 시험 목록에서 정해요.</small>}
           {!kindPriced && !manualPrice && t.std.price == null && <small className="qed__warn">시험 목록에 {t.std.choices ? `${[t.cond.species, t.cond.route].filter(Boolean).join(" · ")} 조건의` : "이 조건의"} 표준가가 없어요. <Link href={`/cro/catalog?item=${encodeURIComponent(t.itemKey)}`}>표준가 정하기</Link></small>}
@@ -724,6 +756,18 @@ function TestLedger({ t, set, readOnly }: { t: DocTest; set: (p: Partial<DocTest
             <small>직접 입력 · 빼려면 앞에 - 를 붙여요</small>
           </li>
         ))}
+        {c.adjust && (
+          <li className="qed__ruleline">
+            <div><span>조정률 {c.adjust.pct > 0 ? "+" : ""}{c.adjust.pct}%</span><b className="tnum">{signed(c.adjust.amount)}</b></div>
+            <small>기관 계산 규칙이에요. 의뢰자 견적서에는 줄 없이 표준가에 포함돼 보여요</small>
+          </li>
+        )}
+        {c.rounded ? (
+          <li className="qed__ruleline">
+            <div><span>단수 정리</span><b className="tnum">{signed(c.rounded)}</b></div>
+            <small>기관 계산 규칙의 시험별 절사예요</small>
+          </li>
+        ) : null}
       </ul>
       {!readOnly && <button type="button" className="btxt qed__addline" onClick={() => set({ extras: [...t.extras, { id: uid("e"), label: "", amount: 0 }] })}><Plus size={14} aria-hidden="true" /> 금액 줄 직접 추가</button>}
       <div className="qed__testtotal"><span>이 시험 합계</span><b className="tnum">{n(c.total)}</b></div>
@@ -791,7 +835,7 @@ function ClientView({ data, rfqNo }: { data: DocData; rfqNo: string }) {
         <thead><tr><th>시험</th><th>조건</th><th className="r">기간</th><th className="r">금액</th></tr></thead>
         <tbody>
           {data.tests.map((x) => {
-            const c = testLines(x);
+            const c = testLines(x, data.rules);
             return <tr key={x.uid}><td><b>{x.title}</b>{x.rfqSeq == null && <small className="qed__warn"> 요청에 없는 시험이라 비교표에는 들어가지 않아요</small>}</td><td>{condLine(x)}</td><td className="r tnum">{x.weeks ? `${x.weeks}주` : "-"}</td><td className="r tnum">{n(c.total)}</td></tr>;
           })}
         </tbody>
