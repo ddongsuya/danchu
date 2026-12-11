@@ -1072,5 +1072,7 @@
   .qrl__item { grid-template-columns: minmax(0, 1fr) 120px 28px; }
 }
 .qed__rules { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.qed__limit td { vertical-align: top; }
-.qed__limit input { width: 100%; margin-top: 6px; }
+.qed__sum .qed__limit td { vertical-align: top; white-space: normal; text-align: left; font-family: inherit; padding-left: 0; }
+.qed__limit .qed__warn { margin: 0 0 6px; }
+.qed__limit label { display: block; }
+.qed__limit input { display: block; width: 100%; max-width: 100%; box-sizing: border-box; margin-top: 6px; }
