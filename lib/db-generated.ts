@@ -392,7 +392,6 @@ export type Database = {
           source: string
           species: string[]
           std_price: number | null
-          std_price_nonglp: number | null
           translation_weeks: number | null
           unit: string
           updated_at: string
@@ -433,7 +432,6 @@ export type Database = {
           source?: string
           species?: string[]
           std_price?: number | null
-          std_price_nonglp?: number | null
           translation_weeks?: number | null
           unit?: string
           updated_at?: string
@@ -473,7 +471,6 @@ export type Database = {
           source?: string
           species?: string[]
           std_price?: number | null
-          std_price_nonglp?: number | null
           translation_weeks?: number | null
           unit?: string
           updated_at?: string
@@ -2067,7 +2064,6 @@ export type Database = {
           logo_data: string | null
           logo_pos: string
           org_id: string
-          rules: NonNullable<Json>
           supplier: NonNullable<Json>
           terms: NonNullable<Json>
           updated_at: string
@@ -2079,7 +2075,6 @@ export type Database = {
           logo_data?: string | null
           logo_pos?: string
           org_id: string
-          rules?: NonNullable<Json>
           supplier?: NonNullable<Json>
           terms?: NonNullable<Json>
           updated_at?: string
@@ -2090,7 +2085,6 @@ export type Database = {
           logo_data?: string | null
           logo_pos?: string
           org_id?: string
-          rules?: NonNullable<Json>
           supplier?: NonNullable<Json>
           terms?: NonNullable<Json>
           updated_at?: string
