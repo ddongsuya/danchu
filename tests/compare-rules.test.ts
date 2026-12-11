@@ -112,7 +112,7 @@ describe("개인정보처리방침: 선정 때 연락처를 두 방향으로 제
     expect(privacy).not.toContain("기관이 입력한 항목만");
     expect(privacy).toContain("기관이 알려 와 회사가 등록·수정한 항목");
     expect(privacy).toContain("대표 이메일이 없을 때는 기관 담당자 계정의 이메일");
-    expect(privacy).toMatch(/<td>기관 담당자 정보<\/td> <td>기관 등록을 해지하거나 담당자 정보가 바뀌거나 담당자 계정을 삭제할 때까지\. 참여 기록의 접속 IP 주소와 브라우저 정보는 3개월<\/td>/);
+    expect(privacy).toMatch(/<td>기관 담당자 정보<\/td> <td>담당자 정보가 바뀌거나 담당자 계정을 삭제할 때까지\. 참여 기록의 접속 IP 주소와 브라우저 정보는 3개월<\/td>/);
   });
   it("방침 시행일은 그대로(판 번호는 화면에 적지 않음), 요청마다 남는 동의 판과 기관 조건 판은 올렸다", () => {
     const raw = src("app/privacy/page.tsx");
@@ -121,7 +121,7 @@ describe("개인정보처리방침: 선정 때 연락처를 두 방향으로 제
     expect(raw).toContain('effectiveDate="2026년 12월 17일"');
     expect(src("app/privacy/2026-11-16/page.tsx")).toContain('effectiveDate="2026년 11월 16일"');
     expect(CONSENT_VERSION).toBe("2026-10-28");
-    expect(CRO_TERMS_VERSION).toBe("pilot-2026-12-11");
+    expect(CRO_TERMS_VERSION).toBe("pilot-2027-06-01");
     expect(CRO_TERMS_VERSION.startsWith("pilot-")).toBe(true);
     expect(src("app/privacy/page.tsx")).not.toMatch(/[—–]/);
   });
