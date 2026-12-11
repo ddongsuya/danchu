@@ -78,7 +78,7 @@ export default async function CroDocs({ searchParams }: { searchParams: Promise<
             <tbody>
               {list.map((d) => (
                 <tr key={d.id}>
-                  <td data-label="견적번호" className="tnum"><Link href={`/cro/docs/${d.id}`}>{d.docNo}</Link></td>
+                  <td data-label="견적번호" className="tnum"><Link href={`/cro/docs/${d.id}`}>{d.docNo}</Link>{d.rev ? <small>Rev.{d.rev}</small> : null}</td>
                   <td data-label="견적서"><Link href={`/cro/docs/${d.id}`} className="qlist__title">{d.title || "견적서"}</Link><small>시험 {d.tests}건{d.rfqNo ? ` · 단추 요청 ${d.rfqNo}` : ""}</small></td>
                   <td data-label="의뢰자">{d.client || "-"}</td>
                   <td data-label="공급가액" className="r tnum">{d.supply.toLocaleString("ko-KR")}</td>

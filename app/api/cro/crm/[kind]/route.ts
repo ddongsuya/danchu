@@ -196,7 +196,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!isUuid(b.id)) return bad("고칠 항목을 찾지 못했어요.");
 
   if (kind === "quotes") {
-    const { data: doc } = await sb.from("cro_quote_docs").select("id, deal_id, company_id, status, sent_at").eq("id", b.id).eq("org_id", orgId).maybeSingle();
+    const { data: doc } = await sb.from("cro_quote_docs").select("id, deal_id, company_id, status, sent_at, rev").eq("id", b.id).eq("org_id", orgId).maybeSingle();
     if (!doc) return bad("견적서를 찾지 못했어요.", 404);
     const patch: Record<string, unknown> = {};
     if (b.deal_id !== undefined) {
@@ -208,7 +208,11 @@ export async function PATCH(req: Request, { params }: Ctx) {
         Object.assign(patch, { deal_id: d.id, company_id: d.company_id ?? doc.company_id, contact_id: d.contact_ids[0] ?? null });
       }
     }
-    if (b.sent_on !== undefined) patch.sent_at = typeof b.sent_on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.sent_on) ? new Date(`${b.sent_on}T09:00:00+09:00`).toISOString() : null;
+    if (b.sent_on !== undefined) {
+      patch.sent_at = typeof b.sent_on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.sent_on) ? new Date(`${b.sent_on}T09:00:00+09:00`).toISOString() : null;
+      // 보낸 날은 지금 판을 가리킨다. 그 판은 잠기고, 고치려면 수정본을 만든다 (0056)
+      patch.sent_rev = patch.sent_at ? doc.rev ?? 0 : null;
+    }
     if (!Object.keys(patch).length) return NextResponse.json({ ok: true, id: b.id });
     const { error } = await sb.from("cro_quote_docs").update(patch as never).eq("id", b.id).eq("org_id", orgId);
     return error ? fail("견적서 연결", error) : NextResponse.json({ ok: true, id: b.id });

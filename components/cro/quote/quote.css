@@ -476,6 +476,19 @@
 .qed__sumfoot .qed__num { width: 130px; height: 30px; }
 .qed__grand td { border-top: 1.5px solid var(--ink); border-bottom: 0; padding-top: 12px; font-weight: 700; color: var(--ink); }
 .qed__grand td:last-child { font-size: 20px; font-weight: 500; }
+/* 판 기록과 이전 판과 비교 (0056) */
+.qed__revs { list-style: none; margin: 10px 0 0; padding: 0; font-size: 13px; }
+.qed__revs li { display: grid; grid-template-columns: 64px 1fr auto; gap: 8px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--track); color: var(--body); }
+.qed__revs li > :first-child { color: var(--ink); font-weight: 600; }
+.qed__revs li a { text-decoration: underline; text-underline-offset: 4px; font-weight: 500; }
+.qed__revs li > :last-child { font-family: var(--font-mono); color: var(--ink); white-space: nowrap; }
+.qed__revs li[aria-current="true"] { color: var(--ink); }
+.qed__cmp { margin-top: 16px; }
+.qed__cmph { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ink); display: flex; justify-content: space-between; gap: 8px; }
+.qed__cmph span { font-size: 12px; font-weight: 400; color: var(--muted); }
+.qed__cmpt { margin-top: 6px; }
+.qed__cmpt small { margin-left: 6px; }
+.qed__banact { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .qed__memo { background: var(--sf); padding: 14px 16px; border-radius: var(--r-md); }
 .qed__memo textarea { width: 100%; margin-top: 8px; font: inherit; font-size: 13.5px; color: var(--ink); background: transparent; border: 0; border-bottom: 1px dashed var(--iline); resize: vertical; outline: none; padding: 2px 0; }
 .qed__memo textarea:focus { border-bottom: 1.5px solid var(--ink); }

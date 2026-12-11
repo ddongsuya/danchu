@@ -202,6 +202,10 @@ export type DocHead = {
   rfqNo: string | null;
   memo: string;
   updatedAt: string;
+  /** 판 번호 (0056). 0 이나 없으면 처음 판, 1 부터 Rev.1 */
+  rev?: number;
+  /** 지금 판의 변경 사유 (0056). 비우지 않으면 거래 조건에 한 줄로 찍힌다 */
+  revNote?: string;
 };
 
 let uidSeq = 0;

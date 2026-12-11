@@ -13,6 +13,7 @@ import {
   type DocData, type DocGroup, type DocHead, type DocTest, type Phase, type PhaseKind, type QuoteStyle, type Rate,
 } from "@/lib/quote-doc";
 import { isEmptyRules, type QuoteRules } from "@/lib/quote-rules";
+import { docNoText, LOCK_TEXT, revDiff, type DocLock, type RevRow } from "@/lib/quote-revs";
 import type { CatalogRow } from "@/lib/catalog";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
@@ -34,8 +35,17 @@ type Props = {
   /** 단추 요청에 회신하는 견적서면 회신 화면 주소 */
   replyHref: string | null;
   readOnly?: boolean;
-  /** 제출한 회신에 붙인 견적서 (회신이 닫힌 뒤). 읽기 전용 띠와 "복사해 새로 만들기" (시안 c-doc ro) */
-  submittedLock?: boolean;
+  /**
+   * 지금 판이 잠긴 이유 (0056). sent: 고객관리에 보낸 날이 적힌 판, submitted: 닫힌 단추 회신에 제출한 판 (시안 c-doc ro).
+   * 읽기 전용 띠와 "수정본 만들기"
+   */
+  lock?: DocLock;
+  /** 지난 판을 보는 중이면 지금 판 번호 (읽기 전용) */
+  oldRev?: { current: number } | null;
+  /** 지난 판 목록 (최근 판 먼저) */
+  revs?: RevRow[];
+  /** 보는 판 바로 앞 판 (이전 판과 비교) */
+  prev?: { rev: number; data: DocData } | null;
   /** 견적서별 판 고르기 (Pro, 시범 운영 중 모두) */
   canLayout?: boolean;
 };
@@ -48,9 +58,25 @@ type Pane = "rail" | "desk" | "ledger";
  * 금액은 표준가 + 달라진 곳의 추가 비용 (lib/quote-doc testLines). 800ms 뒤 자동 저장.
  * 960px 아래에서는 세 칸을 "구성 · 문서 · 금액" 전환으로 한 칸씩 보여 준다.
  */
-export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rates, replyHref, readOnly: ro0 = false, submittedLock = false, canLayout = true }: Props) {
+export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rates, replyHref, readOnly: ro0 = false, lock = null, oldRev = null, revs = [], prev = null, canLayout = true }: Props) {
   const router = useRouter();
-  const readOnly = ro0 || submittedLock;
+  const readOnly = ro0 || !!lock || !!oldRev;
+  const [revBusy, setRevBusy] = useState(false);
+  const [revErr, setRevErr] = useState("");
+  const curRev = head0.rev ?? 0;
+  const makeRevision = async () => {
+    const ok = await confirm({
+      title: `Rev.${curRev + 1} 수정본을 만들까요?`,
+      body: `지금 판(${revName(curRev)})은 그대로 보관돼요. 새 판의 작성일은 오늘로 바뀌고, 이어서 고칠 수 있어요.`,
+      confirmLabel: "수정본 만들기",
+    });
+    if (!ok) return;
+    setRevBusy(true); setRevErr("");
+    const r = await fetch(`/api/cro/docs/${head0.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "revise" }) }).catch(() => null);
+    const d = (await r?.json().catch(() => ({}))) as { rev?: number; error?: string } | undefined;
+    if (!r?.ok || typeof d?.rev !== "number") { setRevBusy(false); return setRevErr(d?.error || "수정본을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요."); }
+    router.refresh();
+  };
   const [copyBusy, setCopyBusy] = useState(false);
   const [copyErr, setCopyErr] = useState("");
   const copyNew = async () => {
@@ -91,7 +117,7 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
       const ok = await fetch(`/api/cro/docs/${nextHead.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ client: nextHead.client, substance: nextHead.substance, issuedOn: nextHead.issuedOn, validUntil: nextHead.validUntil, memo: nextHead.memo, data: nextData }),
+        body: JSON.stringify({ client: nextHead.client, substance: nextHead.substance, issuedOn: nextHead.issuedOn, validUntil: nextHead.validUntil, memo: nextHead.memo, ...(nextHead.rev ? { revNote: nextHead.revNote ?? "" } : {}), data: nextData }),
         signal: ac.signal,
       }).then((r) => r.ok).catch(() => (ac.signal.aborted ? null : false));
       if (ok === null || mine !== rev.current) return;
@@ -150,22 +176,31 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
           <span aria-hidden="true">/</span>
           <b className="qed__title">{head.title}</b>
           {head.rfqNo ? <span className="qed__tag">단추 요청 {head.rfqNo}에 회신</span> : <span className="qed__tag">단추 밖 견적</span>}
-          <span className="qed__no tnum">{head.docNo}</span>
+          <span className="qed__no tnum">{docNoText(head)}</span>
         </div>
         <div className="qed__actions">
           <span role="status" className="qed__saved" data-s={saved}>{savedLabel}</span>
           {!readOnly && <Link className="b2 bsm" href={`/cro/docs/${head.id}/fill`}>질문으로 채우기</Link>}
-          <a className="b2 bsm" href={`/api/cro/docs/${head.id}/xlsx`}>엑셀 내려받기</a>
-          <Link className="b2 bsm" href={`/cro/docs/${head.id}/print`}>PDF 미리보기</Link>
-          {replyHref && !submittedLock && <Link className="b1 bsm" href={replyHref}>회신에 첨부</Link>}
+          <a className="b2 bsm" href={`/api/cro/docs/${head.id}/xlsx${oldRev ? `?rev=${head.rev ?? 0}` : ""}`}>엑셀 내려받기</a>
+          <Link className="b2 bsm" href={`/cro/docs/${head.id}/print${oldRev ? `?rev=${head.rev ?? 0}` : ""}`}>PDF 미리보기</Link>
+          {replyHref && lock !== "submitted" && !oldRev && <Link className="b1 bsm" href={replyHref}>회신에 첨부</Link>}
         </div>
       </header>
       {!readOnly && (saved === "failed" || !online) && <OfflineBan savedAt={savedAt} onRetry={() => queue(head, data)} />}
-      {submittedLock && (
-        <Ban action={<button type="button" className="b2 bsm" disabled={copyBusy} onClick={copyNew}>{copyBusy ? "복사하는 중" : "복사해 새로 만들기"}</button>}>
-          제출한 회신에 붙인 견적서라 고칠 수 없어요.{copyErr ? ` ${copyErr}` : ""}
+      {oldRev ? (
+        <Ban action={<Link className="b2 bsm" href={`/cro/docs/${head.id}`}>지금 판 보기</Link>}>
+          {revName(head.rev ?? 0)} · 지난 판이라 고칠 수 없어요. 지금 판은 Rev.{oldRev.current}이에요.
         </Ban>
-      )}
+      ) : lock ? (
+        <Ban action={ro0 ? undefined : (
+          <span className="qed__banact">
+            <button type="button" className="b1 bsm" disabled={revBusy} onClick={makeRevision}>{revBusy ? "만드는 중" : "수정본 만들기"}</button>
+            {lock === "submitted" && <button type="button" className="b2 bsm" disabled={copyBusy} onClick={copyNew}>{copyBusy ? "복사하는 중" : "복사해 새로 만들기"}</button>}
+          </span>
+        )}>
+          {LOCK_TEXT[lock]}{revErr ? ` ${revErr}` : ""}{copyErr ? ` ${copyErr}` : ""}
+        </Ban>
+      ) : null}
 
       <div className="qed__panes" role="tablist" aria-label="화면 나누기">
         {([["rail", "구성"], ["desk", "문서"], ["ledger", "금액"]] as [Pane, string][]).map(([k, label]) => (
@@ -314,6 +349,8 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
             <RulesNote data={data} org={orgStyle.rules} readOnly={readOnly} onApply={(r) => setDoc({ rules: r })} />
           </section>
 
+          {(revs.length > 0 || (head.rev ?? 0) > 0) && <RevSection head={head} data={data} oldRev={oldRev} revs={revs} prev={prev} locked={!!lock} />}
+
           <section className="qed__memo">
             <div className="qed__sech"><label className="qed__h" htmlFor="qed-memo">내부 메모</label><span>의뢰자에게 보이지 않아요</span></div>
             <textarea id="qed-memo" rows={3} disabled={readOnly} value={head.memo} placeholder="예: TK 채혈 시점은 의뢰자 확인 뒤 확정" onChange={(e) => setH({ memo: e.target.value.slice(0, 2000) })} />
@@ -324,6 +361,59 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
 
       {picker && <TestPicker catalog={catalog} rates={rates} onAdd={addTest} onClose={() => setPicker(false)} />}
     </div>
+  );
+}
+
+/** 판 이름: 처음 판, Rev.1 … */
+const revName = (rev: number) => (rev ? `Rev.${rev}` : "처음 판");
+
+/** 판 기록과 이전 판과 비교 (0056). 지금 판을 고치는 동안 비교는 고친 값으로 바로 바뀐다 */
+function RevSection({ head, data, oldRev, revs, prev, locked }: { head: DocHead; data: DocData; oldRev: { current: number } | null; revs: RevRow[]; prev: { rev: number; data: DocData } | null; locked: boolean }) {
+  const cur = oldRev ? oldRev.current : head.rev ?? 0;
+  const shown = head.rev ?? 0;
+  const diff = prev ? revDiff(prev.data, data) : null;
+  const delta = (a: number | null, b: number | null) => (a !== null && b !== null ? b - a : null);
+  return (
+    <section className="qed__sec">
+      <div className="qed__sech"><h2 className="qed__h">판 기록</h2><span className="tnum">{head.docNo}</span></div>
+      <ol className="qed__revs">
+        <li aria-current={!oldRev ? "true" : undefined}>
+          {oldRev ? <Link href={`/cro/docs/${head.id}`}>{revName(cur)}</Link> : <b>{revName(cur)}</b>}
+          <span>{oldRev ? "지금 판" : <>지금 판 · <span className="tnum">{head.issuedOn}</span>{locked ? " · 잠김" : ""}</>}</span>
+          <span className="tnum">{oldRev ? "" : n(docTotals(data).supply)}</span>
+        </li>
+        {revs.map((r) => (
+          <li key={r.rev} aria-current={oldRev && shown === r.rev ? "true" : undefined}>
+            {oldRev && shown === r.rev ? <b>{revName(r.rev)}</b> : <Link href={`/cro/docs/${head.id}?rev=${r.rev}`}>{revName(r.rev)}</Link>}
+            <span><span className="tnum">{r.issuedOn}</span>{r.sentAt ? " · 보냄" : ""}</span>
+            <span className="tnum">{n(r.supply)}</span>
+          </li>
+        ))}
+      </ol>
+      {diff && prev && (
+        <div className="qed__cmp">
+          <h3 className="qed__cmph">이전 판과 비교 <span>{revName(prev.rev)} → {revName(shown)}</span></h3>
+          {diff.rows.length === 0 && !diff.discount && diff.before === diff.after ? (
+            <p className="qed__muted">금액은 {revName(prev.rev)}와 같아요.</p>
+          ) : (
+            <table className="qed__sum qed__cmpt">
+              <tbody>
+                {diff.rows.map((r) => (
+                  <tr key={r.key}>
+                    <td>{r.title}<small>{r.before === null ? " 추가" : r.after === null ? " 빠짐" : ""}</small></td>
+                    <td className="tnum">{signed(delta(r.before, r.after) ?? (r.after ?? -(r.before ?? 0)))}</td>
+                  </tr>
+                ))}
+                {diff.discount && <tr><td>할인 <small className="tnum">{n(diff.discount.before)} → {n(diff.discount.after)}</small></td><td className="tnum">{signed(diff.discount.before - diff.discount.after)}</td></tr>}
+              </tbody>
+              <tbody className="qed__sumfoot">
+                <tr><td>공급가액 <small className="tnum">{n(diff.before)} → {n(diff.after)}</small></td><td className="tnum">{signed(diff.after - diff.before)}</td></tr>
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -370,7 +460,7 @@ function PageHead({ head, style, right }: { head: DocHead; style: QuoteStyle; ri
   return (
     <header className="qd__head" data-pos={style.logoPos}>
       <Logo style={style} />
-      <div className="qd__meta">{right ?? <><div>견적번호 <span className="qd__num">{head.docNo}</span></div><div>작성일 <span className="qd__num">{head.issuedOn}</span></div></>}</div>
+      <div className="qd__meta">{right ?? <><div>견적번호 <span className="qd__num">{docNoText(head)}</span></div><div>작성일 <span className="qd__num">{head.issuedOn}</span></div></>}</div>
     </header>
   );
 }
@@ -379,7 +469,7 @@ function CoverEdit({ head, setH, readOnly, style, data, total, pv }: { head: Doc
   return (
     <>
       <section className="qd qd--edit" style={brandVars(style)}>
-        <PageHead head={head} style={style} right={<div>견적번호 <span className="qd__num">{head.docNo}</span></div>} />
+        <PageHead head={head} style={style} right={<div>견적번호 <span className="qd__num">{docNoText(head)}</span></div>} />
         <h1 className="qd__h1">표지</h1>
         <p className="qd__lead">점선 칸을 눌러 수정해요. 공급자 정보와 로고는 <Link href="/cro/docs/style">견적서 양식</Link>에서 정해요.</p>
         <dl className="qed__kv">
@@ -387,6 +477,7 @@ function CoverEdit({ head, setH, readOnly, style, data, total, pv }: { head: Doc
           <div><dt>시험물질</dt><dd><Field label="시험물질" value={head.substance} disabled={readOnly} wide placeholder="예: 물질 코드" onChange={(v) => setH({ substance: v.slice(0, 200) })} /></dd></div>
           <div><dt>작성일</dt><dd><input className="qed__in tnum" type="date" aria-label="작성일" disabled={readOnly} value={head.issuedOn} onChange={(e) => e.target.value && setH({ issuedOn: e.target.value })} /></dd></div>
           <div><dt>견적 유효기간</dt><dd><input className="qed__in tnum" type="date" aria-label="견적 유효기간" disabled={readOnly} value={head.validUntil ?? ""} onChange={(e) => setH({ validUntil: e.target.value || null })} />까지</dd></div>
+          {(head.rev ?? 0) > 0 && <div><dt>변경 사유</dt><dd><Field label="변경 사유" value={head.revNote ?? ""} disabled={readOnly} wide placeholder="예: 반복투여 4주를 13주로 변경" onChange={(v) => setH({ revNote: v.slice(0, 200) })} /></dd></div>}
         </dl>
       </section>
       <p className="qed__under">PDF에서는 이렇게 보여요</p>

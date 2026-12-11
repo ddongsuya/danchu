@@ -6,6 +6,7 @@ import { docTotals, kindRows, kindSummary, mainAnimals, recoveryAnimals, schedul
 import { PD_ROLE, pkSamples } from "./kind-design";
 import type { Cell, Sheet } from "./xlsx";
 import { docGuides } from "./test-guide";
+import { docNoText } from "./quote-revs";
 
 const b = (v: string | number): Cell => ({ v, bold: true });
 const PHASE: Record<string, string> = { run: "투여와 수행", recovery: "회복", report: "준비와 보고", point: "시점" };
@@ -17,7 +18,8 @@ export function docSheets(head: DocHead, data: DocData, style: QuoteStyle): Shee
 
   const q: Cell[][] = [
     [{ v: "견적서", big: true }],
-    ["견적번호", head.docNo],
+    ["견적번호", docNoText(head)],
+    ...(head.rev && head.revNote?.trim() ? [["변경 사유", `Rev.${head.rev}: ${head.revNote.trim()}`] as Cell[]] : []),
     ["작성일", head.issuedOn],
     ["의뢰자", head.client],
     ...(head.substance ? [["시험물질", head.substance] as Cell[]] : []),

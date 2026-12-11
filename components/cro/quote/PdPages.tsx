@@ -8,6 +8,7 @@ import { docTotals, testKind, type DocData, type DocHead, type DocTest, type Quo
 import type { DayLane, PdDesign } from "@/lib/kind-design";
 import { dayRange, evalSamples, pdBuckets, pdQuote, scaleTitle, wonKo, type PdQuote } from "@/lib/pd-quote";
 import { Foot, Head, Logo, brandVars } from "./DocPages";
+import { docNoText } from "@/lib/quote-revs";
 
 const n = (v: number) => v.toLocaleString("ko-KR");
 const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "-" : ""}${n(Math.abs(v))}`;
@@ -24,7 +25,7 @@ export const PD_PAGES = 4;
 
 type P = { head: DocHead; data: DocData; t: DocTest; q: PdQuote; style: QuoteStyle };
 
-const metaRight = (head: DocHead) => <span className="qd__num">{head.docNo}</span>;
+const metaRight = (head: DocHead) => <span className="qd__num">{docNoText(head)}</span>;
 
 export function PdCover({ head, data, t, q, style }: P) {
   const pd = t.kd!.pd!;
@@ -39,7 +40,7 @@ export function PdCover({ head, data, t, q, style }: P) {
       <header className="qp__chead">
         <Logo style={style} />
         <dl className="qp__meta">
-          <div><dt>견적번호</dt><dd className="qd__num">{head.docNo}</dd></div>
+          <div><dt>견적번호</dt><dd className="qd__num">{docNoText(head)}</dd></div>
           <div><dt>작성일</dt><dd className="qd__num">{head.issuedOn}</dd></div>
           {head.validUntil && <div><dt>유효기간</dt><dd><span className="qd__num">{head.validUntil}</span>까지</dd></div>}
         </dl>
@@ -102,6 +103,7 @@ export function PdQuotePage({ head, data, t, q, style, i }: P & { i: number }) {
   if (data.terms.extra) terms.push(["별도 비용", data.terms.extra]);
   if (t.asks?.length) terms.push(["확인할 것", t.asks.filter(Boolean).join(", ")]);
   if (data.terms.note) terms.push(["비고", data.terms.note]);
+  if (head.rev && head.revNote?.trim()) terms.push(["변경 사유", `Rev.${head.rev}: ${head.revNote.trim()}`]);
   return (
     <section className="qd qp" style={brandVars(style)}>
       <Head head={head} style={style} right={metaRight(head)} />

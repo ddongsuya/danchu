@@ -606,17 +606,29 @@ export type Database = {
           status: string; data: Obj; supply: number; memo: string; created_by: string | null; created_at: string; updated_at: string;
           /** CRM 연결 (0038) */
           deal_id: string | null; company_id: string | null; contact_id: string | null; sent_at: string | null;
+          /** 수정본 (0056): 지금 판 번호·만든 시각·변경 사유, 보낸 날이 가리키는 판 */
+          rev: number; rev_at: string | null; rev_note: string; sent_rev: number | null;
         };
-        Insert: Ins<Database["public"]["Tables"]["cro_quote_docs"]["Row"], "id" | "title" | "client" | "substance" | "issued_on" | "valid_until" | "invite_id" | "rfq_no" | "status" | "data" | "supply" | "memo" | "created_by" | "created_at" | "updated_at" | "deal_id" | "company_id" | "contact_id" | "sent_at">;
+        Insert: Ins<Database["public"]["Tables"]["cro_quote_docs"]["Row"], "id" | "title" | "client" | "substance" | "issued_on" | "valid_until" | "invite_id" | "rfq_no" | "status" | "data" | "supply" | "memo" | "created_by" | "created_at" | "updated_at" | "deal_id" | "company_id" | "contact_id" | "sent_at" | "rev" | "rev_at" | "rev_note" | "sent_rev">;
         Update: Partial<Database["public"]["Tables"]["cro_quote_docs"]["Row"]>;
         Relationships: [{ foreignKeyName: "cro_quote_docs_org_id_fkey"; columns: ["org_id"]; isOneToOne: false; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
       };
       /** 0053: 지운 견적서 30일 보관. trash_quote_doc · restore_quote_doc 로만 쓴다 */
       cro_quote_doc_trash: {
-        Row: { id: string; org_id: string; doc_no: string; title: string; row_data: Obj; links: Obj; deleted_by: string | null; deleted_at: string };
-        Insert: Ins<Database["public"]["Tables"]["cro_quote_doc_trash"]["Row"], "title" | "links" | "deleted_by" | "deleted_at">;
+        Row: { id: string; org_id: string; doc_no: string; title: string; row_data: Obj; links: Obj; deleted_by: string | null; deleted_at: string; /** 0056: 지난 판 */ revs: Json };
+        Insert: Ins<Database["public"]["Tables"]["cro_quote_doc_trash"]["Row"], "title" | "links" | "deleted_by" | "deleted_at" | "revs">;
         Update: Partial<Database["public"]["Tables"]["cro_quote_doc_trash"]["Row"]>;
         Relationships: [{ foreignKeyName: "cro_quote_doc_trash_org_id_fkey"; columns: ["org_id"]; isOneToOne: false; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
+      };
+      /** 0056: 견적서 지난 판. revise_quote_doc 가 넣고, 고치지 않는다 */
+      cro_quote_doc_revs: {
+        Row: {
+          id: string; doc_id: string; org_id: string; rev: number; title: string; client: string; substance: string;
+          issued_on: string; valid_until: string | null; rev_note: string; data: Obj; supply: number; sent_at: string | null; made_by: string | null; made_at: string;
+        };
+        Insert: Ins<Database["public"]["Tables"]["cro_quote_doc_revs"]["Row"], "id" | "title" | "client" | "substance" | "valid_until" | "rev_note" | "supply" | "sent_at" | "made_by" | "made_at">;
+        Update: Partial<Database["public"]["Tables"]["cro_quote_doc_revs"]["Row"]>;
+        Relationships: [{ foreignKeyName: "cro_quote_doc_revs_doc_id_fkey"; columns: ["doc_id"]; isOneToOne: false; referencedRelation: "cro_quote_docs"; referencedColumns: ["id"] }];
       };
       cro_quote_style: {
         Row: { org_id: string; brand_color: string | null; logo_data: string | null; logo_pos: string; supplier: Obj; terms: Obj; updated_at: string; /** 기관 기본 견적서 판 (0048) */ layout: string; /** 견적서 계산 규칙 (0055, lib/quote-rules) */ rules: Obj };
@@ -856,6 +868,8 @@ export type Database = {
       trash_quote_doc: { Args: { p_org: string; p_id: string; p_user: string | null }; Returns: Json };
       /** 0053: 지운 견적서를 같은 id·번호로 되살린다. { ok, id, doc_no } 또는 { ok: false, code: not_found·doc_no_taken } */
       restore_quote_doc: { Args: { p_org: string; p_id: string }; Returns: Json };
+      /** 0056: 지금 판을 보관하고 다음 판을 연다. { ok, id, rev } 또는 { ok: false, code: not_found·too_many } */
+      revise_quote_doc: { Args: { p_org: string; p_id: string; p_user: string | null }; Returns: Json };
       save_detail_reply: { Args: { p_invite_id: string; p_token: string; p_actor: string | null; p_body: Json }; Returns: Json };
       /** 0045: 질의 보내기. { ok, id } 또는 { ok: false, code: not_found·operator_not_allowed·bad_body·closed·org_inactive·not_joined·compared·not_compared·no_quote·too_many } */
       ask_question: { Args: { p_invite_id: string; p_user: string | null; p_direction: string; p_topic: string; p_test_seq: number | null; p_body: string; p_has_contact: boolean }; Returns: Json };

@@ -11,6 +11,7 @@ import { docStyle, docTotals, inkOn, kindRows, kindSummary, mainAnimals, recover
 import { PD_ROLE, pkSamples } from "@/lib/kind-design";
 import { docGuides, GUIDES_PER_PAGE, type TestGuide } from "@/lib/test-guide";
 import { PdPages, pdDocTest } from "./PdPages";
+import { docNoText } from "@/lib/quote-revs";
 
 const n = (v: number) => v.toLocaleString("ko-KR");
 
@@ -61,7 +62,7 @@ const dot = (...xs: (string | null | undefined)[]) => xs.filter(Boolean).join(" 
 function footLine(L: QuoteLayout, head: DocHead, style: QuoteStyle, data: DocData | undefined, part: string): string {
   const s = style.supplier;
   if (L === "summary") return dot(s.name, s.email) || part;
-  if (L === "sentence") return dot(head.docNo, data ? `${n(docTotals(data).grand)}원` : "", head.validUntil ? `${head.validUntil}까지 유효` : "");
+  if (L === "sentence") return dot(docNoText(head), data ? `${n(docTotals(data).grand)}원` : "", head.validUntil ? `${head.validUntil}까지 유효` : "");
   if (L === "steps") return dot(s.person, s.contact) || part;
   if (L === "side" || L === "sign") return s.email || part;
   return part;
@@ -88,7 +89,7 @@ function Band({ head, style, extra, tail }: { head: DocHead; style: QuoteStyle; 
       <div className="qd__bandlogo"><Logo style={style} /></div>
       <div><span className="qd__cap">공급자</span><SupplierLines style={style} name={!!style.logo} /></div>
       {head.client && <div><span className="qd__cap">의뢰자</span><b>{head.client}</b>{head.substance && <span>시험물질 {head.substance}</span>}</div>}
-      <div><span className="qd__cap">견적번호</span><span className="qd__num">{head.docNo}</span></div>
+      <div><span className="qd__cap">견적번호</span><span className="qd__num">{docNoText(head)}</span></div>
       <div><span className="qd__cap">작성일</span><span className="qd__num">{head.issuedOn}</span></div>
       {head.validUntil && <div><span className="qd__cap">유효기간</span><span className="qd__num">{head.validUntil}</span></div>}
       {extra?.map(([k, v]) => <div key={k}><span className="qd__cap">{k}</span><span>{v}</span></div>)}
@@ -108,8 +109,8 @@ function Frame({ head, style, data, part, i, total, cls = "", own = false, band,
   const L = lay(style);
   const foot = <Foot label={footLine(L, head, style, data, part)} i={i} total={total} />;
   const meta = L === "basic"
-    ? <><div>견적번호 <span className="qd__num">{head.docNo}</span></div><div>{part.startsWith("2부") || part.startsWith("3부") ? <>작성일 <span className="qd__num">{head.issuedOn}</span></> : part}</div></>
-    : <><div>{part}</div><div>견적번호 <span className="qd__num">{head.docNo}</span></div></>;
+    ? <><div>견적번호 <span className="qd__num">{docNoText(head)}</span></div><div>{part.startsWith("2부") || part.startsWith("3부") ? <>작성일 <span className="qd__num">{head.issuedOn}</span></> : part}</div></>
+    : <><div>{part}</div><div>견적번호 <span className="qd__num">{docNoText(head)}</span></div></>;
   if (L === "side") {
     return (
       <section className={`qd qd--band ${cls}`} data-layout={L} style={brandVars(style)}>
@@ -126,7 +127,7 @@ function Frame({ head, style, data, part, i, total, cls = "", own = false, band,
     <section className={`qd ${cls}`} data-layout={L} style={brandVars(style)}>
       {(L === "sentence" || L === "sign") && <i className="qd__topbar" aria-hidden="true" />}
       {!own && (L === "sign"
-        ? <header className="qd__signhead"><span className="qd__chip">{part}</span><b className="qd__num">{head.docNo}</b></header>
+        ? <header className="qd__signhead"><span className="qd__chip">{part}</span><b className="qd__num">{docNoText(head)}</b></header>
         : <Head head={head} style={style} right={meta} />)}
       {children}
       {foot}
@@ -150,7 +151,7 @@ function BasicCover({ head, data, style, i, total }: { head: DocHead; data: DocD
   const glp = [...new Set(data.tests.map((t) => t.cond.glp).filter(Boolean))].join(", ");
   return (
     <section className="qd qd--cover" style={brandVars(style)}>
-      <Head head={head} style={style} right={<div>견적번호 <span className="qd__num">{head.docNo}</span></div>} />
+      <Head head={head} style={style} right={<div>견적번호 <span className="qd__num">{docNoText(head)}</span></div>} />
       <div className="qd__cover">
         <h1 className="qd__title">견적서</h1>
         <p className="qd__sub">{head.title}</p>
@@ -245,7 +246,7 @@ export function Cover(p: { head: DocHead; data: DocData; style: QuoteStyle; i: n
         <div className="qd__wide"><span>견적 총액 (부가세 포함)</span><b className="qd__num">{n(t.grand)}원</b></div>
         {head.validUntil && <div><span>유효기간</span><b className="qd__num">{head.validUntil}</b></div>}
         <div><span>작성일</span><i className="qd__num">{head.issuedOn}</i></div>
-        <div><span>견적번호</span><i className="qd__num">{head.docNo}</i></div>
+        <div><span>견적번호</span><i className="qd__num">{docNoText(head)}</i></div>
         {w > 0 && <div><span>수행 기간</span><i>{w}주</i></div>}
       </div>
       <Krw v={t.grand} />
@@ -258,7 +259,7 @@ export function Cover(p: { head: DocHead; data: DocData; style: QuoteStyle; i: n
   if (L === "sentence") return (
     <Frame {...fr}>
       <div className="qd__xtop">
-        <div><h1 className="qd__h1">견적서</h1><dl className="qd__stack"><div><dt>견적번호</dt><dd className="qd__num">{head.docNo}</dd></div><div><dt>작성일</dt><dd className="qd__num">{head.issuedOn}</dd></div>{head.validUntil && <div><dt>유효기간</dt><dd className="qd__num">{head.validUntil}</dd></div>}</dl></div>
+        <div><h1 className="qd__h1">견적서</h1><dl className="qd__stack"><div><dt>견적번호</dt><dd className="qd__num">{docNoText(head)}</dd></div><div><dt>작성일</dt><dd className="qd__num">{head.issuedOn}</dd></div>{head.validUntil && <div><dt>유효기간</dt><dd className="qd__num">{head.validUntil}</dd></div>}</dl></div>
         <Brand style={style} />
       </div>
       <p className="qd__sentence">{head.client && <>{head.client}에<br /></>}{data.tests.length > 0 && <>시험 {data.tests.length}건{w ? `, ${w}주` : ""},<br /></>}<span className="qd__num">{n(t.grand)}</span>원.</p>
@@ -276,7 +277,7 @@ export function Cover(p: { head: DocHead; data: DocData; style: QuoteStyle; i: n
     <Frame {...fr}>
       <div className="qd__mtop">
         <div><h1 className="qd__title">견적서</h1><p className="qd__lead">{style.supplier.name || "기관명"}</p></div>
-        <dl className="qd__inline"><div><dt>견적번호</dt><dd className="qd__num">{head.docNo}</dd></div><div><dt>작성일</dt><dd className="qd__num">{head.issuedOn}</dd></div>{head.validUntil && <div><dt>유효기간</dt><dd className="qd__num">{head.validUntil}</dd></div>}</dl>
+        <dl className="qd__inline"><div><dt>견적번호</dt><dd className="qd__num">{docNoText(head)}</dd></div><div><dt>작성일</dt><dd className="qd__num">{head.issuedOn}</dd></div>{head.validUntil && <div><dt>유효기간</dt><dd className="qd__num">{head.validUntil}</dd></div>}</dl>
       </div>
       <div className="qd__parties qd__parties--wide">
         <div><span className="qd__cap">의뢰자</span><b>{client}</b>{head.substance && <span>시험물질 {head.substance}</span>}</div>
@@ -308,7 +309,7 @@ export function Cover(p: { head: DocHead; data: DocData; style: QuoteStyle; i: n
   // sign
   return (
     <Frame {...fr}>
-      <header className="qd__signhead"><span className="qd__chip">견적서</span><b className="qd__num">{head.docNo}</b></header>
+      <header className="qd__signhead"><span className="qd__chip">견적서</span><b className="qd__num">{docNoText(head)}</b></header>
       <div className="qd__hd">
         <div className="qd__hdl">
           <span className="qd__cap">의뢰자</span>
@@ -362,6 +363,7 @@ function termRows(head: DocHead, data: DocData): [string, React.ReactNode][] {
   if (data.terms.pay) terms.push(["결제 조건", data.terms.pay]);
   if (data.terms.extra) terms.push(["별도 비용", data.terms.extra]);
   if (data.terms.note) terms.push(["비고", data.terms.note]);
+  if (head.rev && head.revNote?.trim()) terms.push(["변경 사유", `Rev.${head.rev}: ${head.revNote.trim()}`]);
   return terms;
 }
 
@@ -452,7 +454,7 @@ export function QuotePage({ head, data, style, i, total }: { head: DocHead; data
         <div className="qd__wide"><span>견적 총액 (부가세 포함)</span><b className="qd__num">{n(t.grand)}원</b></div>
         {head.validUntil && <div><span>유효기간</span><b className="qd__num">{head.validUntil}</b></div>}
         <div><span>작성일</span><i className="qd__num">{head.issuedOn}</i></div>
-        <div><span>견적번호</span><i className="qd__num">{head.docNo}</i></div>
+        <div><span>견적번호</span><i className="qd__num">{docNoText(head)}</i></div>
         {w > 0 && <div><span>수행 기간</span><i>{w}주</i></div>}
       </div>
       <Krw v={t.grand} />
@@ -467,7 +469,7 @@ export function QuotePage({ head, data, style, i, total }: { head: DocHead; data
   if (L === "sentence") return (
     <Frame {...fr} own>
       <div className="qd__xtop">
-        <div><h1 className="qd__h1">견적서</h1><dl className="qd__stack"><div><dt>견적번호</dt><dd className="qd__num">{head.docNo}</dd></div><div><dt>작성일</dt><dd className="qd__num">{head.issuedOn}</dd></div>{head.validUntil && <div><dt>유효기간</dt><dd className="qd__num">{head.validUntil}</dd></div>}{head.substance && <div><dt>시험물질</dt><dd>{head.substance}</dd></div>}</dl></div>
+        <div><h1 className="qd__h1">견적서</h1><dl className="qd__stack"><div><dt>견적번호</dt><dd className="qd__num">{docNoText(head)}</dd></div><div><dt>작성일</dt><dd className="qd__num">{head.issuedOn}</dd></div>{head.validUntil && <div><dt>유효기간</dt><dd className="qd__num">{head.validUntil}</dd></div>}{head.substance && <div><dt>시험물질</dt><dd>{head.substance}</dd></div>}</dl></div>
         <Brand style={style} />
       </div>
       <div className="qd__parties">
@@ -486,7 +488,7 @@ export function QuotePage({ head, data, style, i, total }: { head: DocHead; data
     <Frame {...fr} own>
       <div className="qd__mtop">
         <div><h1 className="qd__h1">견적서</h1><p className="qd__lead">{style.supplier.name || "기관명"}</p></div>
-        <dl className="qd__inline"><div><dt>견적번호</dt><dd className="qd__num">{head.docNo}</dd></div><div><dt>작성일</dt><dd className="qd__num">{head.issuedOn}</dd></div>{head.validUntil && <div><dt>유효기간</dt><dd className="qd__num">{head.validUntil}</dd></div>}</dl>
+        <dl className="qd__inline"><div><dt>견적번호</dt><dd className="qd__num">{docNoText(head)}</dd></div><div><dt>작성일</dt><dd className="qd__num">{head.issuedOn}</dd></div>{head.validUntil && <div><dt>유효기간</dt><dd className="qd__num">{head.validUntil}</dd></div>}</dl>
       </div>
       <div className="qd__parties qd__parties--wide">
         <div><span className="qd__cap">의뢰자</span><b>{client}</b>{head.substance && <span>시험물질 {head.substance}</span>}</div>
@@ -518,7 +520,7 @@ export function QuotePage({ head, data, style, i, total }: { head: DocHead; data
   // sign
   return (
     <Frame {...fr} own>
-      <header className="qd__signhead"><span className="qd__chip">견적서</span><b className="qd__num">{head.docNo}</b></header>
+      <header className="qd__signhead"><span className="qd__chip">견적서</span><b className="qd__num">{docNoText(head)}</b></header>
       <div className="qd__hd">
         <div className="qd__hdl">
           <h1 className="qd__h1">{client} 귀중</h1>

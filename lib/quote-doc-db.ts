@@ -18,6 +18,7 @@ import { snapFor } from "./pd-quote";
 import { featureError } from "./plan-usage";
 import { rfqViewOf } from "./quote-load";
 import { cleanRules, isEmptyRules } from "./quote-rules";
+import { revLock, type DocLock, type RevRow } from "./quote-revs";
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -136,23 +137,28 @@ export async function saveStyle(orgId: string, raw: unknown): Promise<{ ok: bool
 
 /* ── 견적서 ── */
 
-type DocRow = { id: string; org_id: string; doc_no: string; title: string; client: string; substance: string; issued_on: string; valid_until: string | null; invite_id: string | null; rfq_no: string | null; data: Record<string, unknown>; supply: number; memo: string; updated_at: string };
+type DocRow = {
+  id: string; org_id: string; doc_no: string; title: string; client: string; substance: string; issued_on: string; valid_until: string | null; invite_id: string | null; rfq_no: string | null; data: Record<string, unknown>; supply: number; memo: string; updated_at: string;
+  /** 0056 전 DB 에는 없다 */
+  rev?: number; rev_note?: string;
+};
 
 export const headOf = (r: DocRow): DocHead => ({
   id: r.id, docNo: r.doc_no, title: r.title, client: r.client, substance: r.substance, issuedOn: r.issued_on,
   validUntil: r.valid_until, inviteId: r.invite_id, rfqNo: r.rfq_no, memo: r.memo, updatedAt: r.updated_at,
+  rev: r.rev ?? 0, revNote: r.rev_note ?? "",
 });
 
-export type DocListRow = { id: string; docNo: string; title: string; client: string; rfqNo: string | null; supply: number; tests: number; updatedAt: string };
+export type DocListRow = { id: string; docNo: string; title: string; client: string; rfqNo: string | null; supply: number; tests: number; updatedAt: string; rev: number };
 
 export async function listDocs(orgId: string): Promise<DocListRow[]> {
   const sb = getSupabaseAdmin();
   if (!sb) return [];
-  const { data, error } = await sb.from("cro_quote_docs").select("id, doc_no, title, client, rfq_no, supply, data, updated_at").eq("org_id", orgId).order("updated_at", { ascending: false }).limit(200);
+  const { data, error } = await sb.from("cro_quote_docs").select("id, doc_no, title, client, rfq_no, supply, data, updated_at, rev").eq("org_id", orgId).order("updated_at", { ascending: false }).limit(200);
   // 못 읽으면 빈 목록이 아니라 오류로 (목록 화면이 "견적서를 불러오지 못했어요"를 보여 준다)
   if (error) throw new Error(`listDocs: ${error.message}`);
   return (data ?? []).map((r) => ({
-    id: r.id, docNo: r.doc_no, title: r.title, client: r.client, rfqNo: r.rfq_no, supply: r.supply, updatedAt: r.updated_at,
+    id: r.id, docNo: r.doc_no, title: r.title, client: r.client, rfqNo: r.rfq_no, supply: r.supply, updatedAt: r.updated_at, rev: r.rev ?? 0,
     tests: Array.isArray((r.data as { tests?: unknown })?.tests) ? ((r.data as { tests: unknown[] }).tests.length) : 0,
   }));
 }
@@ -163,6 +169,61 @@ export async function loadDoc(orgId: string, id: string): Promise<{ head: DocHea
   const { data } = await sb.from("cro_quote_docs").select("*").eq("id", id).eq("org_id", orgId).maybeSingle();
   if (!data) return null;
   return { head: headOf(data as DocRow), data: cleanDocData(data.data) };
+}
+
+/* ── 수정본 (0056) ── */
+
+/** 지난 판 목록 (최근 판 먼저). 표가 없거나 못 읽으면 빈 목록 */
+export async function listRevs(orgId: string, id: string): Promise<RevRow[]> {
+  const sb = getSupabaseAdmin();
+  if (!sb || !UUID.test(id)) return [];
+  const { data } = await sb.from("cro_quote_doc_revs").select("rev, issued_on, supply, sent_at, made_at, rev_note").eq("org_id", orgId).eq("doc_id", id).order("rev", { ascending: false }).limit(100);
+  return (data ?? []).map((r) => ({ rev: r.rev, issuedOn: r.issued_on, supply: r.supply, sentAt: r.sent_at, madeAt: r.made_at, revNote: r.rev_note }));
+}
+
+/** 지난 판 한 부. 머리는 지금 견적서에서 받고 판마다 달라지는 칸(작성일·유효기간·의뢰자·시험물질·변경 사유)만 그 판 값으로 */
+export async function loadRev(orgId: string, head: DocHead, rev: number): Promise<{ head: DocHead; data: DocData } | null> {
+  const sb = getSupabaseAdmin();
+  if (!sb || !Number.isInteger(rev) || rev < 0) return null;
+  const { data: r } = await sb.from("cro_quote_doc_revs").select("*").eq("org_id", orgId).eq("doc_id", head.id).eq("rev", rev).maybeSingle();
+  if (!r) return null;
+  return {
+    head: { ...head, title: r.title, client: r.client, substance: r.substance, issuedOn: r.issued_on, validUntil: r.valid_until, rev: r.rev, revNote: r.rev_note, memo: "" },
+    data: cleanDocData(r.data),
+  };
+}
+
+/**
+ * 지금 판이 잠겼나 (lib/quote-revs revLock). replyClosed: 이 견적서를 붙인 단추 회신이 제출된 뒤 닫혔는지 (부르는 쪽이 회신을 읽어 넘긴다).
+ * 0056 전 DB 라 판 칸이 없으면 보낸 날만으로는 잠그지 않는다 (예전처럼 고칠 수 있다)
+ */
+export async function docLock(orgId: string, id: string, opts: { replyClosed?: boolean } = {}): Promise<DocLock> {
+  const sb = getSupabaseAdmin();
+  if (!sb || !UUID.test(id)) return null;
+  const { data: d, error } = await sb.from("cro_quote_docs").select("rev, rev_at, sent_at, sent_rev, invite_id").eq("id", id).eq("org_id", orgId).maybeSingle();
+  if (error || !d) {
+    if (error) console.error("cro_quote_docs lock", error.code);
+    return opts.replyClosed ? "submitted" : null;
+  }
+  let submittedAt: string | null = null;
+  if (opts.replyClosed && d.invite_id) {
+    const { data: q } = await sb.from("cro_quotes").select("submitted_at").eq("invite_id", d.invite_id).maybeSingle();
+    // 제출 시각을 못 읽으면 잠근다 (예전처럼)
+    submittedAt = q?.submitted_at ?? new Date().toISOString();
+  }
+  return revLock({ rev: d.rev ?? 0, revAt: d.rev_at, sentAt: d.sent_at, sentRev: d.sent_rev, submittedAt });
+}
+
+/** 수정본 만들기: 지금 판을 보관하고 다음 판을 연다 (작성일 오늘) */
+export async function reviseDoc(orgId: string, id: string, userId: string | null): Promise<{ ok: true; rev: number } | { ok: false; error: string }> {
+  const sb = getSupabaseAdmin();
+  if (!sb || !UUID.test(id)) return { ok: false, error: "견적서를 찾지 못했어요." };
+  const { data, error } = await sb.rpc("revise_quote_doc", { p_org: orgId, p_id: id, p_user: userId });
+  const r = data as { ok?: boolean; code?: string; rev?: number } | null;
+  if (!error && r?.ok && typeof r.rev === "number") return { ok: true, rev: r.rev };
+  if (error) console.error("revise_quote_doc", error.code);
+  if (r?.code === "too_many") return { ok: false, error: "수정본은 Rev.99까지 만들 수 있어요. 복사해 새 견적서로 만들어 주세요." };
+  return { ok: false, error: "수정본을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요." };
 }
 
 /** 새 견적서 번호를 잡아 만든다. 같은 번호가 동시에 잡히면 다음 번호로 다시 */
@@ -298,14 +359,25 @@ export async function priceRequest(orgId: string, orgName: string, a: RequestInp
 
 /**
  * 의뢰자에게 보일 기관 견적서 (비교표가 열린 뒤, 부르는 쪽이 확인한다).
- * 이 초대로 만든 견적서가 제출한 견적과 금액까지 같을 때만 돌려준다(docMatchesQuote). 양식 고르기(branding)가 없는 요금제면 기본 판
+ * 이 초대로 만든 견적서가 제출한 견적과 금액까지 같을 때만 돌려준다(docMatchesQuote). 지금 판이 다르면 같은 지난 판을 찾는다 (0056).
+ * 양식 고르기(branding)가 없는 요금제면 기본 판
  */
 export async function submittedDoc(q: { cro_org_id: string | null; invite_id: string | null; cro_quote_items?: { seq: number; avail: string | null; amount: number | null }[] | null }): Promise<{ head: DocHead; data: DocData; style: QuoteStyle } | null> {
   const sb = getSupabaseAdmin();
   if (!sb || !q.cro_org_id || !q.invite_id) return null;
   const doc = await docForInvite(q.cro_org_id, q.invite_id);
-  const got = doc ? await loadDoc(q.cro_org_id, doc.id) : null;
-  if (!got || !docMatchesQuote(got.data, q.cro_quote_items ?? [])) return null;
+  const items = q.cro_quote_items ?? [];
+  let got = doc ? await loadDoc(q.cro_org_id, doc.id) : null;
+  // 제출한 뒤 수정본을 만들었으면 제출한 금액과 같은 지난 판을 보여 준다 (0056, 최근 판부터)
+  if (got && !docMatchesQuote(got.data, items)) {
+    const cur = got.head;
+    got = null;
+    for (const r of await listRevs(q.cro_org_id, cur.id)) {
+      const old = await loadRev(q.cro_org_id, cur, r.rev);
+      if (old && docMatchesQuote(old.data, items)) { got = old; break; }
+    }
+  }
+  if (!got) return null;
   const { data: org } = await sb.from("cro_orgs").select("*").eq("id", q.cro_org_id).maybeSingle();
   if (!org) return null;
   const style = await loadStyle(q.cro_org_id, org.name ?? "");
@@ -396,10 +468,15 @@ function withRequest(t: DocTest, payload: Values): DocTest {
 }
 
 /** ifUpdatedAt: 이 판일 때만 저장한다(에이전트 도구). 그 사이 웹에서 고쳤으면 changed */
-export async function saveDoc(orgId: string, id: string, raw: unknown, opts: { ifUpdatedAt?: string } = {}): Promise<{ ok: boolean; updatedAt?: string; error?: string; changed?: boolean }> {
+export async function saveDoc(orgId: string, id: string, raw: unknown, opts: { ifUpdatedAt?: string } = {}): Promise<{ ok: boolean; updatedAt?: string; error?: string; changed?: boolean; locked?: boolean }> {
   const sb = getSupabaseAdmin();
   if (!sb || !UUID.test(id)) return { ok: false, error: "저장소 미설정" };
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  // 보낸 판은 고치지 않는다. 수정본을 만든 뒤 고친다 (0056). 판 칸이 없는 DB 면 예전처럼 저장한다
+  const { data: cur } = await sb.from("cro_quote_docs").select("rev, sent_at, sent_rev").eq("id", id).eq("org_id", orgId).maybeSingle();
+  if (cur && revLock({ rev: cur.rev ?? 0, revAt: null, sentAt: cur.sent_at, sentRev: cur.sent_rev, submittedAt: null }) === "sent") {
+    return { ok: false, error: "보낸 견적서라 고칠 수 없어요. 수정본을 만든 뒤 고쳐 주세요.", locked: true };
+  }
   const data = cleanDocData(o.data);
   const ymd = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
   const t = docTotals(data);
@@ -412,6 +489,8 @@ export async function saveDoc(orgId: string, id: string, raw: unknown, opts: { i
     memo: sstr(o.memo, 2000),
     data: data as unknown as Record<string, unknown>,
     supply: t.supply,
+    // 변경 사유는 보낸 쪽이 넘길 때만 바꾼다 (에이전트 도구는 넘기지 않는다)
+    ...(typeof o.revNote === "string" ? { rev_note: sstr(o.revNote, 200) } : {}),
   };
   let q = sb.from("cro_quote_docs").update(patch).eq("id", id).eq("org_id", orgId);
   if (opts.ifUpdatedAt) q = q.eq("updated_at", opts.ifUpdatedAt);
