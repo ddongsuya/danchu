@@ -57,6 +57,8 @@ export type CatalogRow = {
   after_keys?: string[];
   /** 0036: 표준가 (표준 설계 금액). 시험 목록에서 바꾸고, 저장할 때 price_min 에도 같은 값이 들어간다 */
   std_price?: number | null;
+  /** 0055: 비GLP 표준가. 견적서 계산 규칙이 "별도 가격"일 때 비GLP 전환 금액을 정한다 (비우면 계산하지 않는다) */
+  std_price_nonglp?: number | null;
   /** 2026-11-07: 갈래별 표준 설계 (효력·약동학·개별 분석). DB 에서는 extra.kd */
   kd?: KindDesign;
 };

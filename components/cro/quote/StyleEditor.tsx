@@ -7,6 +7,7 @@ import { uploadToSigned } from "@/lib/upload";
 import { useToast } from "@/components/ui/Toast";
 import { Cover, QuotePage, pageCount } from "./DocPages";
 import { PayScheduleField } from "@/components/cro/PayScheduleField";
+import { RulesField } from "./RulesField";
 import { useLeaveGuard } from "@/components/cro/leave-guard";
 
 const SWATCHES = ["#1b1b19", "#23395b", "#1f4e46", "#5b2333", "#4a3f6b", "#6b4a1f"];
@@ -153,6 +154,12 @@ export function StyleEditor({ initial, sample, sampleIsReal, requests, readOnly 
           <div className="fld"><label className="fld__lab" htmlFor="t-note">비고</label><textarea id="t-note" className="ta" rows={2} disabled={readOnly} value={st.terms.note} maxLength={600} placeholder="예: 시험 설계가 바뀌면 수정 견적서를 다시 드립니다." onChange={(e) => setTerm("note", e.target.value)} /></div>
         </section>
 
+        <section className="qsty__sec" id="rules">
+          <h2 className="qsty__h2">견적서 계산 규칙</h2>
+          <p className="qed__muted">새로 만드는 견적서에 담겨요. 이미 만든 견적서 금액은 그대로예요.</p>
+          <RulesField value={st.rules} disabled={readOnly} onChange={(rules) => set({ rules })} />
+        </section>
+
         <div className="qsty__save">
           {msg && <span role="status" className={msg.ok ? "qrate__ok" : "qed__warn"}>{msg.text}</span>}
           {!readOnly && <button type="button" className="b1" disabled={busy || !dirty} onClick={save}>{busy ? "저장 중…" : "저장"}</button>}
@@ -165,7 +172,7 @@ export function StyleEditor({ initial, sample, sampleIsReal, requests, readOnly 
         <p className="qed__muted">{sampleIsReal ? "가장 최근 견적서로 보여요" : "견적서를 만들면 그 견적서로 보여요"}</p>
         <div className="qsty__pages">
           <div className="qsty__page"><Cover head={sample.head} data={sample.data} style={st} i={1} total={pageCount(sample.data)} /></div>
-          <div className="qsty__page"><QuotePage head={sample.head} data={sample.data} style={st} i={2} total={pageCount(sample.data)} /></div>
+          <div className="qsty__page"><QuotePage head={sample.head} data={{ ...sample.data, rules: st.rules }} style={st} i={2} total={pageCount(sample.data)} /></div>
         </div>
       </aside>
     </div>

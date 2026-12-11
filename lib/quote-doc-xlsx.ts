@@ -28,10 +28,10 @@ export function docSheets(head: DocHead, data: DocData, style: QuoteStyle): Shee
     [b("No"), b("시험"), b("조건"), b("기간(주)"), ...(v.perTest ? [b("금액")] : [])],
   ];
   data.tests.forEach((x, i) => {
-    const c = testLines(x);
+    const c = testLines(x, data.rules);
     const cond = [x.cond.species, x.cond.route, x.cond.glp].filter(Boolean).join(" · ");
     const animals = kindSummary(x) || (x.groups.length ? `${x.groups.length}군, ${mainAnimals(x.groups) + recoveryAnimals(x.groups)}마리` : "");
-    const rows = kindRows(x);
+    const rows = kindRows(x, data.rules);
     q.push([i + 1, b(x.title), [cond, animals].filter(Boolean).join(" / "), x.weeks ?? "", ...(v.perTest ? [{ v: c.total, bold: true } as Cell] : [])]);
     if (v.perTest && v.adjust && rows) {
       for (const r of rows) q.push(["", `  ${r.label}`, r.note, "", r.amount]);
@@ -41,7 +41,9 @@ export function docSheets(head: DocHead, data: DocData, style: QuoteStyle): Shee
     }
   });
   q.push([]);
-  if (t.discount > 0) { q.push(["", "", "", "시험 금액 합계", t.sum]); q.push(["", "", "", "할인", -t.discount]); }
+  if (t.discount > 0 || t.rounding !== 0) q.push(["", "", "", "시험 금액 합계", t.sum]);
+  if (t.discount > 0) q.push(["", "", "", "할인", -t.discount]);
+  if (t.rounding !== 0) q.push(["", "", "", "단수 정리", t.rounding]);
   q.push(["", "", "", "공급가액", t.supply]);
   q.push(["", "", "", "부가세 (10%)", t.vat]);
   q.push(["", "", "", b("합계금액"), { v: t.grand, big: true }]);

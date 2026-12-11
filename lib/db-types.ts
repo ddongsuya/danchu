@@ -576,6 +576,8 @@ export type Database = {
           after_keys: string[];
           /** 0036: 견적서 표준가 (표준 설계 금액, 원, VAT 별도) */
           std_price: number | null;
+          /** 0055: 비GLP 표준가 (견적서 계산 규칙 "별도 가격") */
+          std_price_nonglp: number | null;
           /** 0037: 가능한 투여 경로. 첫 번째가 표준가 기준이며 route 와 같다 */
           routes: string[];
           /** 0037: 기준이 아닌 동물종·경로일 때 표준가 [{ species?, route?, price }] */
@@ -617,8 +619,8 @@ export type Database = {
         Relationships: [{ foreignKeyName: "cro_quote_doc_trash_org_id_fkey"; columns: ["org_id"]; isOneToOne: false; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
       };
       cro_quote_style: {
-        Row: { org_id: string; brand_color: string | null; logo_data: string | null; logo_pos: string; supplier: Obj; terms: Obj; updated_at: string; /** 기관 기본 견적서 판 (0048) */ layout: string };
-        Insert: Ins<Database["public"]["Tables"]["cro_quote_style"]["Row"], "brand_color" | "logo_data" | "logo_pos" | "supplier" | "terms" | "updated_at" | "layout">;
+        Row: { org_id: string; brand_color: string | null; logo_data: string | null; logo_pos: string; supplier: Obj; terms: Obj; updated_at: string; /** 기관 기본 견적서 판 (0048) */ layout: string; /** 견적서 계산 규칙 (0055, lib/quote-rules) */ rules: Obj };
+        Insert: Ins<Database["public"]["Tables"]["cro_quote_style"]["Row"], "brand_color" | "logo_data" | "logo_pos" | "supplier" | "terms" | "updated_at" | "layout" | "rules">;
         Update: Partial<Database["public"]["Tables"]["cro_quote_style"]["Row"]>;
         Relationships: [{ foreignKeyName: "cro_quote_style_org_id_fkey"; columns: ["org_id"]; isOneToOne: true; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
       };

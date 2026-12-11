@@ -65,7 +65,7 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
   const isNew = !head0;
   const blankHead: DocHead = { id: "", docNo: "새 견적서", title: "견적서", client: crm?.client ?? "", substance: "", issuedOn: today(), validUntil: null, inviteId: null, rfqNo: null, memo: "", updatedAt: "" };
   const [head, setHead] = useState<DocHead>(head0 ?? blankHead);
-  const [data, setData] = useState<DocData>(initial ?? { tests: [], visible: { perTest: true, adjust: true, formula: false, guide: true }, discount: 0, terms: style.terms, glp: "" });
+  const [data, setData] = useState<DocData>(initial ?? { tests: [], visible: { perTest: true, adjust: true, formula: false, guide: true }, discount: 0, terms: style.terms, glp: "", ...(style.rules ? { rules: style.rules } : {}) });
   const first: StepId = ORDER.includes(start as StepId) ? (start as StepId) : head0?.rfqNo ? "tests" : isNew ? "kind" : "client";
   const [step, setStep] = useState<StepId>(first);
   // 새 견적서는 갈래부터 고른다. 시험 고르기가 그 갈래의 시험만 보여 준다
@@ -327,7 +327,7 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
             <button key={t.uid} type="button" className="qf__prow" aria-pressed={on} onClick={() => setChangeIds((s) => (on ? s.filter((x) => x !== t.uid) : [...s, t.uid]))}>
               <span className="qf__box" aria-hidden="true">{on && <Check size={13} weight="bold" />}</span>
               <span className="qf__pt"><b>{t.title}</b><span className="qf__sub">{t.subtitle}</span></span>
-              <span className="qf__amt tnum">{n(testLines(t).total)}원</span>
+              <span className="qf__amt tnum">{n(testLines(t, data.rules).total)}원</span>
             </button>
           );
         })}
@@ -338,12 +338,12 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
   }
 
   if (step === "detail" && cur) {
-    const c = testLines(cur);
+    const c = testLines(cur, data.rules);
     h = `${cur.title}, 무엇이 다른가요?`;
     lead = changing.length > 1 ? `바꿀 시험 ${changing.length}개 중 ${at + 1}번째예요. 바꾼 곳만 추가 비용으로 더해요.` : "바꾼 곳만 추가 비용으로 더해요. 단가는 시험 목록에 적은 값이에요.";
     body = <DetailQ key={cur.uid} t={cur} readOnly={readOnly} set={(p) => setTest(cur.uid, p)} />;
     const zero = c.lines.filter((l) => l.amount === 0 && l.kind !== "extra");
-    const rows = kindRows(cur);
+    const rows = kindRows(cur, data.rules);
     if (testKind(cur) !== "tox") lead = changing.length > 1 ? `바꿀 시험 ${changing.length}개 중 ${at + 1}번째예요.` : "";
     cost = (
       <div className="qf__cost" aria-live="polite">
@@ -371,6 +371,7 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
         <div className="qf__sum">
           {data.tests.map((t) => <div key={t.uid}><span>{t.title}</span><span className="tnum">{n(totals.tests.find((x) => x.uid === t.uid)?.total ?? 0)}</span></div>)}
           {totals.discount > 0 && <div><span>할인</span><span className="tnum">- {n(totals.discount)}</span></div>}
+          {totals.rounding !== 0 && <div><span>단수 정리</span><span className="tnum">{totals.rounding < 0 ? "- " : "+ "}{n(Math.abs(totals.rounding))}</span></div>}
           <div><span>부가세 (10%)</span><span className="tnum">{n(totals.vat)}</span></div>
         </div>
         <div className="qf__acts">

@@ -39,6 +39,7 @@ function fromDb(r: Record<string, unknown>): CatalogRow {
     translation_weeks: (r.translation_weeks as number | null) ?? null,
     after_keys: Array.isArray(r.after_keys) ? (r.after_keys as string[]) : [],
     std_price: (r.std_price as number | null) ?? null,
+    std_price_nonglp: (r.std_price_nonglp as number | null) ?? null,
     cond_prices: Array.isArray(r.cond_prices) ? (r.cond_prices as CondPrice[]) : [],
   };
 }
@@ -129,6 +130,8 @@ function toDb(orgId: string, raw: unknown, valid: Map<string, { category: string
     unit: r.unit === "per_sample" || (r.unit == null && PER_SAMPLE_CATS.includes(it.category)) ? "per_sample" : "total",
     // 표준가 한 칸 (2026-11-06): 견적서(std_price)와 회신 초안(price_min)이 같은 값을 쓴다. 범위(상한)는 더 받지 않는다
     std_price: big(r.std_price) ?? big(r.price_min), price_min: big(r.std_price) ?? big(r.price_min), price_max: null,
+    // 0055: 비GLP 표준가. 표준가보다 크거나 같으면 뜻이 없어 비운다
+    std_price_nonglp: (() => { const ng = big(r.std_price_nonglp), sp = big(r.std_price) ?? big(r.price_min); return ng != null && (sp == null || ng < sp) ? ng : null; })(),
     extra: (kd ? { ...extra, kd } : extra) as TablesInsert<"cro_catalog">["extra"], note: str(r.note, 500),
     source: "manual",
     sort,
