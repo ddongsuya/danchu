@@ -37,7 +37,7 @@ export default async function QuoteFillPreview({ searchParams }: { searchParams:
   const prevData: DocData | null = revd
     ? { ...data, discount: 0, tests: data.tests.map((t, i) => (i === 0 && t.std.price !== null ? { ...t, std: { ...t.std, price: Math.round((t.std.price * 1.1) / 10000) * 10000 } } : t)) }
     : null;
-  const revs: RevRow[] = prevData ? [{ rev: 0, issuedOn: "2026-12-01", supply: docTotals(prevData).supply, sentAt: "2026-12-02T01:00:00Z", madeAt: "2026-12-09T01:00:00Z", revNote: "" }] : [];
+  const revs: RevRow[] = prevData ? [{ rev: 0, issuedOn: "2026-11-01", supply: docTotals(prevData).supply, sentAt: "2026-11-02T01:00:00Z", madeAt: "2026-11-07T01:00:00Z", revNote: "" }] : [];
   const lockKind = sp.lock === "sent" ? "sent" : sp.lock === "1" ? "submitted" : null;
   const session: Session = {
     userId: "quote-preview", email: "preview@example.invalid", org: null, pendingOrg: null,
