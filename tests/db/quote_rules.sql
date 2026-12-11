@@ -3,7 +3,7 @@ do $$
 declare
   o uuid := pg_temp.t_org('계산 규칙 기관 0055');
 begin
-  perform pg_temp.t_eq(public.danchu_schema_version(), 55, '판 55');
+  perform pg_temp.t_eq(public.danchu_schema_version() >= 55, true, '판 55 이상');
   insert into public.cro_quote_style (org_id) values (o);
   perform pg_temp.t_eq((select rules from public.cro_quote_style where org_id = o), '{}'::jsonb, '규칙은 빈 객체로 시작 (규칙 없음)');
   update public.cro_quote_style set rules = '{"nonGlp":{"method":"rate","pct":10}}'::jsonb where org_id = o;

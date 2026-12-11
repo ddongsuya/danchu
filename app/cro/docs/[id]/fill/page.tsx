@@ -1,8 +1,8 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { dbReady } from "@/lib/data";
 import { loadCatalog } from "@/lib/catalog-db";
-import { loadDoc, loadRates, loadStyle } from "@/lib/quote-doc-db";
+import { docLock, loadDoc, loadRates, loadStyle } from "@/lib/quote-doc-db";
 import { loadPriceBook } from "@/lib/price-book-db";
 import { toxBookRates } from "@/lib/tox-price";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -25,6 +25,8 @@ export default async function FillPage({ params, searchParams }: { params: Promi
   const [got, catalog, rates0, style, book] = await Promise.all([loadDoc(org.id, id), catalogP, loadRates(org.id), loadStyle(org.id, org.name), sb ? loadPriceBook(sb, org.id).catch(() => null) : null]);
   const rates = toxBookRates(rates0, catalog, book);
   if (!got) notFound();
+  // 보낸 판은 고칠 수 없다. 편집 화면에서 수정본을 만든다 (0056)
+  if ((await docLock(org.id, id, { replyClosed: false })) === "sent") redirect(`/cro/docs/${id}`);
   const lock = !!featureError(org, "branding");
   const replyHref = got.head.inviteId ? `/cro/r/${got.head.inviteId}/reply?doc=${got.head.id}` : null;
   return <QuoteFill head={got.head} initial={lock ? { ...got.data, layout: null } : got.data} style={lock ? { ...style, layout: "basic" } : style} catalog={catalog.filter((c) => c.available)} rates={Object.fromEntries(rates)} replyHref={replyHref} start={sp.step} readOnly={!!s.demo} book={book ? { items: book.items, marginPct: book.marginPct } : null} />;

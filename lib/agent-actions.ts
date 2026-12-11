@@ -214,7 +214,7 @@ async function saveDocAs(c: ActCtx, got: { head: { head: { id: string; client: s
   if (ifUpdatedAt !== h.updatedAt) return { status: 409, body: { error: "changed", updatedAt: h.updatedAt } };
   if (featureError(c.s.org, "branding") && data && typeof data === "object") data = { ...(data as object), layout: null };
   const r = await saveDoc(c.s.org!.id, h.id, { client: h.client, substance: h.substance, issuedOn: h.issuedOn, validUntil: h.validUntil, memo: h.memo, data }, { ifUpdatedAt });
-  if (!r.ok) return r.changed ? { status: 409, body: { error: "changed" } } : { status: 500, body: { error: "unavailable" } };
+  if (!r.ok) return r.changed ? { status: 409, body: { error: "changed" } } : r.locked ? { status: 409, body: { error: "locked", message: "보낸 견적서라 고칠 수 없어요. 견적서 화면에서 수정본을 만든 뒤 고쳐 주세요." } } : { status: 500, body: { error: "unavailable" } };
   return { status: 200, body: { ok: true, docId: h.id, updatedAt: r.updatedAt, ...extra }, before: { docId: h.id, updatedAt: h.updatedAt, data: got.head.data } };
 }
 

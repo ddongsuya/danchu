@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { sessionOrNull } from "@/lib/auth";
-import { copyDoc, deleteDoc, loadDoc, restoreDoc, saveDoc } from "@/lib/quote-doc-db";
+import { copyDoc, deleteDoc, loadDoc, restoreDoc, reviseDoc, saveDoc } from "@/lib/quote-doc-db";
 import { featureError } from "@/lib/plan-usage";
 
 export const runtime = "nodejs";
@@ -23,7 +23,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   return NextResponse.json(got);
 }
 
-/** PUT { client, substance, issuedOn, validUntil, memo, data } — 자동 저장 */
+/** PUT { client, substance, issuedOn, validUntil, memo, revNote?, data } — 자동 저장. 보낸 판이면 409 locked (수정본을 만든 뒤 고친다) */
 export async function PUT(req: Request, { params }: Ctx) {
   const o = await org();
   if (!o) return denied();
@@ -32,15 +32,19 @@ export async function PUT(req: Request, { params }: Ctx) {
   // 판 고르기는 Pro(branding). 잠겨 있으면 견적서별 판을 지운다
   if (featureError(o.s.org, "branding") && body.data && typeof body.data === "object") body.data = { ...body.data, layout: null };
   const r = await saveDoc(o.orgId, (await params).id, body);
-  if (!r.ok) return NextResponse.json({ error: r.error }, { status: 500 });
+  if (!r.ok) return NextResponse.json({ error: r.error, locked: r.locked || undefined }, { status: r.locked ? 409 : 500 });
   return NextResponse.json({ ok: true, updatedAt: r.updatedAt });
 }
 
-/** POST { action: "copy" } — 복제. { action: "round2" } — 같은 요청·안건에 이어 붙는 2차 견적서 (시안 v7). { action: "restore" } — 지운 견적서 되살리기 (0053) */
+/** POST { action: "revise" } — 수정본 만들기 (0056, 지금 판 보관 뒤 다음 판). { action: "copy" } — 복제. { action: "round2" } — 같은 요청·안건에 이어 붙는 2차 견적서 (시안 v7). { action: "restore" } — 지운 견적서 되살리기 (0053) */
 export async function POST(req: Request, { params }: Ctx) {
   const o = await org();
   if (!o) return denied();
   const b = (await req.json().catch(() => ({}))) as { action?: unknown };
+  if (b.action === "revise") {
+    const r = await reviseDoc(o.orgId, (await params).id, o.s.userId);
+    return r.ok ? NextResponse.json({ ok: true, rev: r.rev }) : NextResponse.json({ error: r.error }, { status: 500 });
+  }
   if (b.action === "restore") {
     const r = await restoreDoc(o.orgId, (await params).id);
     return r.ok ? NextResponse.json({ ok: true, id: (await params).id }) : NextResponse.json({ error: r.error }, { status: 409 });
