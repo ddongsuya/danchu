@@ -1051,6 +1051,7 @@
 
 /* 견적서 계산 규칙 (0055) */
 .qrl { display: flex; flex-direction: column; gap: 20px; }
+.qrl .chip[aria-checked="true"] { background: var(--brand); border-color: var(--brand); color: var(--onbrand); font-weight: 600; }
 .qrl__pct { max-width: 140px; }
 .qrl__items { display: flex; flex-direction: column; gap: 8px; }
 .qrl__item { display: grid; grid-template-columns: minmax(0, 1fr) 160px 28px; gap: 8px; align-items: center; }
