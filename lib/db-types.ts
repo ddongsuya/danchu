@@ -630,6 +630,16 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["cro_quote_doc_revs"]["Row"]>;
         Relationships: [{ foreignKeyName: "cro_quote_doc_revs_doc_id_fkey"; columns: ["doc_id"]; isOneToOne: false; referencedRelation: "cro_quote_docs"; referencedColumns: ["id"] }];
       };
+      /** 0057: 기관별 견적 설계도 추가 규칙 (lib/blueprint). service role 로만 */
+      cro_blueprint_rules: {
+        Row: {
+          id: string; org_id: string; cond: Obj; actions: Obj[]; mode: string; status: string; origin: string;
+          evidence: Obj | null; note: string; sort: number; created_by: string | null; created_at: string; updated_at: string;
+        };
+        Insert: Ins<Database["public"]["Tables"]["cro_blueprint_rules"]["Row"], "id" | "cond" | "actions" | "mode" | "status" | "origin" | "evidence" | "note" | "sort" | "created_by" | "created_at" | "updated_at">;
+        Update: Partial<Database["public"]["Tables"]["cro_blueprint_rules"]["Row"]>;
+        Relationships: [{ foreignKeyName: "cro_blueprint_rules_org_id_fkey"; columns: ["org_id"]; isOneToOne: false; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
+      };
       cro_quote_style: {
         Row: { org_id: string; brand_color: string | null; logo_data: string | null; logo_pos: string; supplier: Obj; terms: Obj; updated_at: string; /** 기관 기본 견적서 판 (0048) */ layout: string; /** 견적서 계산 규칙 (0055, lib/quote-rules) */ rules: Obj };
         Insert: Ins<Database["public"]["Tables"]["cro_quote_style"]["Row"], "brand_color" | "logo_data" | "logo_pos" | "supplier" | "terms" | "updated_at" | "layout" | "rules">;

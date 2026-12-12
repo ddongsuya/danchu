@@ -7,7 +7,7 @@ declare
   r jsonb;
   v_today date := (now() at time zone 'Asia/Seoul')::date;
 begin
-  perform pg_temp.t_eq(public.danchu_schema_version(), 56, '판 56');
+  perform pg_temp.t_assert(public.danchu_schema_version() >= 56, '판 56 이상');
 
   insert into public.cro_quote_docs (org_id, doc_no, client, issued_on, valid_until, data, supply, sent_at, sent_rev)
   values (o, 'Q-2612-901', '의뢰사', date '2026-12-01', date '2026-12-31', '{"tests":[],"discount":0}'::jsonb, 1000, now() - interval '1 day', 0)
