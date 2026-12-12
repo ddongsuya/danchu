@@ -6,6 +6,7 @@ import { docLock, listRevs, loadDoc, loadQuoteRates, loadRev, loadStyle } from "
 import { featureError } from "@/lib/plan-usage";
 import { PendingOrg } from "@/components/cro/PendingOrg";
 import { DocEditor } from "@/components/cro/quote/DocEditor";
+import { listRules } from "@/lib/blueprint-db";
 import { getInviteById } from "@/lib/data";
 import { loadByInvite } from "@/lib/quote-load";
 import "@/components/cro/quote/quote.css";
@@ -20,7 +21,8 @@ export default async function DocPage({ params, searchParams }: { params: Promis
   if (!dbReady()) notFound();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const catalogP = loadCatalog(org.id);
-  const [got, catalog, rates, style] = await Promise.all([loadDoc(org.id, id), catalogP, loadQuoteRates(org.id, catalogP), loadStyle(org.id, org.name)]);
+  // 기관 설계도(0057)를 못 읽어도 견적서는 연다. 칩만 빠진다
+  const [got, catalog, rates, style, blueprint] = await Promise.all([loadDoc(org.id, id), catalogP, loadQuoteRates(org.id, catalogP), loadStyle(org.id, org.name), listRules(org.id, { onlyOn: true }).catch(() => [])]);
   if (!got) notFound();
   // 판 고르기는 Pro(branding). 잠겨 있으면 단추 기본 판으로
   const lock = !!featureError(org, "branding");
@@ -46,6 +48,7 @@ export default async function DocPage({ params, searchParams }: { params: Promis
       catalog={catalog} rates={Object.fromEntries(rates)} replyHref={replyHref} readOnly={!!s.demo}
       lock={old ? null : docLocked} oldRev={old ? { current: got.head.rev ?? 0 } : null}
       revs={revs} prev={prev ? { rev: prev.head.rev ?? 0, data: prev.data } : null}
+      blueprint={blueprint}
     />
   );
 }
