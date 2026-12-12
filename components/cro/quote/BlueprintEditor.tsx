@@ -35,7 +35,7 @@ const summaryOf = (recs: readonly QuoteRecord[]): RecordSummary => ({
     .map((r, i) => ({ id: r.id ?? `rec-${i}`, label: r.label, quotedOn: r.quotedOn, tests: r.tests.length, via: "agent" as const, createdAt: "" })),
   danchu: 0,
 });
-const recountNote = (n: number) => (n ? `다시 셌어요. 새 초안 ${n}개가 위에 있어요.` : "다시 셌어요. 새 초안은 없어요. 이미 있는 규칙과 같거나 버린 초안은 다시 내지 않아요.");
+const recountNote = (n: number) => (n ? `다시 셌어요. 확인할 초안이 ${n}개예요.` : "다시 셌어요. 확인할 초안이 없어요. 이미 넣은 규칙과 같거나 버린 초안은 다시 내지 않아요.");
 
 const n = (v: number) => v.toLocaleString("ko-KR");
 const digits = (v: string) => v.replace(/[^\d]/g, "");
