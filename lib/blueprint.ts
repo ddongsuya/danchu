@@ -295,6 +295,19 @@ export function cleanEvidence(v: unknown): BpEvidence | null {
   return e;
 }
 
+/**
+ * 초안 확인 (견적 설계도 3단계). "맞아요"나 "고치기"로 넣은 초안은 켜진 채로 들어가고,
+ * 견적서에서는 칩으로만 보이도록 제안으로 둔다. 기본 포함은 기관이 규칙에서 따로 바꾼다
+ */
+export function acceptDraft(r: BpRule): BpRule {
+  return { ...r, status: "on", mode: "suggest" };
+}
+
+/** 근거 한 줄: "과거 견적서 5건 중 4건". 근거가 없으면 빈 문자열 */
+export function evidenceLabel(e: BpEvidence | null | undefined): string {
+  return e ? `과거 견적서 ${e.total}건 중 ${e.seen}건` : "";
+}
+
 /** 받은 규칙을 다듬는다. 조건이나 하는 일이 없으면 null. id 는 그대로 받고 DB 가 기관 것인지 확인한다 */
 export function cleanRule(v: unknown): Omit<BpRule, "id"> & { id?: string } | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyToTest, bpOptions, cleanRule, describeRule, evaluate, hitLabel, matches, testWeeks, withAuto, type BpRule, type BpTest } from "@/lib/blueprint";
+import { acceptDraft, applyToTest, bpOptions, cleanRule, evidenceLabel, describeRule, evaluate, hitLabel, matches, testWeeks, withAuto, type BpRule, type BpTest } from "@/lib/blueprint";
 import { EXAMPLE_RULES } from "@/lib/blueprint-examples";
+import { SAMPLE_DRAFTS, SAMPLE_FILES } from "@/lib/blueprint-import-sample";
 
 // 가상의 견적서 시험 (어느 기관의 실제 값도 아니다)
 let n = 0;
@@ -194,5 +195,39 @@ describe("견적서 편집기 칩과 기본 포함", () => {
     expect(o.items.find((i) => i.key === DRF4)?.item).toBe("용량결정(DRF) 4주");
     expect(o.species).toEqual(["SD 랫드", "비글"]);
     expect(o.routes).toEqual(["경구(PO)", "정맥(IV)"]);
+  });
+});
+
+describe("과거 견적서 초안 (3단계)", () => {
+  it("예시 초안은 모두 확인 전·과거 견적서·제안이고, 다듬어도 근거 파일이 남는다", () => {
+    for (const d of SAMPLE_DRAFTS) {
+      expect(d.status).toBe("draft");
+      expect(d.origin).toBe("ai");
+      expect(d.mode).toBe("suggest");
+      const c = cleanRule(d);
+      expect(c?.status).toBe("draft");
+      expect(c?.origin).toBe("ai");
+      expect(c?.evidence?.files?.length).toBe(d.evidence?.files?.length);
+      expect(d.evidence!.seen).toBeLessThanOrEqual(d.evidence!.total);
+    }
+  });
+  it("근거 파일은 예시 파일 목록 안에서만", () => {
+    for (const d of SAMPLE_DRAFTS) for (const f of d.evidence?.files ?? []) expect(SAMPLE_FILES).toContain(f);
+  });
+  it("확인 전 초안은 견적서에 쓰이지 않는다", () => {
+    const tests = [t(R13, { dosing: "13주" })];
+    expect(evaluate(SAMPLE_DRAFTS, tests)).toEqual([]);
+  });
+  it("맞아요: 켜진 채로, 제안으로 들어가고 견적서에 칩으로 보인다", () => {
+    const d = SAMPLE_DRAFTS.find((x) => x.id === "draft-tk")!;
+    const on = acceptDraft({ ...d, mode: "auto" });
+    expect(on.status).toBe("on");
+    expect(on.mode).toBe("suggest");
+    expect(on.origin).toBe("ai");
+    expect(evaluate([on], [t(R13, { dosing: "13주" })]).map((h) => h.ruleId)).toContain("draft-tk");
+  });
+  it("근거 한 줄", () => {
+    expect(evidenceLabel({ seen: 3, total: 4 })).toBe("과거 견적서 4건 중 3건");
+    expect(evidenceLabel(null)).toBe("");
   });
 });
