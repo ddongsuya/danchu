@@ -15,6 +15,7 @@ import {
 import { isEmptyRules, type QuoteRules } from "@/lib/quote-rules";
 import { docNoText, LOCK_TEXT, revDiff, type DocLock, type RevRow } from "@/lib/quote-revs";
 import type { CatalogRow } from "@/lib/catalog";
+import { applyToTest, evaluate, hitKey, hitLabel, withAuto, type BpHit, type BpRule } from "@/lib/blueprint";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { KindTab, OrigBox, kindTabs, type KTab } from "./KindQ";
@@ -48,6 +49,8 @@ type Props = {
   prev?: { rev: number; data: DocData } | null;
   /** 견적서별 판 고르기 (Pro, 시범 운영 중 모두) */
   canLayout?: boolean;
+  /** 우리 기관 견적 설계도의 켜진 규칙 (0057, lib/blueprint). 기관 안에서만 보인다 */
+  blueprint?: BpRule[];
 };
 
 type Mode = "edit" | "preview" | "client";
@@ -58,7 +61,7 @@ type Pane = "rail" | "desk" | "ledger";
  * 금액은 표준가 + 달라진 곳의 추가 비용 (lib/quote-doc testLines). 800ms 뒤 자동 저장.
  * 960px 아래에서는 세 칸을 "구성 · 문서 · 금액" 전환으로 한 칸씩 보여 준다.
  */
-export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rates, replyHref, readOnly: ro0 = false, lock = null, oldRev = null, revs = [], prev = null, canLayout = true }: Props) {
+export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rates, replyHref, readOnly: ro0 = false, lock = null, oldRev = null, revs = [], prev = null, canLayout = true, blueprint = [] }: Props) {
   const router = useRouter();
   const readOnly = ro0 || !!lock || !!oldRev;
   const [revBusy, setRevBusy] = useState(false);
@@ -136,7 +139,24 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
   const setDoc = (patch: Partial<DocData>) => { const next = { ...data, ...patch }; setData(next); setHead((h) => ({ ...h, title: docTitle(next) })); queue({ ...head, title: docTitle(next) }, next); };
   const setH = (patch: Partial<DocHead>) => { const next = { ...head, ...patch }; setHead(next); queue(next, data); };
   const setTest = (u: string, patch: Partial<DocTest>) => setDoc({ tests: data.tests.map((t) => (t.uid === u ? { ...t, ...patch } : t)) });
-  const addTest = (t: DocTest) => { setDoc({ tests: [...data.tests, t] }); setPage(`detail:${t.uid}`); setPicker(false); setPane("desk"); };
+  // 기관 설계도: 시험을 넣을 때 "기본 포함" 규칙을 바로 대입하고, 나머지는 시험 카드의 칩으로 보인다 (lib/blueprint)
+  const addTest = (t0: DocTest) => { const t = withAuto(blueprint, data.tests, t0, () => uid("x")); setDoc({ tests: [...data.tests, t] }); setPage(`detail:${t.uid}`); setPicker(false); setPane("desk"); };
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(() => new Set());
+  const hits = useMemo(() => (blueprint.length ? evaluate(blueprint, data.tests) : []), [blueprint, data.tests]);
+  const bpRow = (key: string) => catalog.find((c) => c.item_key === key && c.available) ?? null;
+  const applyHit = (h: BpHit) => {
+    const t = data.tests.find((x) => x.uid === h.testUid);
+    if (!t) return;
+    if (h.action.type !== "test") {
+      const next = applyToTest(t, h.action, () => uid("x"));
+      return setTest(t.uid, { evals: next.evals, extras: next.extras, groups: next.groups });
+    }
+    const row = bpRow(h.action.itemKey);
+    if (!row) return;
+    const added = withAuto(blueprint, data.tests, testFromCatalog(row, rates[row.item_key] ?? []), () => uid("x"));
+    const at = data.tests.indexOf(t) + (h.action.before ? 0 : 1);
+    setDoc({ tests: [...data.tests.slice(0, at), added, ...data.tests.slice(at)] });
+  };
   const removeTest = async (t: DocTest) => {
     if (!(await confirm({ title: `"${t.title}" 시험을 견적서에서 뺄까요?`, body: "이 시험에 입력한 설계와 금액도 함께 빠집니다.", confirmLabel: "빼기", danger: true }))) return;
     const rest = data.tests.filter((x) => x.uid !== t.uid);
@@ -284,7 +304,8 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
             <div className="qed__paper">
               {page === "cover" && <CoverEdit head={head} setH={setH} readOnly={readOnly} style={style} data={data} total={total} />}
               {page === "quote" && <QuoteEdit head={head} data={data} setDoc={setDoc} style={style} total={total} readOnly={readOnly} />}
-              {test && <TestEdit t={test} idx={data.tests.indexOf(test)} count={data.tests.length} head={head} style={style} set={(p) => setTest(test.uid, p)} onRemove={() => removeTest(test)} onMove={(d) => move(test, d)} pageNo={pageNo} total={total} readOnly={readOnly} rules={data.rules} />}
+              {test && <TestEdit t={test} idx={data.tests.indexOf(test)} count={data.tests.length} head={head} style={style} set={(p) => setTest(test.uid, p)} onRemove={() => removeTest(test)} onMove={(d) => move(test, d)} pageNo={pageNo} total={total} readOnly={readOnly} rules={data.rules}
+                bp={hits.filter((h) => h.testUid === test.uid && !h.done && !skipped.has(hitKey(h)))} onBp={applyHit} onSkip={(h) => setSkipped((s) => new Set(s).add(hitKey(h)))} hasRow={(k) => !!bpRow(k)} />}
               {page === "schedule" && <ScheduleEdit data={data} setTest={setTest} head={head} style={style} total={total} readOnly={readOnly} />}
               {guideEl}
               {page.startsWith("detail:") && !test && <div className="qd"><p className="qed__empty">아직 시험이 없어요.</p></div>}
@@ -506,7 +527,7 @@ function QuoteEdit({ head, data, setDoc, style, total, readOnly, pv }: { head: D
   );
 }
 
-function TestEdit({ t, idx, count, head, style, set, onRemove, onMove, pageNo, total, readOnly, rules }: { rules?: QuoteRules | null; t: DocTest; idx: number; count: number; head: DocHead; style: QuoteStyle; set: (p: Partial<DocTest>) => void; onRemove: () => void; onMove: (d: -1 | 1) => void; pageNo: number; total: number; readOnly: boolean }) {
+function TestEdit({ t, idx, count, head, style, set, onRemove, onMove, pageNo, total, readOnly, rules, bp = [], onBp, onSkip, hasRow }: { rules?: QuoteRules | null; bp?: BpHit[]; onBp?: (h: BpHit) => void; onSkip?: (h: BpHit) => void; hasRow?: (itemKey: string) => boolean; t: DocTest; idx: number; count: number; head: DocHead; style: QuoteStyle; set: (p: Partial<DocTest>) => void; onRemove: () => void; onMove: (d: -1 | 1) => void; pageNo: number; total: number; readOnly: boolean }) {
   const stdById = new Map(t.std.groups.map((g) => [g.id, g]));
   const rec = t.groups.some((g) => g.rm + g.rf > 0) || t.std.groups.some((g) => g.rm + g.rf > 0);
   const setG = (id: string, p: Partial<DocGroup>) => set({ groups: t.groups.map((g) => (g.id === id ? { ...g, ...p } : g)) });
@@ -555,6 +576,8 @@ function TestEdit({ t, idx, count, head, style, set, onRemove, onMove, pageNo, t
           return <div key={k}><dt>{label}</dt><dd><Field label={label} value={t.cond[k]} was={t.catalogId ? t.std.cond[k] : undefined} disabled={readOnly} wide onChange={(v) => set({ cond: { ...t.cond, [k]: v.slice(0, 160) } })} /></dd></div>;
         })}
       </dl>
+
+      {!readOnly && bp.length > 0 && onBp && <BlueprintHits hits={bp} onApply={onBp} onSkip={onSkip} hasRow={hasRow} />}
 
       {kind !== "tox" && t.kd && <KindEdit t={t} set={set} readOnly={readOnly} rules={rules} />}
 
@@ -661,6 +684,30 @@ function TestEdit({ t, idx, count, head, style, set, onRemove, onMove, pageNo, t
 
       <footer className="qd__foot"><span>3부 시험 상세 설명</span><span className="qd__num">{pageNo} / {total}</span></footer>
     </section>
+  );
+}
+
+/**
+ * 우리 기관 견적 설계도가 이 시험에 더하자는 것 (0057). 누르면 들어가고, 넘기면 이 화면에서만 숨긴다.
+ * 다른 시험을 더하는 칩은 시험 목록에 그 시험이 있어야 누를 수 있다.
+ */
+function BlueprintHits({ hits, onApply, onSkip, hasRow }: { hits: BpHit[]; onApply: (h: BpHit) => void; onSkip?: (h: BpHit) => void; hasRow?: (itemKey: string) => boolean }) {
+  return (
+    <div className="qed__bp" role="group" aria-labelledby="qed-bp-h">
+      <div className="qed__bph"><h3 id="qed-bp-h">우리 기관 설계도</h3><Link href="/cro/docs/blueprint">규칙 보기</Link></div>
+      <ul>
+        {hits.map((h) => {
+          const missing = h.action.type === "test" && hasRow && !hasRow(h.action.itemKey);
+          return (
+            <li key={hitKey(h)}>
+              <button type="button" className="qed__bpchip" disabled={missing} onClick={() => onApply(h)}><Plus size={14} aria-hidden="true" /> {hitLabel(h.action)}</button>
+              {missing ? <small>시험 목록에 없는 시험이에요</small> : h.mode === "auto" ? <small>기본 포함 규칙</small> : null}
+              {onSkip && <button type="button" className="btxt" aria-label={`${hitLabel(h.action)} 넘기기`} onClick={() => onSkip(h)}>넘기기</button>}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

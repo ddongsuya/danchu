@@ -7,6 +7,7 @@ import { todaySeoul } from "@/lib/format";
 import { PendingOrg } from "@/components/cro/PendingOrg";
 import { featureError } from "@/lib/plan-usage";
 import { StyleEditor } from "@/components/cro/quote/StyleEditor";
+import { QuoteTabs } from "@/components/cro/quote/QuoteTabs";
 import "@/components/cro/quote/quote.css";
 
 export const dynamic = "force-dynamic";
@@ -29,10 +30,11 @@ export default async function QuoteStylePage() {
       <div className="ph">
         <div>
           <Link href="/cro/docs" className="crumb">견적서</Link>
-          <h1>견적서 양식</h1>
+          <h1>견적서 설정</h1>
           <p>로고·브랜드 색·공급자 정보를 저장하면 모든 견적서의 PDF와 엑셀에 들어가요.</p>
         </div>
       </div>
+      <QuoteTabs at="style" />
       <StyleEditor
         initial={style}
         sample={latest ?? placeholder}

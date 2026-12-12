@@ -315,3 +315,58 @@ export function cleanRule(v: unknown): Omit<BpRule, "id"> & { id?: string } | nu
     sort: int(o.sort, 0, 10_000) ?? 0,
   };
 }
+
+// ───────────── 견적서 편집기에서 쓰는 것 ─────────────
+
+/** 견적서 시험 카드의 제안 칩 글자 (예: "TK 병행 추가", "용량결정(DRF) 4주 앞에 추가") */
+export function hitLabel(a: BpDo): string {
+  switch (a.type) {
+    case "eval": return `${a.name} 추가${a.amount ? ` (${won(a.amount)})` : ""}`;
+    case "test": return `${itemName(a.itemKey)} ${a.before ? "앞에" : "함께"} 추가`;
+    case "line": return `${a.label} ${won(a.amount)} 넣기`;
+    case "recovery": return `회복군 넣기 (${a.groups === "all" ? "모든 군" : "대조군·고용량군"} 성별 ${a.perSex}마리)`;
+  }
+}
+
+/** 칩을 구분하는 열쇠 (넘기기를 기억할 때) */
+export const hitKey = (h: BpHit) => `${h.ruleId}|${h.testUid}|${JSON.stringify(h.action)}`;
+
+/**
+ * 시험을 견적서에 넣을 때 "기본 포함" 규칙을 바로 대입한다 (평가항목·비용 줄·회복군).
+ * "다른 시험 추가"는 기본 포함이어도 칩으로만 보여 준다: 시험이 몰래 늘지 않게.
+ */
+export function withAuto<T extends BpTest>(rules: readonly BpRule[], others: readonly BpTest[], t: T, newId: () => string): T {
+  let out = t;
+  for (const h of evaluate(rules, [...others, t])) {
+    if (h.testUid !== t.uid || h.mode !== "auto" || h.done || h.action.type === "test") continue;
+    out = applyToTest(out, h.action, newId);
+  }
+  return out;
+}
+
+/** 규칙 화면의 고를 거리: 시험 목록에서 쓰는 시험·동물종·경로, 그리고 이미 규칙에 적힌 값 */
+export function bpOptions(rows: { item_key: string; category: string; item: string; available: boolean; species: string[]; routes: string[] }[], rules: BpRule[] = []): { items: { key: string; category: string; item: string }[]; species: string[]; routes: string[] } {
+  const items = new Map<string, { key: string; category: string; item: string }>();
+  const species = new Set<string>();
+  const routes = new Set<string>();
+  for (const r of rows) {
+    if (!r.available) continue;
+    if (!items.has(r.item_key)) items.set(r.item_key, { key: r.item_key, category: r.category, item: r.item });
+    r.species.forEach((v) => species.add(v));
+    r.routes.forEach((v) => routes.add(v));
+  }
+  const keep = (key: string) => {
+    if (items.has(key)) return;
+    const [category, ...rest] = key.split("::");
+    items.set(key, { key, category, item: rest.join("::") || category });
+  };
+  for (const r of rules) {
+    r.when.species?.forEach((v) => species.add(v));
+    r.when.routes?.forEach((v) => routes.add(v));
+    // 시험 목록에서 빠진 시험도 규칙에 적혀 있으면 고를 수 있게 둔다
+    r.when.items?.forEach(keep);
+    r.when.together?.forEach(keep);
+    r.do.forEach((a) => a.type === "test" && keep(a.itemKey));
+  }
+  return { items: [...items.values()], species: [...species], routes: [...routes] };
+}

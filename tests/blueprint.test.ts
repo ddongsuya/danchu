@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyToTest, cleanRule, describeRule, evaluate, matches, testWeeks, type BpRule, type BpTest } from "@/lib/blueprint";
+import { applyToTest, bpOptions, cleanRule, describeRule, evaluate, hitLabel, matches, testWeeks, withAuto, type BpRule, type BpTest } from "@/lib/blueprint";
 import { EXAMPLE_RULES } from "@/lib/blueprint-examples";
 
 // 가상의 견적서 시험 (어느 기관의 실제 값도 아니다)
@@ -156,5 +156,43 @@ describe("받은 규칙 다듬기", () => {
   });
   it("글자 속 제어 문자는 지운다", () => {
     expect(cleanRule({ when: { match: "반복\u0000투여" }, do: [{ type: "eval", name: "TK" }] })?.when.match).toBe("반복 투여");
+  });
+});
+
+describe("견적서 편집기 칩과 기본 포함", () => {
+  let k = 0;
+  const id = () => `n${++k}`;
+  it("칩 글자", () => {
+    expect(hitLabel({ type: "eval", name: "TK 병행" })).toBe("TK 병행 추가");
+    expect(hitLabel({ type: "test", itemKey: DRF4, before: true })).toBe("용량결정(DRF) 4주 앞에 추가");
+    expect(hitLabel({ type: "recovery", groups: "ctrl_high", perSex: 5 })).toContain("대조군·고용량군 성별 5마리");
+  });
+  it("시험을 넣을 때 기본 포함 규칙만 바로 들어가고, 다른 시험 추가와 제안은 칩으로 남는다", () => {
+    const beagle = withAuto(EXAMPLE_RULES, [], t(R13, { species: "비글", route: "정맥(IV)" }), id);
+    const evals = beagle.evals.filter((e) => e.on).map((e) => e.name);
+    expect(evals).toContain("심전도");
+    expect(evals).toContain("안과검사");
+    expect(evals).not.toContain("TK 병행");
+    expect(beagle.extras.map((x) => x.label)).toContain("정맥 투여");
+    expect(beagle.groups.some((g) => g.rm > 0)).toBe(true);
+    const left = evaluate(EXAMPLE_RULES, [beagle]).filter((h) => !h.done).map((h) => h.ruleId).sort();
+    expect(left).toEqual(["ex-drf", "ex-tk"]);
+  });
+  it("다른 시험에 걸린 규칙은 새 시험에 대입하지 않는다", () => {
+    const ames = t(AMES, {}, 0), ca = t(CA, {}, 0);
+    const mn = withAuto(EXAMPLE_RULES, [ames, ca], t(MN), id);
+    expect(mn.extras).toEqual([]);
+  });
+  it("고를 거리: 쓰지 않는 시험은 빼고, 규칙에만 적힌 시험·동물종도 넣는다", () => {
+    const rows = [
+      { item_key: R13, category: "일반독성", item: "반복투여 13주", available: true, species: ["SD 랫드"], routes: ["경구(PO)"] },
+      { item_key: SINGLE, category: "일반독성", item: "단회(급성)투여독성", available: false, species: ["ICR 마우스"], routes: [] },
+    ];
+    const o = bpOptions(rows, EXAMPLE_RULES);
+    expect(o.items.map((i) => i.key)).toContain(DRF4);
+    expect(o.items.map((i) => i.key)).not.toContain(SINGLE);
+    expect(o.items.find((i) => i.key === DRF4)?.item).toBe("용량결정(DRF) 4주");
+    expect(o.species).toEqual(["SD 랫드", "비글"]);
+    expect(o.routes).toEqual(["경구(PO)", "정맥(IV)"]);
   });
 });
