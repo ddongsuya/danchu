@@ -23,7 +23,7 @@ type Props = {
 
 const n = (v: number) => v.toLocaleString("ko-KR");
 const digits = (v: string) => v.replace(/[^\d]/g, "");
-const ORIGIN: Record<BpRule["origin"], string> = { manual: "직접 만든 규칙", ai: "과거 견적서에서 뽑은 초안", learned: "견적서를 쓰며 쌓인 규칙" };
+const ORIGIN: Record<BpRule["origin"], string> = { manual: "직접 만든 규칙", ai: "과거 견적서에서 찾은 규칙", learned: "견적서를 쓰며 쌓인 규칙" };
 const DO_KIND: { key: BpDo["type"]; name: string }[] = [
   { key: "eval", name: "평가항목" },
   { key: "test", name: "다른 시험" },
@@ -132,8 +132,8 @@ export function BlueprintEditor({ initial, rows, readOnly = false, local = false
         <p className="qbp__when">{whenTitle(r.when)}</p>
         <ul className="qbp__do">{r.do.map((a, i) => <li key={i}>{describeDo(a)}</li>)}</ul>
         <p className="qbp__meta">
-          {ORIGIN[r.origin]}
-          {r.evidence && <> · {evidenceLabel(r.evidence)}</>}
+          {r.origin === "ai" && r.evidence ? `${evidenceLabel(r.evidence)}에서 찾은 규칙` : ORIGIN[r.origin]}
+          {r.origin !== "ai" && r.evidence && <> · {evidenceLabel(r.evidence)}</>}
           {r.note && <> · {r.note}</>}
         </p>
         {!readOnly && editing === null && (
