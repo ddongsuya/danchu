@@ -107,7 +107,7 @@ export function BlueprintEditor({ initial, rows, readOnly = false, local = false
                     </label>
                     <span className="qbp__mode">{r.mode === "auto" ? "기본 포함" : "제안"}</span>
                   </div>
-                  <p className="qbp__when">{describeWhen(r.when)}이면</p>
+                  <p className="qbp__when">{describeWhen(r.when)}일 때</p>
                   <ul className="qbp__do">{r.do.map((a, i) => <li key={i}>{describeDo(a)}</li>)}</ul>
                   <p className="qbp__meta">
                     {ORIGIN[r.origin]}
@@ -166,7 +166,7 @@ function RuleForm({ initial, items, species, routes, busy, onCancel, onSave }: {
       <h3 className="qbp__fh">{initial ? "규칙 고치기" : "새 규칙"}</h3>
 
       <fieldset className="fld">
-        <legend className="fld__lab">이런 시험이면</legend>
+        <legend className="fld__lab">이런 시험일 때</legend>
         <div className="chips" role="radiogroup" aria-label="시험 고르는 방법">
           <button type="button" role="radio" className="chip" aria-checked={pick === "name"} onClick={() => setPick("name")}>분류와 이름으로</button>
           <button type="button" role="radio" className="chip" aria-checked={pick === "item"} onClick={() => setPick("item")}>시험 하나 고르기</button>
