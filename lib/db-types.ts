@@ -640,6 +640,20 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["cro_blueprint_rules"]["Row"]>;
         Relationships: [{ foreignKeyName: "cro_blueprint_rules_org_id_fkey"; columns: ["org_id"]; isOneToOne: false; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
       };
+      /** 0058: 견적 설계도가 배우는 과거 견적서 기록 (lib/quote-records). service role 로만 */
+      cro_quote_records: {
+        Row: { id: string; org_id: string; label: string; quoted_on: string | null; tests: Obj[]; via: string; created_by: string | null; created_at: string };
+        Insert: Ins<Database["public"]["Tables"]["cro_quote_records"]["Row"], "id" | "label" | "quoted_on" | "tests" | "via" | "created_by" | "created_at">;
+        Update: Partial<Database["public"]["Tables"]["cro_quote_records"]["Row"]>;
+        Relationships: [{ foreignKeyName: "cro_quote_records_org_id_fkey"; columns: ["org_id"]; isOneToOne: false; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
+      };
+      /** 0058: 기관이 버린 설계도 초안의 지문 */
+      cro_blueprint_dismissed: {
+        Row: { org_id: string; fp: string; created_at: string };
+        Insert: Ins<Database["public"]["Tables"]["cro_blueprint_dismissed"]["Row"], "created_at">;
+        Update: Partial<Database["public"]["Tables"]["cro_blueprint_dismissed"]["Row"]>;
+        Relationships: [{ foreignKeyName: "cro_blueprint_dismissed_org_id_fkey"; columns: ["org_id"]; isOneToOne: false; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
+      };
       cro_quote_style: {
         Row: { org_id: string; brand_color: string | null; logo_data: string | null; logo_pos: string; supplier: Obj; terms: Obj; updated_at: string; /** 기관 기본 견적서 판 (0048) */ layout: string; /** 견적서 계산 규칙 (0055, lib/quote-rules) */ rules: Obj };
         Insert: Ins<Database["public"]["Tables"]["cro_quote_style"]["Row"], "brand_color" | "logo_data" | "logo_pos" | "supplier" | "terms" | "updated_at" | "layout" | "rules">;

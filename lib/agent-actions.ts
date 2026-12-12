@@ -81,6 +81,7 @@ import { POST as uploadUrl } from "@/app/api/quote/[token]/upload-url/route";
 import { POST as crmWrite, PATCH as crmPatch } from "@/app/api/cro/crm/[kind]/route";
 import { GET as bookRead } from "@/app/api/cro/price-book/route";
 import { POST as bookImport } from "@/app/api/cro/price-book/import/route";
+import { GET as recordsRead, POST as recordsWrite } from "@/app/api/cro/blueprint/records/route";
 
 export type ActionLevel = "read" | "auto" | "confirm" | "human";
 export type ActionArea = "intake" | "qna" | "quote" | "contract" | "crm" | "calendar" | "report" | "brief" | "price";
@@ -120,6 +121,15 @@ const ref = (to: "deal" | "task" | "event" | "contact" | "company" | "member", d
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false });
 /** 웹 본문을 그대로 넘기는 동작(모양 검사는 웹 라우트가 한다) */
 const passthrough = (description: string) => ({ type: "object", additionalProperties: true, description });
+
+/**
+ * 과거 견적서를 견적 기록으로 정리하는 법 (견적 설계도 4단계). 에이전트가 기관이 올린 파일을 읽어 이 모양으로 보낸다.
+ * 원본 파일은 단추에 보내지 않고 읽은 뒤 버린다. 의뢰사 이름·담당자·연락처는 기록 어디에도 넣지 않는다.
+ */
+const BLUEPRINT_RECORDS_HOWTO =
+  "기관이 올린 과거 견적서 파일을 한 건에 기록 하나로 정리한다(최대 100건). label 은 파일 이름에서 의뢰사 이름을 '의뢰사 A'처럼 가린 것, quotedOn 은 견적 날짜(YYYY-MM-DD, 모르면 비움). " +
+  "tests 는 견적서의 시험마다 { category(예: 일반독성), item(시험 이름), weeks(투여 주수), species, route, glp('GLP'|'Non-GLP'), evals(표준 밖에서 더한 평가항목 이름, 금액이 따로 적혀 있으면 { name, amount }), extras(조제물 분석·할인 같은 비용 줄 { label, amount }, 할인은 음수), recovery(회복군이 있으면 { groups: 'ctrl_high'|'all', perSex }) }. " +
+  "의뢰사 이름·담당자·연락처·물질 이름은 넣지 않는다. 원본 파일은 단추에 보내지 않는다.";
 
 /* ── 실행 도우미 ── */
 /** 기관: 이 요청의 견적서 툴 입력(참여한 초대만) */
@@ -954,6 +964,23 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
   {
     name: "price_book_apply", role: "cro", scope: "org", level: "confirm", area: "price", label: "단가표 반영", feature: "quote_tool", description: "사람이 미리보기를 확인한 단가를 단가표에 반영한다.", input: passthrough("{ rows }"),
     run: async (c) => callAs(c.s, c.req, (q) => bookImport(q), {}, { ...c.body, mode: "apply" }),
+  },
+  {
+    name: "blueprint_records", role: "cro", scope: "org", level: "read", area: "quote", label: "견적 이력 보기", feature: "quote_tool",
+    description: "견적 설계도가 배우는 견적 이력(올린 과거 견적서 기록 목록, 단추에서 보낸 견적서 수)을 읽는다.", input: obj({}),
+    run: async (c) => callAs(c.s, c.req, () => recordsRead(), {}, null, "GET"),
+  },
+  {
+    name: "blueprint_records_preview", role: "cro", scope: "org", level: "read", area: "quote", label: "견적 설계도 초안 미리보기", feature: "quote_tool",
+    description: BLUEPRINT_RECORDS_HOWTO + " 저장하지 않고, 이 기록을 더하면 나올 설계도 초안(조건·하는 일·근거 N건 중 M건)을 돌려준다.",
+    input: passthrough("{ records: [{ label, quotedOn, tests: [{ category, item, itemKey?, weeks, species, route, glp, evals, extras, recovery }] }] }"),
+    run: async (c) => callAs(c.s, c.req, (q) => recordsWrite(q), {}, { ...c.body, mode: "preview" }),
+  },
+  {
+    name: "blueprint_records_apply", role: "cro", scope: "org", level: "confirm", area: "quote", label: "견적 이력에 넣기", feature: "quote_tool",
+    description: "사람이 미리보기를 확인한 견적 기록을 견적 이력에 넣고 다시 세어 설계도 초안을 바꾼다. 초안은 기관이 단추 화면에서 확인해야 켜진다.",
+    input: passthrough("{ records }"),
+    run: async (c) => callAs(c.s, c.req, (q) => recordsWrite(q), {}, { ...c.body, mode: "apply" }),
   },
 ];
 
