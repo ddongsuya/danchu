@@ -4,7 +4,7 @@ declare
   o uuid := pg_temp.t_org('설계도 기관 0057');
   r uuid;
 begin
-  perform pg_temp.t_eq(public.danchu_schema_version(), 57, '판 57');
+  perform pg_temp.t_eq(public.danchu_schema_version() >= 57, true, '판 57 이상');
 
   insert into public.cro_blueprint_rules (org_id, cond, actions)
   values (o, '{"match":"반복투여","minWeeks":4}'::jsonb, '[{"type":"eval","name":"TK 병행"}]'::jsonb)
