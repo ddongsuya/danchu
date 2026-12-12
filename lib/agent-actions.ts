@@ -968,7 +968,7 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
   {
     name: "blueprint_records", role: "cro", scope: "org", level: "read", area: "quote", label: "견적 이력 보기", feature: "quote_tool",
     description: "견적 설계도가 배우는 견적 이력(올린 과거 견적서 기록 목록, 단추에서 보낸 견적서 수)을 읽는다.", input: obj({}),
-    run: async (c) => callAs(c.s, c.req, async () => (await recordsRead()) ?? Response.json({ error: "unavailable" }, { status: 503 }), {}, null, "GET"),
+    run: async (c) => callAs(c.s, c.req, () => recordsRead(), {}, null, "GET"),
   },
   {
     name: "blueprint_records_preview", role: "cro", scope: "org", level: "read", area: "quote", label: "견적 설계도 초안 미리보기", feature: "quote_tool",

@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
  * DELETE ?id= 또는 ?all=1              올린 기록 지우고 다시 세기
  * 원본 파일은 받지 않는다. 기록은 시험 구성·조건·더한 항목만 담고, 이름에서 의뢰사를 가린다.
  */
-async function gate() {
+async function gate(): Promise<{ err: Response } | { err?: undefined; orgId: string; userId: string }> {
   const s = await sessionOrNull("cro");
   const orgId = s?.profile.cro_org_id;
   if (!s || !orgId) return { err: NextResponse.json({ error: "권한이 없어요." }, { status: 403 }) };
@@ -29,17 +29,17 @@ async function gate() {
 
 const fail = (e: unknown) => NextResponse.json({ error: e instanceof Error ? e.message : "처리하지 못했어요." }, { status: 500 });
 
-export async function GET() {
+export async function GET(): Promise<Response> {
   const g = await gate();
-  if ("err" in g) return g.err;
+  if (g.err) return g.err;
   try {
     return NextResponse.json({ summary: await recordSummary(g.orgId) });
   } catch (e) { return fail(e); }
 }
 
-export async function POST(req: Request) {
+export async function POST(req: Request): Promise<Response> {
   const g = await gate();
-  if ("err" in g) return g.err;
+  if (g.err) return g.err;
   const body = (await req.json().catch(() => null)) as { mode?: unknown; records?: unknown } | null;
   try {
     if (body?.mode === "refresh") {
@@ -59,9 +59,9 @@ export async function POST(req: Request) {
   } catch (e) { return fail(e); }
 }
 
-export async function DELETE(req: Request) {
+export async function DELETE(req: Request): Promise<Response> {
   const g = await gate();
-  if ("err" in g) return g.err;
+  if (g.err) return g.err;
   const sp = new URL(req.url).searchParams;
   const id = sp.get("all") === "1" ? "all" : sp.get("id") ?? "";
   try {
