@@ -34,6 +34,12 @@ const blankDo = (type: BpDo["type"], items: BpItem[]): BpDo =>
  * 우리 기관 견적 설계도 (0057). "이 조건이면 이것을 더한다"는 규칙을 기관이 직접 고친다.
  * 켜진 규칙만 견적서 편집 화면의 시험 카드에 칩으로 보인다. 기관 안에서만 쓰고 의뢰자에게는 보이지 않는다.
  */
+/** 규칙 제목. "함께" 조건으로 끝나면 "넣을 때", 아니면 "일 때"를 붙여요. */
+function whenTitle(w: BpWhen): string {
+  const t = describeWhen(w);
+  return t.endsWith("함께") ? `${t} 넣을 때` : `${t}일 때`;
+}
+
 export function BlueprintEditor({ initial, rows, readOnly = false, local = false }: Props) {
   const confirm = useConfirm();
   const [rules, setRules] = useState<BpRule[]>(initial);
@@ -107,7 +113,7 @@ export function BlueprintEditor({ initial, rows, readOnly = false, local = false
                     </label>
                     <span className="qbp__mode">{r.mode === "auto" ? "기본 포함" : "제안"}</span>
                   </div>
-                  <p className="qbp__when">{describeWhen(r.when)}일 때</p>
+                  <p className="qbp__when">{whenTitle(r.when)}</p>
                   <ul className="qbp__do">{r.do.map((a, i) => <li key={i}>{describeDo(a)}</li>)}</ul>
                   <p className="qbp__meta">
                     {ORIGIN[r.origin]}
