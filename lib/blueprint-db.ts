@@ -30,6 +30,7 @@ export function ruleFromRow(r: Row): BpRule | null {
 /** 기관의 규칙. onlyOn 이면 견적서에 쓰는 켜진 규칙만 */
 export async function listRules(orgId: string, opts: { onlyOn?: boolean } = {}): Promise<BpRule[]> {
   const sb = getSupabaseAdmin();
+  if (!sb) return [];
   let q = sb.from("cro_blueprint_rules").select("id, cond, actions, mode, status, origin, evidence, note, sort").eq("org_id", orgId);
   if (opts.onlyOn) q = q.eq("status", "on");
   const { data, error } = await q.order("sort").order("created_at").limit(LIMITS.rules);
@@ -44,6 +45,7 @@ export async function saveRule(orgId: string, input: unknown, userId: string | n
   const r = cleanRule(input);
   if (!r) return { ok: false, code: "invalid", message: "조건(시험)과 하는 일을 하나 이상 적어 주세요" };
   const sb = getSupabaseAdmin();
+  if (!sb) return { ok: false, code: "error", message: "저장소에 연결하지 못했어요" };
   const body = {
     cond: r.when, actions: r.do, mode: r.mode, status: r.status, origin: r.origin,
     evidence: r.evidence ?? null, note: r.note ?? "", sort: r.sort ?? 0, updated_at: new Date().toISOString(),
@@ -66,6 +68,7 @@ export async function saveRule(orgId: string, input: unknown, userId: string | n
 export async function setRuleStatus(orgId: string, id: string, status: BpStatus): Promise<boolean> {
   if (!UUID.test(id) || !["draft", "on", "off"].includes(status)) return false;
   const sb = getSupabaseAdmin();
+  if (!sb) return false;
   const { data, error } = await sb.from("cro_blueprint_rules").update({ status, updated_at: new Date().toISOString() })
     .eq("org_id", orgId).eq("id", id).select("id").maybeSingle();
   return !error && !!data;
@@ -74,6 +77,7 @@ export async function setRuleStatus(orgId: string, id: string, status: BpStatus)
 export async function deleteRule(orgId: string, id: string): Promise<boolean> {
   if (!UUID.test(id)) return false;
   const sb = getSupabaseAdmin();
+  if (!sb) return false;
   const { data, error } = await sb.from("cro_blueprint_rules").delete().eq("org_id", orgId).eq("id", id).select("id").maybeSingle();
   return !error && !!data;
 }
