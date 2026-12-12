@@ -5,6 +5,10 @@ import { FileArrowUp, Plus, X } from "@phosphor-icons/react";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { acceptDraft, bpOptions, describeDo, describeWhen, evidenceLabel, type BpDo, type BpRule, type BpWhen } from "@/lib/blueprint";
 import { EXAMPLE_RULES } from "@/lib/blueprint-examples";
+import { SAMPLE_HISTORY } from "@/lib/blueprint-import-sample";
+import { draftFingerprint, recountLocal, type QuoteRecord } from "@/lib/quote-records";
+import type { RecordSummary } from "@/lib/quote-records-db";
+import { BlueprintHistory } from "./BlueprintHistory";
 import { BlueprintImport } from "./BlueprintImport";
 
 /** 시험 목록에서 고를 수 있는 시험 (항목 키 · 대분류 · 이름) */
@@ -17,9 +21,21 @@ type Props = {
   readOnly?: boolean;
   /** 검토 화면: 서버에 저장하지 않고 이 화면 안에서만 바꾼다 */
   local?: boolean;
-  /** "과거 견적서로 만들기"를 보인다. 파일을 읽는 단계가 열리기 전까지는 검토 화면에서만 켠다 */
+  /** "과거 견적서로 만들기"를 보인다. 파일은 견적 에이전트가 읽으므로 웹에서는 검토 화면에서만 켠다 */
   importReady?: boolean;
+  /** 견적 이력 요약 (0058). 표가 아직 없으면 null 이고 이력 칸을 숨긴다 */
+  history?: RecordSummary | null;
+  /** 검토 화면(local)의 견적 기록. 다시 세기를 이 화면 안에서 한다 */
+  localRecords?: QuoteRecord[];
 };
+
+const summaryOf = (recs: readonly QuoteRecord[]): RecordSummary => ({
+  upload: [...recs]
+    .sort((a, b) => (b.quotedOn ?? "").localeCompare(a.quotedOn ?? ""))
+    .map((r, i) => ({ id: r.id ?? `rec-${i}`, label: r.label, quotedOn: r.quotedOn, tests: r.tests.length, via: "agent" as const, createdAt: "" })),
+  danchu: 0,
+});
+const recountNote = (n: number) => (n ? `다시 셌어요. 새 초안 ${n}개가 위에 있어요.` : "다시 셌어요. 새 초안은 없어요. 이미 있는 규칙과 같거나 버린 초안은 다시 내지 않아요.");
 
 const n = (v: number) => v.toLocaleString("ko-KR");
 const digits = (v: string) => v.replace(/[^\d]/g, "");
@@ -43,13 +59,18 @@ function whenTitle(w: BpWhen): string {
   return t.endsWith("함께") ? `${t} 넣을 때` : `${t}일 때`;
 }
 
-export function BlueprintEditor({ initial, rows, readOnly = false, local = false, importReady = false }: Props) {
+export function BlueprintEditor({ initial, rows, readOnly = false, local = false, importReady = false, history = null, localRecords = [] }: Props) {
   const confirm = useConfirm();
   const [rules, setRules] = useState<BpRule[]>(initial);
   const [editing, setEditing] = useState<BpRule | "new" | null>(null);
   const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [hist, setHist] = useState<RecordSummary | null>(history);
+  const [recs, setRecs] = useState<QuoteRecord[]>(localRecords);
+  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
+  const [histNote, setHistNote] = useState("");
+  const summary = local ? summaryOf(recs) : hist;
   const { items, species, routes } = useMemo(() => bpOptions(rows, rules), [rows, rules]);
   const drafts = useMemo(() => rules.filter((r) => r.status === "draft"), [rules]);
   const kept = useMemo(() => rules.filter((r) => r.status !== "draft"), [rules]);
@@ -89,14 +110,67 @@ export function BlueprintEditor({ initial, rows, readOnly = false, local = false
     const next = acceptDraft(r);
     return send("POST", { rule: next }, () => rules.map((x) => (x.id === r.id ? next : x)));
   };
-  /** 버리기: 확인 전 초안이라 묻지 않고 지운다 */
-  const discard = (r: BpRule) => send("DELETE", null, () => rules.filter((x) => x.id !== r.id), `/api/cro/blueprint?id=${encodeURIComponent(r.id)}`);
-  /** 검토 화면: 예시 초안을 이미 있는 규칙 뒤에 붙인다 (같은 id 는 한 번만) */
-  const gotDrafts = (list: BpRule[]) => {
-    const have = new Set(rules.map((r) => r.id));
-    setRules([...rules, ...list.filter((r) => !have.has(r.id))]);
+  /** 버리기: 확인 전 초안이라 묻지 않고 지운다. 버린 초안은 다시 셀 때 다시 나오지 않는다 (서버는 지우면서 기억한다) */
+  const discard = (r: BpRule) => {
+    if (local && r.origin !== "manual") setDismissed((s) => new Set([...s, ...r.do.map((a) => draftFingerprint(r.when, a))]));
+    return send("DELETE", null, () => rules.filter((x) => x.id !== r.id), `/api/cro/blueprint?id=${encodeURIComponent(r.id)}`);
+  };
+
+  /** 견적 이력 요청. 돌아온 규칙·요약으로 다시 그린다 */
+  const sendRecords = async (method: "POST" | "DELETE", url: string, body?: unknown): Promise<{ saved?: number } | null> => {
+    setErr("");
+    setBusy(true);
+    const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }).catch(() => null);
+    const d = (await r?.json().catch(() => ({}))) as { rules?: BpRule[]; summary?: RecordSummary; refresh?: { saved: number }; error?: string } | undefined;
+    setBusy(false);
+    if (!r?.ok || !d?.rules) { setErr(d?.error || "처리하지 못했어요. 잠시 뒤 다시 시도해 주세요."); return null; }
+    setRules(d.rules);
+    if (d.summary) setHist(d.summary);
+    return d.refresh ?? {};
+  };
+  /** 다시 세기: 확인하지 않은 초안을 새로 센 초안으로 바꾼다. 켜거나 끈 규칙은 그대로 */
+  const recount = async () => {
+    if (local) {
+      const r = recountLocal(recs, rules, dismissed);
+      setRules(r.rules);
+      setHistNote(recountNote(r.added));
+      return;
+    }
+    const r = await sendRecords("POST", "/api/cro/blueprint/records", { mode: "refresh" });
+    if (r) setHistNote(recountNote(r.saved ?? 0));
+  };
+  /** 올린 기록 지우기. 지운 뒤 다시 센다 */
+  const removeRecord = async (id: string | "all") => {
+    const one = id === "all" ? null : summary?.upload.find((x) => x.id === id);
+    const ok = await confirm({
+      title: one ? "이 기록을 지울까요?" : "올린 기록을 모두 지울까요?",
+      body: `${one ? one.label : `올린 과거 견적서 ${summary?.upload.length ?? 0}건`}. 지운 뒤 다시 세요. 이미 넣은 규칙은 그대로 남아요.`,
+      confirmLabel: "지우기",
+      danger: true,
+    });
+    if (!ok) return;
+    if (local) {
+      const left = id === "all" ? [] : recs.filter((r) => r.id !== id);
+      setRecs(left);
+      const r = recountLocal(left, rules, dismissed);
+      setRules(r.rules);
+      setHistNote(recountNote(r.added));
+      return;
+    }
+    const r = await sendRecords("DELETE", id === "all" ? "/api/cro/blueprint/records?all=1" : `/api/cro/blueprint/records?id=${encodeURIComponent(id)}`);
+    if (r) setHistNote(recountNote(r.saved ?? 0));
+  };
+  /** 검토 화면: 예시 견적서 8건을 이력에 넣고 다시 센다 */
+  const gotSample = () => {
+    const have = new Set(recs.map((r) => r.id));
+    const next = [...recs, ...SAMPLE_HISTORY.filter((r) => !have.has(r.id))];
+    setRecs(next);
+    const r = recountLocal(next, rules, dismissed);
+    setRules(r.rules);
+    setHistNote(recountNote(r.added));
     setImporting(false);
   };
+  const showHistory = !!summary && summary.upload.length + summary.danchu > 0 && !importing && editing === null;
   const canImport = importReady && !readOnly;
 
   const ruleCard = (r: BpRule) =>
@@ -150,7 +224,7 @@ export function BlueprintEditor({ initial, rows, readOnly = false, local = false
       {err && <p className="fld__err" role="alert">{err}</p>}
 
       {importing ? (
-        <BlueprintImport local={local} onDrafts={gotDrafts} onCancel={() => setImporting(false)} />
+        <BlueprintImport local={local} onSample={gotSample} onCancel={() => setImporting(false)} />
       ) : rules.length === 0 && editing === null ? (
         <section className="qbp__empty">
           <h2 className="qsty__h2">아직 규칙이 없어요</h2>
@@ -170,13 +244,13 @@ export function BlueprintEditor({ initial, rows, readOnly = false, local = false
             <section className="qbp__drafts" aria-labelledby="qbp-drafts-h">
               <div>
                 <h2 id="qbp-drafts-h" className="qsty__h2">확인할 초안 {drafts.length}개</h2>
-                <p className="qed__muted">과거 견적서에서 찾은 규칙이에요. 맞는 것만 넣어 주세요. 넣은 규칙은 켜진 채로 들어가고, 견적서에서는 칩으로 보여 눌러야 들어가요.</p>
+                <p className="qed__muted">견적 이력에서 찾은 규칙이에요. 맞는 것만 넣어 주세요. 넣은 규칙은 켜진 채로 들어가고, 견적서에서는 칩으로 보여 눌러야 들어가요.</p>
               </div>
               <ul className="qbp__list">{drafts.map(ruleCard)}</ul>
             </section>
           )}
           <div className="qbp__bar">
-            <p className="qed__muted" aria-live="polite">켜짐 {counts.on} · 꺼짐 {counts.off}</p>
+            <p className="qed__muted" aria-live="polite">{kept.length ? `켜짐 ${counts.on} · 꺼짐 ${counts.off}` : "넣은 규칙이 아직 없어요"}</p>
             {!readOnly && editing === null && (
               <div className="qbp__baract">
                 {canImport && <button type="button" className="b2 bsm" onClick={() => setImporting(true)}><FileArrowUp size={14} aria-hidden="true" /> 과거 견적서로 만들기</button>}
@@ -187,6 +261,10 @@ export function BlueprintEditor({ initial, rows, readOnly = false, local = false
           {editing === "new" && <RuleForm items={items} species={species} routes={routes} busy={busy} onCancel={() => setEditing(null)} onSave={save} />}
           <ul className="qbp__list">{kept.map(ruleCard)}</ul>
         </>
+      )}
+
+      {showHistory && summary && (
+        <BlueprintHistory summary={summary} readOnly={readOnly} busy={busy} note={histNote} onRefresh={recount} onRemove={removeRecord} />
       )}
     </div>
   );

@@ -3,6 +3,7 @@ import { sessionOrNull } from "@/lib/auth";
 import { featureError } from "@/lib/plan-usage";
 import { deleteRule, listRules, saveRule, setRuleStatus } from "@/lib/blueprint-db";
 import { EXAMPLE_RULES } from "@/lib/blueprint-examples";
+import { rememberDismissed } from "@/lib/quote-records-db";
 import type { BpStatus } from "@/lib/blueprint";
 
 export const runtime = "nodejs";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
  * POST { rule }                 규칙 넣기·고치기 (id 가 있으면 고치기). 직접 만든 규칙은 켜진 채로 들어간다
  * POST { examples: true }       규칙이 하나도 없을 때 예시 6개를 꺼진 채로 넣기
  * PATCH { id, status }          켜기(on)·끄기(off)
- * DELETE ?id=                   지우기
+ * DELETE ?id=                   지우기. 확인 전 AI·쌓인 초안이면 버린 것으로 기억해 다시 세어도 내지 않는다
  * 응답은 언제나 기관의 규칙 전체 { rules } 다. 화면은 그대로 다시 그린다
  */
 async function gate() {
@@ -61,6 +62,8 @@ export async function DELETE(req: Request) {
   const g = await gate();
   if ("err" in g) return g.err;
   const id = new URL(req.url).searchParams.get("id") ?? "";
+  const rule = (await listRules(g.orgId)).find((r) => r.id === id);
   if (!(await deleteRule(g.orgId, id))) return NextResponse.json({ error: "규칙을 찾지 못했어요." }, { status: 404 });
+  if (rule && rule.status === "draft" && rule.origin !== "manual") await rememberDismissed(g.orgId, rule).catch(() => {});
   return all(g.orgId);
 }

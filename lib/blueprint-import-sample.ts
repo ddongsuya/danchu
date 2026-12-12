@@ -4,6 +4,7 @@
  * 실제 초안은 다음 단계에서 에이전트가 올린 파일을 읽고 만든다.
  */
 import type { BpRule } from "./blueprint";
+import type { QuoteRecord, RecTest } from "./quote-records";
 
 export const SAMPLE_FILES = [
   "견적서_가상의뢰사A_반복투여13주.xlsx",
@@ -46,3 +47,51 @@ export const SAMPLE_DRAFTS: BpRule[] = [
     evidence: { seen: 1, total: 1, files: [C] },
   },
 ];
+
+// ───────────── 견적 이력 예시 (견적 설계도 4단계) ─────────────
+// 가상의 기관이 올렸다고 가정한 가상의 과거 견적서 8건을 견적 기록으로 정리한 값. 금액은 꾸며 낸 값이다.
+// 검토 화면에서 "초안 만들기"를 누르면 이 기록을 다시 세어(lib/quote-records mine) 초안을 낸다.
+
+const K = {
+  r4: "일반독성::반복투여 4주(랫드)",
+  r13: "일반독성::반복투여 13주(랫드)",
+  r26: "일반독성::반복투여 26주(랫드)",
+  single: "일반독성::단회투여(랫드)",
+  ames: "유전독성::복귀돌연변이(Ames, TG 471)",
+  ca: "유전독성::염색체이상 in vitro(TG 473)",
+  mn: "유전독성::소핵 in vivo(마우스)",
+};
+const rt = (itemKey: string, weeks: number | null, more: Partial<RecTest> = {}): RecTest => {
+  const [category, item] = itemKey.split("::");
+  return { itemKey, category, item, weeks, species: itemKey.includes("마우스") ? "마우스" : "랫드", route: "경구", glp: "GLP", evals: [], extras: [], recovery: null, ...more };
+};
+const tk = { name: "TK 병행" };
+const form = (amount: number) => ({ label: "조제물 분석", amount });
+const rec5 = { groups: "ctrl_high" as const, perSex: 5 };
+const bundle = { label: "유전독성 3종 묶음 할인", amount: -1_500_000 };
+
+export const SAMPLE_RECORD_FILES = [
+  "견적서_가상의뢰사A_반복투여4주.xlsx",
+  "견적서_가상의뢰사B_반복투여13주.xlsx",
+  "견적서_가상의뢰사C_반복투여4주.pdf",
+  "견적서_가상의뢰사D_반복투여26주.xlsx",
+  "견적서_가상의뢰사E_단회투여.pdf",
+  "견적서_가상의뢰사F_유전독성3종.pdf",
+  "견적서_가상의뢰사G_유전독성2종.xlsx",
+  "견적서_가상의뢰사H_유전독성과반복투여.xlsx",
+];
+const F = SAMPLE_RECORD_FILES;
+
+export const SAMPLE_RECORDS: QuoteRecord[] = [
+  { source: "upload", label: F[0], quotedOn: "2026-03-10", tests: [rt(K.r4, 4, { evals: [tk], extras: [form(3_000_000)] }), rt(K.single, null)] },
+  { source: "upload", label: F[1], quotedOn: "2026-05-02", tests: [rt(K.r4, 4, { evals: [tk], extras: [form(3_200_000)] }), rt(K.r13, 13, { evals: [tk], extras: [form(3_200_000)], recovery: rec5 })] },
+  { source: "upload", label: F[2], quotedOn: "2026-06-21", tests: [rt(K.r4, 4, { evals: [tk], extras: [form(3_000_000)] })] },
+  { source: "upload", label: F[3], quotedOn: "2026-08-14", tests: [rt(K.r26, 26, { evals: [tk], extras: [form(3_500_000)], recovery: rec5 })] },
+  { source: "upload", label: F[4], quotedOn: "2026-09-03", tests: [rt(K.single, null)] },
+  { source: "upload", label: F[5], quotedOn: "2025-11-27", tests: [rt(K.ames, null, { extras: [bundle] }), rt(K.ca, null), rt(K.mn, null)] },
+  { source: "upload", label: F[6], quotedOn: "2026-02-05", tests: [rt(K.ames, null), rt(K.ca, null)] },
+  { source: "upload", label: F[7], quotedOn: "2026-10-30", tests: [rt(K.ames, null, { extras: [bundle] }), rt(K.ca, null), rt(K.mn, null), rt(K.r13, 13, { evals: [tk], extras: [form(3_300_000)], recovery: rec5 })] },
+];
+
+/** 검토 화면 견적 이력: 예시 기록에 id 를 붙인 것 */
+export const SAMPLE_HISTORY: QuoteRecord[] = SAMPLE_RECORDS.map((r, i) => ({ ...r, id: `sample-rec-${i + 1}` }));

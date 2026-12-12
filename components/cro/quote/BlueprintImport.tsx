@@ -2,13 +2,11 @@
 
 import { useRef, useState } from "react";
 import { FileArrowUp, X } from "@phosphor-icons/react";
-import type { BpRule } from "@/lib/blueprint";
-import { SAMPLE_DRAFTS } from "@/lib/blueprint-import-sample";
 
 type Props = {
-  /** 검토 화면: 파일을 보내지 않고 예시 초안을 바로 보여 준다 */
+  /** 검토 화면: 파일을 보내지 않고 예시 견적서 기록을 이력에 넣는다 */
   local?: boolean;
-  onDrafts: (drafts: BpRule[]) => void;
+  onSample: () => void;
   onCancel: () => void;
 };
 
@@ -18,11 +16,12 @@ const OK_EXT = /\.(xlsx|xls|pdf)$/i;
 const size = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(b / 1024))}KB`);
 
 /**
- * 과거 견적서로 규칙 초안 만들기 (견적 설계도 3단계).
- * 이번 단계는 파일을 고르는 화면까지다. 파일을 읽어 초안을 만드는 일은 다음 단계에서 에이전트가 하고,
- * 그전까지는 검토 화면(local)에서만 예시 초안이 나온다. 파일은 보내지도 보관하지도 않는다.
+ * 과거 견적서로 규칙 초안 만들기 (견적 설계도 3·4단계).
+ * 파일을 읽어 기록(lib/quote-records)으로 바꾸는 일은 견적 에이전트가 하고, 웹은 기록을 받아 센다
+ * (/api/cro/blueprint/records). 그래서 웹에서는 검토 화면(local)에서만 열리고, 예시 견적서 8건이 이력에 들어간다.
+ * 파일은 보내지도 보관하지도 않는다.
  */
-export function BlueprintImport({ local = false, onDrafts, onCancel }: Props) {
+export function BlueprintImport({ local = false, onSample, onCancel }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [err, setErr] = useState("");
@@ -42,15 +41,15 @@ export function BlueprintImport({ local = false, onDrafts, onCancel }: Props) {
 
   const start = () => {
     if (!files.length) return setErr("견적서를 하나 이상 골라 주세요.");
-    if (!local) return setErr("아직 준비 중이에요.");
-    onDrafts(SAMPLE_DRAFTS);
+    if (!local) return setErr("과거 견적서는 견적 에이전트에서 올려 주세요.");
+    onSample();
   };
 
   return (
     <section className="qbp__import" aria-labelledby="qbp-import-h">
       <div>
         <h2 id="qbp-import-h" className="qsty__h2">과거 견적서로 만들기</h2>
-        <p className="qed__muted">우리 기관이 보낸 견적서를 올리면, 자주 함께 넣은 평가항목과 비용을 규칙 초안으로 정리해요. 초안은 확인하기 전까지 견적서에 쓰이지 않아요.</p>
+        <p className="qed__muted">우리 기관이 보낸 견적서를 올리면 견적 이력에 기록으로 남고, 자주 함께 넣은 평가항목과 비용을 세어 규칙 초안으로 정리해요. 초안은 확인하기 전까지 견적서에 쓰이지 않아요.</p>
       </div>
 
       <label
@@ -78,7 +77,7 @@ export function BlueprintImport({ local = false, onDrafts, onCancel }: Props) {
       )}
 
       {err && <p className="fld__err" role="alert">{err}</p>}
-      {local && <p className="fld__help">검토 화면이라 올린 파일과 관계없이 예시 초안이 나와요. 파일은 어디에도 보내지 않아요.</p>}
+      {local && <p className="fld__help">검토 화면이라 올린 파일과 관계없이 예시 견적서 8건이 이력에 들어가요. 파일은 어디에도 보내지 않아요.</p>}
 
       <div className="qbp__formact">
         <button type="button" className="b2" onClick={onCancel}>취소</button>

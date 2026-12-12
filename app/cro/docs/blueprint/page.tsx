@@ -4,6 +4,7 @@ import { requireSession } from "@/lib/auth";
 import { dbReady } from "@/lib/data";
 import { loadCatalog } from "@/lib/catalog-db";
 import { listRules } from "@/lib/blueprint-db";
+import { recordSummary } from "@/lib/quote-records-db";
 import { featureError } from "@/lib/plan-usage";
 import { PendingOrg } from "@/components/cro/PendingOrg";
 import { BlueprintEditor } from "@/components/cro/quote/BlueprintEditor";
@@ -19,7 +20,8 @@ export default async function BlueprintPage() {
   if (!org || org.status !== "approved") return <PendingOrg org={org} pendingOrg={s.pendingOrg} />;
   if (!dbReady()) notFound();
   const locked = featureError(org, "quote_tool");
-  const [rules, catalog] = await Promise.all([listRules(org.id).catch(() => []), loadCatalog(org.id)]);
+  // 견적 이력 표(0058)가 아직 없으면 null 로 두고 이력 칸을 숨긴다
+  const [rules, catalog, history] = await Promise.all([listRules(org.id).catch(() => []), loadCatalog(org.id), recordSummary(org.id).catch(() => null)]);
   return (
     <>
       <div className="ph">
@@ -35,6 +37,7 @@ export default async function BlueprintPage() {
         initial={rules}
         rows={catalog.map((r) => ({ item_key: r.item_key, category: r.category, item: r.item, available: r.available, species: r.species, routes: r.routes }))}
         readOnly={!!s.demo || !!locked}
+        history={history}
       />
     </>
   );
