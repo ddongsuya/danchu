@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, X } from "@phosphor-icons/react";
+import { FileArrowUp, Plus, X } from "@phosphor-icons/react";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
-import { bpOptions, describeDo, describeWhen, type BpDo, type BpRule, type BpWhen } from "@/lib/blueprint";
+import { acceptDraft, bpOptions, describeDo, describeWhen, evidenceLabel, type BpDo, type BpRule, type BpWhen } from "@/lib/blueprint";
 import { EXAMPLE_RULES } from "@/lib/blueprint-examples";
+import { BlueprintImport } from "./BlueprintImport";
 
 /** 시험 목록에서 고를 수 있는 시험 (항목 키 · 대분류 · 이름) */
 type BpItem = { key: string; category: string; item: string };
@@ -16,6 +17,8 @@ type Props = {
   readOnly?: boolean;
   /** 검토 화면: 서버에 저장하지 않고 이 화면 안에서만 바꾼다 */
   local?: boolean;
+  /** "과거 견적서로 만들기"를 보인다. 파일을 읽는 단계가 열리기 전까지는 검토 화면에서만 켠다 */
+  importReady?: boolean;
 };
 
 const n = (v: number) => v.toLocaleString("ko-KR");
@@ -40,14 +43,17 @@ function whenTitle(w: BpWhen): string {
   return t.endsWith("함께") ? `${t} 넣을 때` : `${t}일 때`;
 }
 
-export function BlueprintEditor({ initial, rows, readOnly = false, local = false }: Props) {
+export function BlueprintEditor({ initial, rows, readOnly = false, local = false, importReady = false }: Props) {
   const confirm = useConfirm();
   const [rules, setRules] = useState<BpRule[]>(initial);
   const [editing, setEditing] = useState<BpRule | "new" | null>(null);
+  const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const { items, species, routes } = useMemo(() => bpOptions(rows, rules), [rows, rules]);
-  const counts = useMemo(() => ({ on: rules.filter((r) => r.status === "on").length, off: rules.filter((r) => r.status === "off").length, draft: rules.filter((r) => r.status === "draft").length }), [rules]);
+  const drafts = useMemo(() => rules.filter((r) => r.status === "draft"), [rules]);
+  const kept = useMemo(() => rules.filter((r) => r.status !== "draft"), [rules]);
+  const counts = useMemo(() => ({ on: kept.filter((r) => r.status === "on").length, off: kept.filter((r) => r.status === "off").length }), [kept]);
 
   /** 서버에 보내고 돌아온 규칙 전체로 다시 그린다. local 이면 화면 안에서만 */
   const send = async (method: "POST" | "PATCH" | "DELETE", body: unknown, localNext: () => BpRule[], url = "/api/cro/blueprint"): Promise<boolean> => {
@@ -71,17 +77,81 @@ export function BlueprintEditor({ initial, rows, readOnly = false, local = false
     if (!(await confirm({ title: "이 규칙을 지울까요?", body: describeWhen(r.when), confirmLabel: "지우기", danger: true }))) return;
     await send("DELETE", null, () => rules.filter((x) => x.id !== r.id), `/api/cro/blueprint?id=${encodeURIComponent(r.id)}`);
   };
-  const save = async (r: BpRule) => {
+  const save = async (input: BpRule) => {
     const isNew = editing === "new";
+    // 초안을 고쳐 저장하면 확인한 것으로 보고 켜진 채로 넣는다. 고치면서 고른 방식(제안·기본 포함)은 그대로 둔다
+    const r: BpRule = input.status === "draft" ? { ...input, status: "on" } : input;
     const ok = await send("POST", { rule: isNew ? { ...r, id: undefined } : r }, () => (isNew ? [...rules, { ...r, id: `local-${Date.now().toString(36)}` }] : rules.map((x) => (x.id === r.id ? r : x))));
     if (ok) setEditing(null);
   };
+  /** 맞아요: 초안을 켜진 채로, 견적서에서는 제안(칩)으로 넣는다 */
+  const accept = (r: BpRule) => {
+    const next = acceptDraft(r);
+    return send("POST", { rule: next }, () => rules.map((x) => (x.id === r.id ? next : x)));
+  };
+  /** 버리기: 확인 전 초안이라 묻지 않고 지운다 */
+  const discard = (r: BpRule) => send("DELETE", null, () => rules.filter((x) => x.id !== r.id), `/api/cro/blueprint?id=${encodeURIComponent(r.id)}`);
+  /** 검토 화면: 예시 초안을 이미 있는 규칙 뒤에 붙인다 (같은 id 는 한 번만) */
+  const gotDrafts = (list: BpRule[]) => {
+    const have = new Set(rules.map((r) => r.id));
+    setRules([...rules, ...list.filter((r) => !have.has(r.id))]);
+    setImporting(false);
+  };
+  const canImport = importReady && !readOnly;
+
+  const ruleCard = (r: BpRule) =>
+    editing !== "new" && editing?.id === r.id ? (
+      <li key={r.id}><RuleForm initial={r} items={items} species={species} routes={routes} busy={busy} onCancel={() => setEditing(null)} onSave={save} /></li>
+    ) : r.status === "draft" ? (
+      <li key={r.id} className="qbp__rule is-draft">
+        <p className="qbp__when">{whenTitle(r.when)}</p>
+        <ul className="qbp__do">{r.do.map((a, i) => <li key={i}>{describeDo(a)}</li>)}</ul>
+        {r.evidence && (
+          <div className="qbp__ev">
+            <p className="qbp__evn">{evidenceLabel(r.evidence)}</p>
+            {!!r.evidence.files?.length && <ul className="qbp__evf" aria-label="근거 견적서">{r.evidence.files.map((f) => <li key={f}>{f}</li>)}</ul>}
+          </div>
+        )}
+        {!readOnly && editing === null && (
+          <div className="qbp__dact">
+            <button type="button" className="b1 bsm" disabled={busy} onClick={() => accept(r)}>맞아요</button>
+            <button type="button" className="b2 bsm" disabled={busy} onClick={() => setEditing(r)}>고치기</button>
+            <button type="button" className="btxt" disabled={busy} onClick={() => discard(r)}>버리기</button>
+          </div>
+        )}
+      </li>
+    ) : (
+      <li key={r.id} className={`qbp__rule${r.status === "on" ? "" : " is-off"}`}>
+        <div className="qbp__top">
+          <label className="qbp__sw">
+            <input type="checkbox" role="switch" checked={r.status === "on"} disabled={readOnly || busy} onChange={() => toggle(r)} aria-label={`${describeWhen(r.when)} 규칙 ${r.status === "on" ? "끄기" : "켜기"}`} />
+            <span>{r.status === "on" ? "켜짐" : "꺼짐"}</span>
+          </label>
+          <span className="qbp__mode">{r.mode === "auto" ? "기본 포함" : "제안"}</span>
+        </div>
+        <p className="qbp__when">{whenTitle(r.when)}</p>
+        <ul className="qbp__do">{r.do.map((a, i) => <li key={i}>{describeDo(a)}</li>)}</ul>
+        <p className="qbp__meta">
+          {ORIGIN[r.origin]}
+          {r.evidence && <> · {evidenceLabel(r.evidence)}</>}
+          {r.note && <> · {r.note}</>}
+        </p>
+        {!readOnly && editing === null && (
+          <div className="qbp__act">
+            <button type="button" className="btxt" onClick={() => setEditing(r)}>고치기</button>
+            <button type="button" className="btxt" onClick={() => remove(r)}>지우기</button>
+          </div>
+        )}
+      </li>
+    );
 
   return (
     <div className="qbp">
       {err && <p className="fld__err" role="alert">{err}</p>}
 
-      {rules.length === 0 && editing === null ? (
+      {importing ? (
+        <BlueprintImport local={local} onDrafts={gotDrafts} onCancel={() => setImporting(false)} />
+      ) : rules.length === 0 && editing === null ? (
         <section className="qbp__empty">
           <h2 className="qsty__h2">아직 규칙이 없어요</h2>
           <p className="qed__muted">예를 들어 "반복투여 4주 이상이면 TK 병행"처럼, 우리 기관이 견적서를 쓸 때마다 챙기는 것을 규칙으로 적어 두면 견적서 시험 카드에 바로 보여요.</p>
@@ -89,47 +159,33 @@ export function BlueprintEditor({ initial, rows, readOnly = false, local = false
             <div className="qbp__emptyact">
               <button type="button" className="b1" disabled={busy} onClick={startExamples}>예시로 시작하기</button>
               <button type="button" className="b2" disabled={busy} onClick={() => setEditing("new")}>규칙 직접 만들기</button>
+              {canImport && <button type="button" className="b2" disabled={busy} onClick={() => setImporting(true)}><FileArrowUp size={16} aria-hidden="true" /> 과거 견적서로 만들기</button>}
             </div>
           )}
           <p className="fld__help">예시 규칙 6개는 꺼진 채로 들어와요. 하나씩 보고 우리 기관에 맞는 것만 켜 주세요. 금액은 예시 값이에요.</p>
         </section>
       ) : (
         <>
+          {drafts.length > 0 && (
+            <section className="qbp__drafts" aria-labelledby="qbp-drafts-h">
+              <div>
+                <h2 id="qbp-drafts-h" className="qsty__h2">확인할 초안 {drafts.length}개</h2>
+                <p className="qed__muted">과거 견적서에서 찾은 규칙이에요. 맞는 것만 넣어 주세요. 넣은 규칙은 켜진 채로 들어가고, 견적서에서는 칩으로 보여 눌러야 들어가요.</p>
+              </div>
+              <ul className="qbp__list">{drafts.map(ruleCard)}</ul>
+            </section>
+          )}
           <div className="qbp__bar">
-            <p className="qed__muted" aria-live="polite">켜짐 {counts.on} · 꺼짐 {counts.off}{counts.draft ? ` · 확인 전 ${counts.draft}` : ""}</p>
-            {!readOnly && editing === null && <button type="button" className="b2 bsm" onClick={() => setEditing("new")}><Plus size={14} aria-hidden="true" /> 규칙 추가</button>}
+            <p className="qed__muted" aria-live="polite">켜짐 {counts.on} · 꺼짐 {counts.off}</p>
+            {!readOnly && editing === null && (
+              <div className="qbp__baract">
+                {canImport && <button type="button" className="b2 bsm" onClick={() => setImporting(true)}><FileArrowUp size={14} aria-hidden="true" /> 과거 견적서로 만들기</button>}
+                <button type="button" className="b2 bsm" onClick={() => setEditing("new")}><Plus size={14} aria-hidden="true" /> 규칙 추가</button>
+              </div>
+            )}
           </div>
           {editing === "new" && <RuleForm items={items} species={species} routes={routes} busy={busy} onCancel={() => setEditing(null)} onSave={save} />}
-          <ul className="qbp__list">
-            {rules.map((r) =>
-              editing !== "new" && editing?.id === r.id ? (
-                <li key={r.id}><RuleForm initial={r} items={items} species={species} routes={routes} busy={busy} onCancel={() => setEditing(null)} onSave={save} /></li>
-              ) : (
-                <li key={r.id} className={`qbp__rule${r.status === "on" ? "" : " is-off"}`}>
-                  <div className="qbp__top">
-                    <label className="qbp__sw">
-                      <input type="checkbox" role="switch" checked={r.status === "on"} disabled={readOnly || busy} onChange={() => toggle(r)} aria-label={`${describeWhen(r.when)} 규칙 ${r.status === "on" ? "끄기" : "켜기"}`} />
-                      <span>{r.status === "on" ? "켜짐" : r.status === "draft" ? "확인 전" : "꺼짐"}</span>
-                    </label>
-                    <span className="qbp__mode">{r.mode === "auto" ? "기본 포함" : "제안"}</span>
-                  </div>
-                  <p className="qbp__when">{whenTitle(r.when)}</p>
-                  <ul className="qbp__do">{r.do.map((a, i) => <li key={i}>{describeDo(a)}</li>)}</ul>
-                  <p className="qbp__meta">
-                    {ORIGIN[r.origin]}
-                    {r.evidence && <> · 과거 견적서 {r.evidence.total}건 중 {r.evidence.seen}건</>}
-                    {r.note && <> · {r.note}</>}
-                  </p>
-                  {!readOnly && editing === null && (
-                    <div className="qbp__act">
-                      <button type="button" className="btxt" onClick={() => setEditing(r)}>고치기</button>
-                      <button type="button" className="btxt" onClick={() => remove(r)}>지우기</button>
-                    </div>
-                  )}
-                </li>
-              ),
-            )}
-          </ul>
+          <ul className="qbp__list">{kept.map(ruleCard)}</ul>
         </>
       )}
     </div>
@@ -169,7 +225,7 @@ function RuleForm({ initial, items, species, routes, busy, onCancel, onSave }: {
 
   return (
     <form className="qbp__form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      <h3 className="qbp__fh">{initial ? "규칙 고치기" : "새 규칙"}</h3>
+      <h3 className="qbp__fh">{initial?.status === "draft" ? "초안 고치기" : initial ? "규칙 고치기" : "새 규칙"}</h3>
 
       <fieldset className="fld">
         <legend className="fld__lab">이런 시험일 때</legend>
@@ -288,7 +344,7 @@ function RuleForm({ initial, items, species, routes, busy, onCancel, onSave }: {
       {err && <p className="fld__err" role="alert">{err}</p>}
       <div className="qbp__formact">
         <button type="button" className="b2" onClick={onCancel}>취소</button>
-        <button type="submit" className="b1" disabled={busy}>{busy ? "저장 중…" : "저장"}</button>
+        <button type="submit" className="b1" disabled={busy}>{busy ? "저장 중…" : initial?.status === "draft" ? "고쳐서 넣기" : "저장"}</button>
       </div>
     </form>
   );

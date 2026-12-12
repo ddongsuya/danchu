@@ -7,6 +7,7 @@ import { BlueprintEditor } from "@/components/cro/quote/BlueprintEditor";
 import { QuoteTabs } from "@/components/cro/quote/QuoteTabs";
 import type { Session } from "@/lib/auth";
 import { EXAMPLE_RULES } from "@/lib/blueprint-examples";
+import { SAMPLE_DRAFTS } from "@/lib/blueprint-import-sample";
 import { sample } from "../quote-fixtures";
 import "@/components/cro/quote/quote.css";
 
@@ -22,9 +23,10 @@ const NAV: NavItem[] = [
 
 /**
  * 견적 설계도 규칙 화면 검토용 (로그인 없이, 저장 안 됨, 이 화면 안에서만 바뀐다). Vercel 미리보기 배포에서만 열린다.
- * 기본은 예시 규칙 6개(켜짐), ?empty=1 이면 규칙이 없는 처음 화면
+ * 기본은 예시 규칙 6개(켜짐), ?empty=1 이면 규칙이 없는 처음 화면, ?drafts=1 이면 과거 견적서에서 뽑은 초안 5개가 확인을 기다리는 화면.
+ * "과거 견적서로 만들기"는 여기서만 열려 있고, 파일을 골라도 보내지 않고 예시 초안이 나온다
  */
-export default async function QuoteBlueprintPreview({ searchParams }: { searchParams: Promise<{ empty?: string }> }) {
+export default async function QuoteBlueprintPreview({ searchParams }: { searchParams: Promise<{ empty?: string; drafts?: string }> }) {
   const enabled = process.env.VERCEL_ENV === "preview" || (process.env.VERCEL_ENV !== "production" && process.env.DANCHU_DESIGN_PREVIEW === "1");
   if (!enabled) notFound();
   const sp = await searchParams;
@@ -45,9 +47,10 @@ export default async function QuoteBlueprintPreview({ searchParams }: { searchPa
         </div>
         <QuoteTabs at="blueprint" />
         <BlueprintEditor
-          initial={sp.empty === "1" ? [] : EXAMPLE_RULES}
+          initial={sp.empty === "1" ? [] : sp.drafts === "1" ? [...EXAMPLE_RULES, ...SAMPLE_DRAFTS] : EXAMPLE_RULES}
           rows={rows.map((r) => ({ item_key: r.item_key, category: r.category, item: r.item, available: r.available, species: r.species, routes: r.routes }))}
           local
+          importReady
         />
       </Shell>
     </AppState>
