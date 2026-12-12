@@ -57,6 +57,8 @@ export type BpRule = {
   evidence?: BpEvidence | null;
   note?: string;
   sort?: number;
+  /** "그대로 두기"를 누를 때 센 맞는 견적 수 (0059). 맞는 견적이 USAGE.regrow 건 더 쌓일 때까지 다시 묻지 않는다 */
+  usageAck?: { seen: number } | null;
 };
 
 /** 규칙 대입에 쓰는 견적서 시험의 부분 */

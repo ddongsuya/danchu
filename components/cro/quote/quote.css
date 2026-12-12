@@ -1204,3 +1204,10 @@
   .qbp__bar { flex-wrap: wrap; }
   .qbp__dact .b1, .qbp__dact .b2 { flex: 1; }
 }
+
+/* 견적 설계도 5번: 넣은 규칙이 최근 견적에서 쓰였는지 */
+.qbp__use { font-size: 13px; color: var(--muted); line-height: 1.5; }
+.qbp__look { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--r-md, 10px); background: var(--warn-bg); color: var(--warn-fg); }
+.qbp__look .qbp__lookq { color: inherit; opacity: .85; }
+.qbp__lookn { font-size: 13px; font-weight: 600; line-height: 1.5; }
+.qbp__lookq { font-size: 13px; color: var(--muted); line-height: 1.5; }

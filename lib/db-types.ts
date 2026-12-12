@@ -635,8 +635,10 @@ export type Database = {
         Row: {
           id: string; org_id: string; cond: Obj; actions: Obj[]; mode: string; status: string; origin: string;
           evidence: Obj | null; note: string; sort: number; created_by: string | null; created_at: string; updated_at: string;
+          /** 0059: "그대로 두기"를 누를 때 센 맞는 견적 수 { seen } */
+          usage_ack: Obj | null;
         };
-        Insert: Ins<Database["public"]["Tables"]["cro_blueprint_rules"]["Row"], "id" | "cond" | "actions" | "mode" | "status" | "origin" | "evidence" | "note" | "sort" | "created_by" | "created_at" | "updated_at">;
+        Insert: Ins<Database["public"]["Tables"]["cro_blueprint_rules"]["Row"], "id" | "cond" | "actions" | "mode" | "status" | "origin" | "evidence" | "note" | "sort" | "created_by" | "created_at" | "updated_at" | "usage_ack">;
         Update: Partial<Database["public"]["Tables"]["cro_blueprint_rules"]["Row"]>;
         Relationships: [{ foreignKeyName: "cro_blueprint_rules_org_id_fkey"; columns: ["org_id"]; isOneToOne: false; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
       };

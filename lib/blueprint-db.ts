@@ -9,7 +9,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Row = {
   id: string; cond: unknown; actions: unknown; mode: string; status: string; origin: string;
-  evidence: unknown; note: string; sort: number;
+  evidence: unknown; note: string; sort: number; usage_ack?: unknown;
 };
 
 /** DB 행을 규칙으로. 망가진 행(조건·하는 일이 없음)은 건너뛴다 */
@@ -24,14 +24,21 @@ export function ruleFromRow(r: Row): BpRule | null {
     origin: r.origin === "ai" || r.origin === "learned" ? r.origin : "manual",
     evidence: cleanEvidence(r.evidence),
     note: r.note ?? "", sort: r.sort ?? 0,
+    usageAck: ackOf(r.usage_ack),
   };
+}
+
+/** "그대로 두기" 기록 { seen } (0059). 망가졌으면 없는 것으로 */
+function ackOf(v: unknown): { seen: number } | null {
+  const n = v && typeof v === "object" && !Array.isArray(v) ? (v as { seen?: unknown }).seen : null;
+  return typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 100_000 ? { seen: n } : null;
 }
 
 /** 기관의 규칙. onlyOn 이면 견적서에 쓰는 켜진 규칙만 */
 export async function listRules(orgId: string, opts: { onlyOn?: boolean } = {}): Promise<BpRule[]> {
   const sb = getSupabaseAdmin();
   if (!sb) return [];
-  let q = sb.from("cro_blueprint_rules").select("id, cond, actions, mode, status, origin, evidence, note, sort").eq("org_id", orgId);
+  let q = sb.from("cro_blueprint_rules").select("id, cond, actions, mode, status, origin, evidence, note, sort, usage_ack").eq("org_id", orgId);
   if (opts.onlyOn) q = q.eq("status", "on");
   const { data, error } = await q.order("sort").order("created_at").limit(LIMITS.rules);
   if (error) throw new Error(`설계도 규칙을 불러오지 못했어요: ${error.message}`);
@@ -51,7 +58,8 @@ export async function saveRule(orgId: string, input: unknown, userId: string | n
     evidence: r.evidence ?? null, note: r.note ?? "", sort: r.sort ?? 0, updated_at: new Date().toISOString(),
   };
   if (r.id) {
-    const { data, error } = await sb.from("cro_blueprint_rules").update(body).eq("org_id", orgId).eq("id", r.id).select("id").maybeSingle();
+    // 고치면 조건이 바뀌었을 수 있어 "그대로 두기"를 비운다
+    const { data, error } = await sb.from("cro_blueprint_rules").update({ ...body, usage_ack: null }).eq("org_id", orgId).eq("id", r.id).select("id").maybeSingle();
     if (error) return { ok: false, code: "error", message: error.message };
     if (!data) return { ok: false, code: "not_found", message: "규칙을 찾지 못했어요" };
     return { ok: true, id: data.id };
@@ -69,8 +77,18 @@ export async function setRuleStatus(orgId: string, id: string, status: BpStatus)
   if (!UUID.test(id) || !["draft", "on", "off"].includes(status)) return false;
   const sb = getSupabaseAdmin();
   if (!sb) return false;
-  const { data, error } = await sb.from("cro_blueprint_rules").update({ status, updated_at: new Date().toISOString() })
+  const { data, error } = await sb.from("cro_blueprint_rules").update({ status, usage_ack: null, updated_at: new Date().toISOString() })
     .eq("org_id", orgId).eq("id", id).select("id").maybeSingle();
+  return !error && !!data;
+}
+
+/** "그대로 두기": 지금 센 맞는 견적 수를 남긴다. 켜진 규칙만 */
+export async function setRuleAck(orgId: string, id: string, seen: number): Promise<boolean> {
+  if (!UUID.test(id) || !Number.isInteger(seen) || seen < 0) return false;
+  const sb = getSupabaseAdmin();
+  if (!sb) return false;
+  const { data, error } = await sb.from("cro_blueprint_rules").update({ usage_ack: { seen }, updated_at: new Date().toISOString() })
+    .eq("org_id", orgId).eq("id", id).eq("status", "on").select("id").maybeSingle();
   return !error && !!data;
 }
 

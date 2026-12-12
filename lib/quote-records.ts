@@ -387,3 +387,99 @@ export function recountLocal(records: readonly QuoteRecord[], rules: readonly Bp
   const stamp = Date.now().toString(36);
   return { rules: [...kept, ...res.drafts.map((d, i) => ({ ...d, id: `learn-${stamp}-${i}` }))], added: res.drafts.length };
 }
+
+// ───────────── 넣은 규칙이 실제로 쓰이는지 (5번, 2026-12-12 사용자 결정) ─────────────
+
+/**
+ * 기준: 최근 1년 견적 가운데 조건이 맞은 최근 10건에서 규칙의 일을 넣은 비율.
+ * "제안" 규칙은 30% 미만, "기본 포함" 규칙은 50% 미만이면 끌지 묻는다. 기본 포함은 견적서에 저절로 들어가므로
+ * 견적서에 없으면 기관이 직접 뺀 것이라 더 강한 신호로 본다. 맞은 견적이 5건 미만이면 묻지 않는다.
+ * 묻기만 하고 바꾸지 않는다. 끄는 건 기관이 누를 때만.
+ */
+export const USAGE = { months: 12, window: 10, minMatched: 5, lowSuggest: 0.3, lowAuto: 0.5, regrow: 5 } as const;
+
+/**
+ * ok 잘 쓰임 · few 아직 적음 · low 자주 안 씀(끌지 묻기) · idle 1년 동안 맞는 견적 없음 · none 견적 이력이 적어 말하지 않음
+ */
+export type UsageVerdict = "ok" | "few" | "low" | "idle" | "none";
+/** matched 최근 맞은 견적(최대 10건) · used 그 가운데 규칙의 일을 넣은 수 · seen 1년 동안 맞은 견적 전체 · kept "그대로 두기"로 묻지 않음 */
+export type RuleUsage = { matched: number; used: number; seen: number; verdict: UsageVerdict; kept: boolean };
+
+function recMatches(w: BpWhen, t: RecTest, keys: ReadonlySet<string>): boolean {
+  if (!hasSubject(w)) return false;
+  if (w.items?.length && !w.items.includes(t.itemKey)) return false;
+  if (w.category && w.category !== t.category) return false;
+  if (w.match && !norm(t.item).includes(norm(w.match))) return false;
+  if (w.minWeeks != null || w.maxWeeks != null) {
+    if (t.weeks == null) return false;
+    if (w.minWeeks != null && t.weeks < w.minWeeks) return false;
+    if (w.maxWeeks != null && t.weeks > w.maxWeeks) return false;
+  }
+  if (w.species?.length && !w.species.some((s) => norm(s) === norm(t.species))) return false;
+  if (w.routes?.length && !w.routes.some((r) => norm(r) === norm(t.route))) return false;
+  if (w.glp && w.glp !== t.glp) return false;
+  if (w.together?.length && !w.together.every((k) => keys.has(k))) return false;
+  return true;
+}
+
+function recHas(a: BpDo, t: RecTest): boolean {
+  switch (a.type) {
+    case "eval": return t.evals.some((e) => norm(e.name) === norm(a.name));
+    case "line": return t.extras.some((x) => norm(x.label) === norm(a.label));
+    case "recovery": return !!t.recovery;
+    case "test": return false;
+  }
+}
+
+const monthsBefore = (ymdStr: string, m: number) => {
+  const d = new Date(`${ymdStr}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() - m);
+  return d.toISOString().slice(0, 10);
+};
+
+/** 켜진 규칙마다 최근 견적에서 쓰였는지 센다. today 는 YYYY-MM-DD */
+export function ruleUsage(rules: readonly BpRule[], records: readonly QuoteRecord[], today: string): Record<string, RuleUsage> {
+  const since = monthsBefore(today, USAGE.months);
+  const recent = records
+    .map((r, i) => ({ r, i }))
+    .filter(({ r }) => !!r.quotedOn && r.quotedOn >= since && r.quotedOn <= today)
+    .sort((a, b) => b.r.quotedOn!.localeCompare(a.r.quotedOn!) || a.i - b.i)
+    .map((x) => x.r);
+  const out: Record<string, RuleUsage> = {};
+  for (const rule of rules) {
+    if (rule.status !== "on") continue;
+    let seen = 0;
+    const hits: boolean[] = [];
+    for (const rec of recent) {
+      const keys = new Set(rec.tests.map((t) => t.itemKey));
+      const ts = rec.tests.filter((t) => recMatches(rule.when, t, keys));
+      if (ts.length === 0) continue;
+      seen++;
+      if (hits.length < USAGE.window) {
+        hits.push(rule.do.every((a) => (a.type === "test" ? keys.has(a.itemKey) : ts.some((t) => recHas(a, t)))));
+      }
+    }
+    const matched = hits.length;
+    const used = hits.filter(Boolean).length;
+    const limit = rule.mode === "auto" ? USAGE.lowAuto : USAGE.lowSuggest;
+    const verdict: UsageVerdict =
+      seen === 0 ? (recent.length >= USAGE.minMatched ? "idle" : "none")
+      : matched < USAGE.minMatched ? "few"
+      : used / matched < limit ? "low" : "ok";
+    const kept = verdict === "low" && !!rule.usageAck && seen < rule.usageAck.seen + USAGE.regrow;
+    out[rule.id] = { matched, used, seen, verdict, kept };
+  }
+  return out;
+}
+
+/** 규칙 카드에 보이는 한 줄. 말할 것이 없으면 빈 글 */
+export function usageLine(u: RuleUsage | undefined, mode: BpRule["mode"]): string {
+  if (!u || u.verdict === "none") return "";
+  if (u.verdict === "idle") return "최근 1년 동안 이 조건에 맞는 견적이 없었어요";
+  if (u.verdict === "low" && !u.kept) {
+    return mode === "auto"
+      ? `기본 포함인데 최근 맞는 견적 ${u.matched}건 중 ${u.matched - u.used}건에서 뺐어요`
+      : `최근 맞는 견적 ${u.matched}건 중 ${u.used}건에서만 썼어요`;
+  }
+  return `최근 맞는 견적 ${u.matched}건 중 ${u.used}건에서 썼어요`;
+}

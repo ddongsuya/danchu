@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { cleanRecord, draftFingerprint, maskLabel, mine, recordFromDoc, recountLocal, type QuoteRecord, type RecTest } from "@/lib/quote-records";
-import { SAMPLE_HISTORY, SAMPLE_RECORDS, SAMPLE_RECORD_FILES } from "@/lib/blueprint-import-sample";
+import { cleanRecord, draftFingerprint, maskLabel, mine, recordFromDoc, recountLocal, ruleUsage, usageLine, type QuoteRecord, type RecTest } from "@/lib/quote-records";
+import { SAMPLE_HISTORY, SAMPLE_RECORDS, SAMPLE_RECORD_FILES, SAMPLE_SENT } from "@/lib/blueprint-import-sample";
+import { EXAMPLE_RULES } from "@/lib/blueprint-examples";
 import { cleanRule, describeRule, evaluate, type BpRule } from "@/lib/blueprint";
 import type { DocTest } from "@/lib/quote-doc";
 
@@ -156,5 +157,83 @@ describe("견적 기록 다듬기", () => {
     const none = recountLocal([], again.rules);
     expect(none.added).toBe(0);
     expect(none.rules.map((r) => r.id).sort()).toEqual([on.id, "m1"].sort());
+  });
+});
+
+describe("넣은 규칙이 최근 견적에서 쓰였는지 (5단계)", () => {
+  const TODAY = "2026-12-12";
+  const tk: BpRule = { id: "tk", mode: "suggest", status: "on", origin: "manual", when: { category: "일반독성", match: "반복투여", minWeeks: 4 }, do: [{ type: "eval", name: "TK 병행" }] };
+  const recov: BpRule = { id: "rc", mode: "auto", status: "on", origin: "manual", when: { category: "일반독성", match: "반복투여", minWeeks: 13 }, do: [{ type: "recovery", groups: "ctrl_high", perSex: 5 }] };
+  const withTk = (d: string) => rec(`Q-${d}`, d, [rt(R4, 4, { evals: [{ name: "TK 병행" }] })]);
+  const noTk = (d: string) => rec(`Q-${d}`, d, [rt(R4, 4)]);
+  const days = (n: number) => Array.from({ length: n }, (_, i) => `2026-${String(11 - Math.floor(i / 28)).padStart(2, "0")}-${String(28 - (i % 28)).padStart(2, "0")}`);
+
+  it("자주 쓰면 ok, 근거 줄에 건수", () => {
+    const recs = days(6).map((d, i) => (i < 5 ? withTk(d) : noTk(d)));
+    const u = ruleUsage([tk], recs, TODAY).tk;
+    expect(u).toMatchObject({ matched: 6, used: 5, seen: 6, verdict: "ok", kept: false });
+    expect(usageLine(u, "suggest")).toBe("최근 맞는 견적 6건 중 5건에서 썼어요");
+  });
+
+  it("제안 규칙은 30% 미만이면 끌지 묻는다", () => {
+    const recs = days(10).map((d, i) => (i < 2 ? withTk(d) : noTk(d)));
+    const u = ruleUsage([tk], recs, TODAY).tk;
+    expect(u.verdict).toBe("low");
+    expect(usageLine(u, "suggest")).toBe("최근 맞는 견적 10건 중 2건에서만 썼어요");
+    const ok = ruleUsage([tk], days(10).map((d, i) => (i < 3 ? withTk(d) : noTk(d))), TODAY).tk;
+    expect(ok.verdict).toBe("ok");
+  });
+
+  it("기본 포함 규칙은 빼는 게 절반을 넘으면 묻는다", () => {
+    const r13 = (d: string, on: boolean) => rec(`Q-${d}`, d, [rt(R13, 13, on ? { recovery: { groups: "ctrl_high", perSex: 5 } } : {})]);
+    const u = ruleUsage([recov], days(7).map((d, i) => r13(d, i < 3)), TODAY).rc;
+    expect(u).toMatchObject({ matched: 7, used: 3, verdict: "low" });
+    expect(usageLine(u, "auto")).toBe("기본 포함인데 최근 맞는 견적 7건 중 4건에서 뺐어요");
+    expect(ruleUsage([recov], days(6).map((d, i) => r13(d, i < 3)), TODAY).rc.verdict).toBe("ok");
+  });
+
+  it("맞는 견적이 5건 미만이면 묻지 않는다", () => {
+    const u = ruleUsage([tk], days(4).map(noTk), TODAY).tk;
+    expect(u.verdict).toBe("few");
+    expect(usageLine(u, "suggest")).toBe("최근 맞는 견적 4건 중 0건에서 썼어요");
+  });
+
+  it("1년 안 견적만 세고, 최근 10건까지만 본다", () => {
+    const old = ["2025-11-01", "2025-10-01", "2025-09-01", "2025-08-01", "2025-07-01"].map(noTk);
+    const recent = days(12).map(withTk);
+    const u = ruleUsage([tk], [...old, ...recent], TODAY).tk;
+    expect(u).toMatchObject({ matched: 10, used: 10, seen: 12, verdict: "ok" });
+    expect(ruleUsage([tk], old, TODAY).tk.verdict).toBe("none");
+  });
+
+  it("최근 견적은 있는데 조건에 맞는 게 없으면 idle", () => {
+    const ames = days(5).map((d) => rec(`A-${d}`, d, [rt(AMES, null)]));
+    const u = ruleUsage([tk], ames, TODAY).tk;
+    expect(u.verdict).toBe("idle");
+    expect(usageLine(u, "suggest")).toBe("최근 1년 동안 이 조건에 맞는 견적이 없었어요");
+    expect(usageLine(ruleUsage([tk], ames.slice(0, 2), TODAY).tk, "suggest")).toBe("");
+  });
+
+  it("그대로 두기는 맞는 견적이 5건 더 쌓일 때까지 묻지 않는다", () => {
+    const recs = days(10).map(noTk);
+    expect(ruleUsage([{ ...tk, usageAck: { seen: 10 } }], recs, TODAY).tk.kept).toBe(true);
+    const more = days(15).map(noTk);
+    expect(ruleUsage([{ ...tk, usageAck: { seen: 10 } }], more, TODAY).tk.kept).toBe(false);
+  });
+
+  it("꺼진 규칙과 초안은 세지 않고, 시험을 더하는 규칙은 그 시험이 견적에 있는지 본다", () => {
+    const off = { ...tk, id: "off", status: "off" as const };
+    const ca: BpRule = { id: "ca", mode: "suggest", status: "on", origin: "manual", when: { category: "유전독성", match: "Ames" }, do: [{ type: "test", itemKey: CA }] };
+    const recs = days(5).map((d, i) => rec(`G-${d}`, d, i < 4 ? [rt(AMES, null), rt(CA, null)] : [rt(AMES, null)]));
+    const u = ruleUsage([off, ca], recs, TODAY);
+    expect(u.off).toBeUndefined();
+    expect(u.ca).toMatchObject({ matched: 5, used: 4, verdict: "ok" });
+  });
+
+  it("미리보기 예시: 회복군 기본 규칙만 다시 볼 규칙이 된다", () => {
+    const u = ruleUsage(EXAMPLE_RULES, [...SAMPLE_HISTORY, ...SAMPLE_SENT], TODAY);
+    const looks = Object.entries(u).filter(([, v]) => v.verdict === "low" && !v.kept).map(([k]) => k);
+    expect(looks).toEqual(["ex-recovery"]);
+    expect(usageLine(u["ex-recovery"], "auto")).toBe("기본 포함인데 최근 맞는 견적 7건 중 4건에서 뺐어요");
   });
 });

@@ -95,3 +95,14 @@ export const SAMPLE_RECORDS: QuoteRecord[] = [
 
 /** 검토 화면 견적 이력: 예시 기록에 id 를 붙인 것 */
 export const SAMPLE_HISTORY: QuoteRecord[] = SAMPLE_RECORDS.map((r, i) => ({ ...r, id: `sample-rec-${i + 1}` }));
+
+/**
+ * 검토 화면: 단추에서 보낸 것으로 꾸민 견적서 4건 (5번 "안 쓰는 규칙" 보기용).
+ * 반복투여 13주에 TK 는 넣었지만 회복군은 모두 뺐다. 그래서 예시 규칙 "13주 이상이면 회복군 기본"이 끌지 묻는 규칙이 된다
+ */
+export const SAMPLE_SENT: QuoteRecord[] = [
+  { id: "sample-sent-1", source: "danchu", label: "DQ-2026-0141", quotedOn: "2026-11-05", tests: [rt(K.r13, 13, { evals: [tk], extras: [form(3_300_000)] })] },
+  { id: "sample-sent-2", source: "danchu", label: "DQ-2026-0147", quotedOn: "2026-11-19", tests: [rt(K.r13, 13, { evals: [tk], extras: [form(3_300_000)] })] },
+  { id: "sample-sent-3", source: "danchu", label: "DQ-2026-0152", quotedOn: "2026-12-01", tests: [rt(K.r26, 26, { evals: [tk], extras: [form(3_500_000)] })] },
+  { id: "sample-sent-4", source: "danchu", label: "DQ-2026-0158", quotedOn: "2026-12-08", tests: [rt(K.r13, 13, { evals: [tk], extras: [form(3_300_000)] })] },
+];
