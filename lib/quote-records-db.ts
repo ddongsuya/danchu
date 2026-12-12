@@ -9,9 +9,10 @@
  */
 import { getSupabaseAdmin } from "./supabase";
 import { LIMITS, type BpRule } from "./blueprint";
-import { listRules } from "./blueprint-db";
+import { listRules, setRuleAck } from "./blueprint-db";
 import { loadCatalog } from "./catalog-db";
-import { cleanRecord, cleanRecTest, draftFingerprint, mine, recordFromDoc, REC_LIMITS, type MineResult, type QuoteRecord, type RecTest } from "./quote-records";
+import { cleanRecord, cleanRecTest, draftFingerprint, mine, recordFromDoc, REC_LIMITS, ruleUsage, type MineResult, type QuoteRecord, type RecTest, type RuleUsage } from "./quote-records";
+import { todayKst } from "./crm-shape";
 import type { DocTest } from "./quote-doc";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -154,4 +155,27 @@ export async function rememberDismissed(orgId: string, rule: Pick<BpRule, "when"
   if (!sb) return;
   const rows = rule.do.map((a) => ({ org_id: orgId, fp: draftFingerprint(rule.when, a).slice(0, 2000) }));
   if (rows.length) await sb.from("cro_blueprint_dismissed").upsert(rows, { onConflict: "org_id,fp", ignoreDuplicates: true });
+}
+
+/** 켜진 규칙마다 최근 견적에서 쓰였는지 (5번). 저장하지 않고 그때그때 센다 */
+export async function usageFor(orgId: string, rules?: BpRule[]): Promise<Record<string, RuleUsage>> {
+  const [up, dc, rs] = await Promise.all([uploadRecords(orgId), danchuRecords(orgId), rules ? Promise.resolve(rules) : listRules(orgId)]);
+  return ruleUsage(rs, [...up, ...dc], todayKst());
+}
+
+/** "그대로 두기": 지금 센 맞는 견적 수를 남겨 5건 더 쌓일 때까지 다시 묻지 않는다 */
+export async function keepRule(orgId: string, id: string): Promise<boolean> {
+  const rules = await listRules(orgId);
+  const u = (await usageFor(orgId, rules))[id];
+  if (!u) return false;
+  return setRuleAck(orgId, id, u.seen);
+}
+
+/** 견적서를 보냈다고 표시하거나 지운 뒤: 다시 센다. 설계도를 쓸 수 없는 기관이나 표가 없으면 조용히 넘어간다 */
+export async function recountAfterSend(orgId: string, userId: string | null): Promise<void> {
+  try {
+    await refreshDrafts(orgId, userId);
+  } catch {
+    // 보낸 표시는 이미 저장됐다. 다시 세기는 설계도 화면의 "다시 세기"로도 할 수 있다
+  }
 }

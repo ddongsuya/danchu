@@ -3,7 +3,7 @@ import { sessionOrNull } from "@/lib/auth";
 import { featureError } from "@/lib/plan-usage";
 import { deleteRule, listRules, saveRule, setRuleStatus } from "@/lib/blueprint-db";
 import { EXAMPLE_RULES } from "@/lib/blueprint-examples";
-import { rememberDismissed } from "@/lib/quote-records-db";
+import { keepRule, rememberDismissed, usageFor } from "@/lib/quote-records-db";
 import type { BpStatus } from "@/lib/blueprint";
 
 export const runtime = "nodejs";
@@ -13,7 +13,8 @@ export const dynamic = "force-dynamic";
  * 우리 기관 견적 설계도 규칙 (0057, lib/blueprint). 기관 안에서만 쓴다.
  * POST { rule }                 규칙 넣기·고치기 (id 가 있으면 고치기). 직접 만든 규칙은 켜진 채로 들어간다
  * POST { examples: true }       규칙이 하나도 없을 때 예시 6개를 꺼진 채로 넣기
- * PATCH { id, status }          켜기(on)·끄기(off)
+ * PATCH { id, status }          켜기(on)·끄기(off). 응답에 규칙마다 쓰였는지(usage)도 함께
+ * PATCH { id, keep: true }      "끌까요?"에 그대로 두기. 맞는 견적이 5건 더 쌓일 때까지 다시 묻지 않는다 (0059)
  * DELETE ?id=                   지우기. 확인 전 AI·쌓인 초안이면 버린 것으로 기억해 다시 세어도 내지 않는다
  * 응답은 언제나 기관의 규칙 전체 { rules } 다. 화면은 그대로 다시 그린다
  */
@@ -28,6 +29,12 @@ async function gate() {
 }
 
 const all = async (orgId: string) => NextResponse.json({ rules: await listRules(orgId) });
+/** 규칙과 함께 쓰였는지도. 세지 못하면 usage 없이 */
+const withUsage = async (orgId: string) => {
+  const rules = await listRules(orgId);
+  const usage = await usageFor(orgId, rules).catch(() => undefined);
+  return NextResponse.json({ rules, usage });
+};
 
 export async function POST(req: Request) {
   const g = await gate();
@@ -51,11 +58,16 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const g = await gate();
   if ("err" in g) return g.err;
-  const body = (await req.json().catch(() => null)) as { id?: unknown; status?: unknown } | null;
-  const status = body?.status;
-  if (typeof body?.id !== "string" || (status !== "on" && status !== "off")) return NextResponse.json({ error: "바꿀 규칙을 찾지 못했어요." }, { status: 400 });
+  const body = (await req.json().catch(() => null)) as { id?: unknown; status?: unknown; keep?: unknown } | null;
+  if (typeof body?.id !== "string") return NextResponse.json({ error: "바꿀 규칙을 찾지 못했어요." }, { status: 400 });
+  if (body.keep === true) {
+    if (!(await keepRule(g.orgId, body.id).catch(() => false))) return NextResponse.json({ error: "켜진 규칙을 찾지 못했어요." }, { status: 404 });
+    return withUsage(g.orgId);
+  }
+  const status = body.status;
+  if (status !== "on" && status !== "off") return NextResponse.json({ error: "바꿀 규칙을 찾지 못했어요." }, { status: 400 });
   if (!(await setRuleStatus(g.orgId, body.id, status as BpStatus))) return NextResponse.json({ error: "규칙을 찾지 못했어요." }, { status: 404 });
-  return all(g.orgId);
+  return withUsage(g.orgId);
 }
 
 export async function DELETE(req: Request) {
