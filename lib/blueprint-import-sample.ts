@@ -106,3 +106,11 @@ export const SAMPLE_SENT: QuoteRecord[] = [
   { id: "sample-sent-3", source: "danchu", label: "DQ-2026-0152", quotedOn: "2026-12-01", tests: [rt(K.r26, 26, { evals: [tk], extras: [form(3_500_000)] })] },
   { id: "sample-sent-4", source: "danchu", label: "DQ-2026-0158", quotedOn: "2026-12-08", tests: [rt(K.r13, 13, { evals: [tk], extras: [form(3_300_000)] })] },
 ];
+
+/**
+ * 검토 화면: 1년이 넘은 예시 견적 1건 (6번 "비슷한 지난 견적" 칸에 "1년 전" 표시 보기용).
+ * 미리보기 견적서의 13주 시험과 동물·경로까지 같아서 가장 비슷한 견적으로 맨 위에 온다
+ */
+export const SAMPLE_OLD: QuoteRecord[] = [
+  { id: "sample-old-1", source: "upload", label: "견적서_가상의뢰사I_반복투여13주_비글.xlsx", quotedOn: "2025-09-18", tests: [{ ...rt(K.r13, 13, { evals: [tk], extras: [form(2_900_000)], recovery: rec5 }), species: "비글", route: "정맥(IV)" }] },
+];

@@ -35,6 +35,7 @@ import { getSupabaseAdmin } from "./supabase";
 import { featureError } from "./plan-usage";
 import { awardForOrgByRfq, draftForAward, draftSentAt, sendDraft } from "./contract-draft-db";
 import { createDocFromRequest, docForInvite, findDocs, loadDoc, priceRequest, requestInputFor, saveDoc, type RequestInput } from "./quote-doc-db";
+import { memoryFor } from "./quote-records-db";
 import { applyDocEdits, applyReplyFields, docView, parseDocEdits, replyFromDoc, setManualAmount, submitFromDoc, submitPreview, type EditError } from "./agent-quote-doc";
 import { loadQuote } from "./quote-load";
 import { RETENTION } from "./retention";
@@ -966,6 +967,18 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
     run: async (c) => callAs(c.s, c.req, (q) => bookImport(q), {}, { ...c.body, mode: "apply" }),
   },
   {
+    name: "quote_memory", role: "cro", scope: "rfq", level: "read", area: "quote", label: "우리 기관 지난 견적 보기", feature: "quote_tool", tool: true,
+    description: "이 요청으로 만든 견적서의 시험마다, 이 기관의 지난 견적 기록 중 비슷한 것을 5건까지 읽는다(같은 시험 먼저, 그다음 같은 대분류에서 기간·동물·경로가 맞는 순). 각 견적에서 더한 평가항목·비용 줄·회복군과 금액, 그리고 더한 것의 횟수(예: 5건 중 4건)를 돌려준다. old=true 는 1년이 넘은 견적이라 단가가 바뀌었을 수 있다. 이 기관 기록만 보고 다른 기관 기록은 섞지 않는다. 기록이 3건 미만이면 비어 있다. 기관이 AI 기억 쓰기를 꺼 두었으면 on=false 만 돌려주니 지난 견적을 근거로 말하지 않는다. 제안할 때는 근거(N건 중 M건, 견적 날짜)를 함께 말하고, 정하는 것은 담당자다.",
+    input: obj({}),
+    run: async (c) => {
+      const got = await docFor(c);
+      if ("status" in got) return got;
+      const head = got.head.head;
+      const ans = await memoryFor(c.s.org!.id, got.head.data.tests ?? [], head.docNo);
+      return { status: 200, body: ans as unknown as Record<string, unknown> };
+    },
+  },
+  {
     name: "blueprint_records", role: "cro", scope: "org", level: "read", area: "quote", label: "견적 이력 보기", feature: "quote_tool",
     description: "견적 설계도가 배우는 견적 이력(올린 과거 견적서 기록 목록, 단추에서 보낸 견적서 수)을 읽는다.", input: obj({}),
     run: async (c) => callAs(c.s, c.req, () => recordsRead(), {}, null, "GET"),
@@ -1011,7 +1024,7 @@ export function catalogFor(s: Pick<AgentSession, "role" | "org">): { name: strin
 }
 
 /** 등록부 판. 액션을 더하거나 모양을 바꾸면 올린다(에이전트가 목록을 다시 읽는다) */
-export const CATALOG_VERSION = "2026-11-26.1";
+export const CATALOG_VERSION = "2026-12-14.1";
 
 /* ── 실행과 기록 ── */
 

@@ -74,6 +74,22 @@ describe("견적서 도구 목록", () => {
   });
 });
 
+describe("우리 기관 지난 견적 보기 (quote_memory)", () => {
+  it("비서가 바로 부르는 읽기 도구, 견적서 툴 기능", () => {
+    expect(catalogFor(cro).find((a) => a.name === "quote_memory")).toMatchObject({ scope: "rfq", level: "read", tool: true });
+    expect(findAction("cro", "quote_memory")?.feature).toBe("quote_tool");
+  });
+  it("견적서가 없으면 doc_missing", async () => {
+    fx.doc = null;
+    expect((await runAgentAction(cro, REQ, "quote_memory", NO, {})).body).toEqual({ error: "doc_missing" });
+  });
+  it("기관 기억을 쓸 수 없으면 on=false 만 돌려준다 (기록을 읽지 않는다)", async () => {
+    const r = await runAgentAction(cro, REQ, "quote_memory", NO, {});
+    expect(r).toMatchObject({ status: 200, body: { on: false } });
+    expect(Object.keys(r.body)).toEqual(["on"]);
+  });
+});
+
 describe("견적서 보기·고치기", () => {
   it("견적서가 없으면 doc_missing", async () => {
     fx.doc = null;

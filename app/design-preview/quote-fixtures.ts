@@ -4,6 +4,7 @@ import { kindOfCategory } from "@/lib/kind-design";
 import type { QuoteRules } from "@/lib/quote-rules";
 import { kindRows } from "./kind-fixtures";
 import { EXAMPLE_RULES } from "@/lib/blueprint-examples";
+import { SAMPLE_HISTORY, SAMPLE_OLD, SAMPLE_SENT } from "@/lib/blueprint-import-sample";
 
 /** 화면 설명용 예시. 금액은 실제 기관 값이 아니다 */
 export function sample(): { rows: CatalogRow[]; rates: Record<string, Rate[]> } {
@@ -63,5 +64,9 @@ export function quoteSample(kindParam?: string) {
 /** ?bp=1 검토용 기관 설계도 (예시 규칙 6개, 가상의 기관). 13주 시험은 비글·정맥으로 바꿔 칩이 여러 개 보이게 한다 */
 export function withPreviewBlueprint(s: ReturnType<typeof quoteSample>) {
   const tests = s.data.tests.map((t) => (t.itemKey === "일반독성::반복투여 13주" ? { ...t, cond: { ...t.cond, species: "비글", route: "정맥(IV)" } } : t));
-  return { ...s, data: { ...s.data, tests }, blueprint: EXAMPLE_RULES };
+  // 비슷한 지난 견적 칸(6번): 예시 견적 이력 8건 + 단추에서 보낸 4건 + 1년이 넘은 1건.
+  // 예시 기록의 13주 시험을 이 화면 시험 목록의 항목 키로 맞춰 "같은 시험"으로 보이게 한다
+  const key13 = "일반독성::반복투여 13주";
+  const memory = [...SAMPLE_HISTORY, ...SAMPLE_SENT, ...SAMPLE_OLD].map((r) => ({ ...r, tests: r.tests.map((t) => (t.itemKey.startsWith(`${key13}(`) ? { ...t, itemKey: key13, item: "반복투여 13주" } : t)) }));
+  return { ...s, data: { ...s.data, tests }, blueprint: EXAMPLE_RULES, memory };
 }

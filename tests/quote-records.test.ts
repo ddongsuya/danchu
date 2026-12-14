@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cleanRecord, draftFingerprint, maskLabel, mine, recordFromDoc, recountLocal, ruleUsage, usageLine, type QuoteRecord, type RecTest } from "@/lib/quote-records";
-import { SAMPLE_HISTORY, SAMPLE_RECORDS, SAMPLE_RECORD_FILES, SAMPLE_SENT } from "@/lib/blueprint-import-sample";
+import { cleanRecord, draftFingerprint, maskLabel, memoryTarget, mine, recentRecords, recordFromDoc, recountLocal, ruleUsage, similarQuotes, usageLine, type MemoryTarget, type QuoteRecord, type RecTest } from "@/lib/quote-records";
+import { SAMPLE_HISTORY, SAMPLE_OLD, SAMPLE_RECORDS, SAMPLE_RECORD_FILES, SAMPLE_SENT } from "@/lib/blueprint-import-sample";
 import { EXAMPLE_RULES } from "@/lib/blueprint-examples";
 import { cleanRule, describeRule, evaluate, type BpRule } from "@/lib/blueprint";
 import type { DocTest } from "@/lib/quote-doc";
@@ -235,5 +235,71 @@ describe("넣은 규칙이 최근 견적에서 쓰였는지 (5단계)", () => {
     const looks = Object.entries(u).filter(([, v]) => v.verdict === "low" && !v.kept).map(([k]) => k);
     expect(looks).toEqual(["ex-recovery"]);
     expect(usageLine(u["ex-recovery"], "auto")).toBe("기본 포함인데 최근 맞는 견적 7건 중 4건에서 뺐어요");
+  });
+});
+
+describe("비슷한 지난 견적 (6번, 기관 전용 AI 기억)", () => {
+  const TODAY = "2026-12-14";
+  const T13: MemoryTarget = { itemKey: R13, category: "일반독성", item: "반복투여 13주(랫드)", weeks: 13, species: "랫드", route: "경구", glp: "GLP" };
+  const tk = { name: "TK 병행" };
+
+  it("기록이 3건 미만이면 아무것도 내지 않는다", () => {
+    const recs = [rec("a", "2026-10-01", [rt(R13, 13, { evals: [tk] })]), rec("b", "2026-11-01", [rt(R13, 13)])];
+    expect(similarQuotes(recs, T13, TODAY)).toEqual({ quotes: [], counts: [], records: 2 });
+  });
+
+  it("같은 시험이 먼저, 같으면 조건이 더 맞는 것, 그다음 최근 것", () => {
+    const recs = [
+      rec("cat-13", "2026-12-01", [rt("일반독성::반복투여 13주(비글)", 13)]),
+      rec("same-old", "2026-01-01", [rt(R13, 13)]),
+      rec("same-new", "2026-11-01", [rt(R13, 13)]),
+      rec("same-iv", "2026-12-10", [rt(R13, 13, { route: "정맥" })]),
+      rec("ames", "2026-12-12", [rt(AMES, null)]),
+    ];
+    const m = similarQuotes(recs, T13, TODAY);
+    expect(m.quotes.map((q) => q.label)).toEqual(["same-new", "same-old", "same-iv", "cat-13"]);
+    expect(m.quotes.map((q) => q.same)).toEqual(["item", "item", "item", "category"]);
+  });
+
+  it("같은 대분류라도 기간·동물이 다 다르면 비슷하다고 보지 않는다", () => {
+    const recs = [rec("a", "2026-10-01", [rt(R4, 4, { species: "비글" })]), rec("b", "2026-10-02", [rt(AMES, null)]), rec("c", "2026-10-03", [rt(AMES, null)])];
+    expect(similarQuotes(recs, T13, TODAY).quotes).toEqual([]);
+  });
+
+  it("5건까지만, 더한 것은 그 5건에서 센다. 금액은 최근 3건의 가운데 값", () => {
+    const recs = ["2026-06-01", "2026-07-01", "2026-08-01", "2026-09-01", "2026-10-01", "2026-11-01"].map((d, i) =>
+      rec(`q${i}`, d, [rt(R13, 13, { evals: i % 2 ? [tk] : [], extras: [{ label: "조제물 분석", amount: 3_000_000 + i * 100_000 }] })]));
+    const m = similarQuotes(recs, T13, TODAY);
+    expect(m.quotes).toHaveLength(5);
+    expect(m.quotes[0].label).toBe("q5");
+    expect(m.counts).toEqual([
+      { kind: "line", name: "조제물 분석", used: 5, of: 5, amount: 3_400_000 },
+      { kind: "eval", name: "TK 병행", used: 3, of: 5, amount: null },
+    ]);
+  });
+
+  it("1년이 넘은 견적은 old 로 표시한다", () => {
+    const recs = [rec("a", "2025-12-01", [rt(R13, 13)]), rec("b", "2025-12-20", [rt(R13, 13)]), rec("c", null, [rt(R13, 13)])];
+    const m = similarQuotes(recs, T13, TODAY);
+    expect(Object.fromEntries(m.quotes.map((q) => [q.label, q.old]))).toEqual({ a: true, b: false, c: false });
+  });
+
+  it("견적서 시험 카드에서 비교할 시험을 만든다", () => {
+    const t = { itemKey: R13, category: "일반독성", item: "반복투여 13주(랫드)", cond: { species: "랫드", route: "경구", dosing: "13주, 1일 1회", recovery: "없음", glp: "Non-GLP", guideline: "" } } as unknown as DocTest;
+    expect(memoryTarget(t)).toEqual({ ...T13, glp: "Non-GLP" });
+  });
+
+  it("화면에 보낼 기록은 최근 것부터 정해진 수까지", () => {
+    const recs = [rec("a", "2026-01-01", [rt(R13, 13)]), rec("b", "2026-03-01", [rt(R13, 13)]), rec("c", null, [rt(R13, 13)])];
+    expect(recentRecords(recs, 2).map((r) => r.label)).toEqual(["b", "a"]);
+  });
+
+  it("미리보기 예시: 1년이 넘은 비글·정맥 견적이 가장 비슷하다", () => {
+    const key = "일반독성::반복투여 13주(랫드)";
+    const target: MemoryTarget = { ...T13, itemKey: key, species: "비글", route: "정맥(IV)" };
+    const m = similarQuotes([...SAMPLE_HISTORY, ...SAMPLE_SENT, ...SAMPLE_OLD], target, TODAY);
+    expect(m.quotes[0]).toMatchObject({ label: SAMPLE_OLD[0].label, old: true, same: "item" });
+    expect(m.quotes).toHaveLength(5);
+    expect(m.counts.find((c) => c.name === "TK 병행")).toMatchObject({ used: 5, of: 5 });
   });
 });

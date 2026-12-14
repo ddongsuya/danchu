@@ -54,6 +54,7 @@ export default async function QuoteBlueprintPreview({ searchParams }: { searchPa
           rows={rows.map((r) => ({ item_key: r.item_key, category: r.category, item: r.item, available: r.available, species: r.species, routes: r.routes }))}
           local
           importReady
+          memory
         />
       </Shell>
     </AppState>
