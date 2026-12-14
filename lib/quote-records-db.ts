@@ -11,7 +11,7 @@ import { getSupabaseAdmin } from "./supabase";
 import { LIMITS, type BpRule } from "./blueprint";
 import { listRules, setRuleAck } from "./blueprint-db";
 import { loadCatalog } from "./catalog-db";
-import { cleanRecord, cleanRecTest, draftFingerprint, mine, recordFromDoc, REC_LIMITS, ruleUsage, type MineResult, type QuoteRecord, type RecTest, type RuleUsage } from "./quote-records";
+import { cleanRecord, cleanRecTest, draftFingerprint, memoryTarget, mine, recentRecords, recordFromDoc, REC_LIMITS, ruleUsage, similarQuotes, type MineResult, type QuoteRecord, type RecTest, type RuleUsage, type TestMemory } from "./quote-records";
 import { todayKst } from "./crm-shape";
 import type { DocTest } from "./quote-doc";
 
@@ -178,4 +178,52 @@ export async function recountAfterSend(orgId: string, userId: string | null): Pr
   } catch {
     // 보낸 표시는 이미 저장됐다. 다시 세기는 설계도 화면의 "다시 세기"로도 할 수 있다
   }
+}
+
+// ───────────── 기관 전용 AI 기억 (6번, 0060) ─────────────
+
+/**
+ * "AI 기억 쓰기" 스위치 (cro_quote_style.memory_on, 기본 켜짐). 0060 전이거나 행이 없으면 켜진 것으로 본다.
+ * 꺼 두면 견적서 편집 화면과 견적 에이전트가 지난 견적 기록을 보지 않는다. 설계도 규칙과 기록 저장은 그대로다.
+ */
+export async function memoryOn(orgId: string): Promise<boolean> {
+  const sb = getSupabaseAdmin();
+  if (!sb) return false;
+  const { data, error } = await sb.from("cro_quote_style").select("memory_on").eq("org_id", orgId).maybeSingle();
+  if (error || !data) return true;
+  return (data as { memory_on?: boolean | null }).memory_on !== false;
+}
+
+export async function setMemoryOn(orgId: string, on: boolean): Promise<boolean> {
+  const sb = getSupabaseAdmin();
+  if (!sb) return false;
+  const { error } = await sb.from("cro_quote_style").upsert({ org_id: orgId, memory_on: on, updated_at: new Date().toISOString() }, { onConflict: "org_id" });
+  if (error) console.error("cro_quote_style memory_on", error);
+  return !error;
+}
+
+/** 이 기관의 견적 기록 (올린 것 + 단추에서 보낸 것). exclude 는 지금 고치는 견적서 번호 (자기 자신은 빼고 본다) */
+async function orgRecords(orgId: string, exclude?: string): Promise<QuoteRecord[]> {
+  const [up, dc] = await Promise.all([uploadRecords(orgId), danchuRecords(orgId)]);
+  return [...up, ...dc.filter((r) => !exclude || r.label !== exclude)];
+}
+
+/** 견적서 편집 화면에 보낼 기록 (최근 200건). 스위치가 꺼져 있으면 null */
+export async function memoryRecords(orgId: string, exclude?: string): Promise<QuoteRecord[] | null> {
+  if (!(await memoryOn(orgId))) return null;
+  return recentRecords(await orgRecords(orgId, exclude));
+}
+
+export type MemoryAnswer = { on: false } | { on: true; records: number; tests: ({ itemKey: string; item: string } & TestMemory)[] };
+
+/** 견적 에이전트용: 시험마다 비슷한 지난 견적과 더한 것의 횟수 */
+export async function memoryFor(orgId: string, tests: readonly DocTest[], exclude?: string): Promise<MemoryAnswer> {
+  if (!(await memoryOn(orgId))) return { on: false };
+  const recs = await orgRecords(orgId, exclude);
+  const today = todayKst();
+  return {
+    on: true,
+    records: recs.length,
+    tests: tests.slice(0, REC_LIMITS.tests).map((t) => ({ itemKey: t.itemKey, item: t.item, ...similarQuotes(recs, memoryTarget(t), today) })),
+  };
 }

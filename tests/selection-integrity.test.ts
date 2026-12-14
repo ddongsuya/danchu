@@ -16,7 +16,7 @@ const fx = vi.hoisted(() => ({
   calls: [] as { table: string; op: string; payload?: unknown; filters: [string, string, unknown][] }[],
   /** 다음 select 에 돌려줄 오류 (표 이름 → 메시지) */
   failSelect: {} as Record<string, string>,
-  schema: { data: 59 as unknown, error: null as null | { code?: string; message: string } },
+  schema: { data: 60 as unknown, error: null as null | { code?: string; message: string } },
   sendMail: vi.fn(async (_m: unknown) => true),
   notifyUsers: vi.fn(async () => {}),
   logEvent: vi.fn(async () => {}),
@@ -117,7 +117,7 @@ beforeEach(() => {
   fx.tables = { rfq_requests: [rfqRow()], rfq_invites: [], profiles: [], cro_orgs: [], cro_catalog: [] };
   fx.calls = [];
   fx.failSelect = {};
-  fx.schema = { data: 59, error: null };
+  fx.schema = { data: 60, error: null };
   fx.sendMail.mockReset().mockResolvedValue(true);
   fx.notifyUsers.mockClear();
   fx.logEvent.mockClear();
@@ -219,7 +219,7 @@ describe("배포 대상 조회 오류는 '대상 없음'이 아니다 (#10)", ()
     expect(await readSchemaStatus()).toMatchObject({ ok: false, reason: "behind", version: 21 });
     fx.schema = { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } };
     expect(await readSchemaStatus()).toMatchObject({ ok: false, reason: "error" });
-    fx.schema = { data: 59, error: null };
+    fx.schema = { data: 60, error: null };
     expect(await readSchemaStatus()).toEqual({ ok: true, version: 59, required: 59 });
   });
 });

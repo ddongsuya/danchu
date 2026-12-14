@@ -16,6 +16,8 @@ import { isEmptyRules, type QuoteRules } from "@/lib/quote-rules";
 import { docNoText, LOCK_TEXT, revDiff, type DocLock, type RevRow } from "@/lib/quote-revs";
 import type { CatalogRow } from "@/lib/catalog";
 import { applyToTest, evaluate, hitKey, hitLabel, withAuto, type BpHit, type BpRule } from "@/lib/blueprint";
+import { memoryTarget, similarQuotes, type QuoteRecord, type RecTest, type TestMemory } from "@/lib/quote-records";
+import { todayKst } from "@/lib/crm-shape";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { KindTab, OrigBox, kindTabs, type KTab } from "./KindQ";
@@ -51,6 +53,8 @@ type Props = {
   canLayout?: boolean;
   /** 우리 기관 견적 설계도의 켜진 규칙 (0057, lib/blueprint). 기관 안에서만 보인다 */
   blueprint?: BpRule[];
+  /** 우리 기관 지난 견적 기록 (6번, 최근 200건). AI 기억 쓰기를 꺼 두었거나 없으면 null 이고 칸을 숨긴다 */
+  memory?: QuoteRecord[] | null;
 };
 
 type Mode = "edit" | "preview" | "client";
@@ -61,7 +65,7 @@ type Pane = "rail" | "desk" | "ledger";
  * 금액은 표준가 + 달라진 곳의 추가 비용 (lib/quote-doc testLines). 800ms 뒤 자동 저장.
  * 960px 아래에서는 세 칸을 "구성 · 문서 · 금액" 전환으로 한 칸씩 보여 준다.
  */
-export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rates, replyHref, readOnly: ro0 = false, lock = null, oldRev = null, revs = [], prev = null, canLayout = true, blueprint = [] }: Props) {
+export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rates, replyHref, readOnly: ro0 = false, lock = null, oldRev = null, revs = [], prev = null, canLayout = true, blueprint = [], memory = null }: Props) {
   const router = useRouter();
   const readOnly = ro0 || !!lock || !!oldRev;
   const [revBusy, setRevBusy] = useState(false);
@@ -107,6 +111,8 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
   const style = docStyle(orgStyle, data);
   const keys = pageKeys(data);
   const test = page.startsWith("detail:") ? data.tests.find((t) => `detail:${t.uid}` === page) ?? null : null;
+  // 비슷한 지난 견적 (6번): 보고 있는 시험 하나만 센다. 우리 기관 기록만 받는다
+  const mem = useMemo(() => (memory && test ? similarQuotes(memory, memoryTarget(test), todayKst()) : null), [memory, test]);
 
   const queue = (nextHead: DocHead, nextData: DocData) => {
     if (readOnly) return;
@@ -305,7 +311,7 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
               {page === "cover" && <CoverEdit head={head} setH={setH} readOnly={readOnly} style={style} data={data} total={total} />}
               {page === "quote" && <QuoteEdit head={head} data={data} setDoc={setDoc} style={style} total={total} readOnly={readOnly} />}
               {test && <TestEdit t={test} idx={data.tests.indexOf(test)} count={data.tests.length} head={head} style={style} set={(p) => setTest(test.uid, p)} onRemove={() => removeTest(test)} onMove={(d) => move(test, d)} pageNo={pageNo} total={total} readOnly={readOnly} rules={data.rules}
-                bp={hits.filter((h) => h.testUid === test.uid && !h.done && !skipped.has(hitKey(h)))} onBp={applyHit} onSkip={(h) => setSkipped((s) => new Set(s).add(hitKey(h)))} hasRow={(k) => !!bpRow(k)} />}
+                bp={hits.filter((h) => h.testUid === test.uid && !h.done && !skipped.has(hitKey(h)))} onBp={applyHit} onSkip={(h) => setSkipped((s) => new Set(s).add(hitKey(h)))} hasRow={(k) => !!bpRow(k)}  mem={mem} />}
               {page === "schedule" && <ScheduleEdit data={data} setTest={setTest} head={head} style={style} total={total} readOnly={readOnly} />}
               {guideEl}
               {page.startsWith("detail:") && !test && <div className="qd"><p className="qed__empty">아직 시험이 없어요.</p></div>}
@@ -527,7 +533,7 @@ function QuoteEdit({ head, data, setDoc, style, total, readOnly, pv }: { head: D
   );
 }
 
-function TestEdit({ t, idx, count, head, style, set, onRemove, onMove, pageNo, total, readOnly, rules, bp = [], onBp, onSkip, hasRow }: { rules?: QuoteRules | null; bp?: BpHit[]; onBp?: (h: BpHit) => void; onSkip?: (h: BpHit) => void; hasRow?: (itemKey: string) => boolean; t: DocTest; idx: number; count: number; head: DocHead; style: QuoteStyle; set: (p: Partial<DocTest>) => void; onRemove: () => void; onMove: (d: -1 | 1) => void; pageNo: number; total: number; readOnly: boolean }) {
+function TestEdit({ t, idx, count, head, style, set, onRemove, onMove, pageNo, total, readOnly, rules, bp = [], onBp, onSkip, hasRow, mem = null }: { rules?: QuoteRules | null; mem?: TestMemory | null; bp?: BpHit[]; onBp?: (h: BpHit) => void; onSkip?: (h: BpHit) => void; hasRow?: (itemKey: string) => boolean; t: DocTest; idx: number; count: number; head: DocHead; style: QuoteStyle; set: (p: Partial<DocTest>) => void; onRemove: () => void; onMove: (d: -1 | 1) => void; pageNo: number; total: number; readOnly: boolean }) {
   const stdById = new Map(t.std.groups.map((g) => [g.id, g]));
   const rec = t.groups.some((g) => g.rm + g.rf > 0) || t.std.groups.some((g) => g.rm + g.rf > 0);
   const setG = (id: string, p: Partial<DocGroup>) => set({ groups: t.groups.map((g) => (g.id === id ? { ...g, ...p } : g)) });
@@ -578,6 +584,7 @@ function TestEdit({ t, idx, count, head, style, set, onRemove, onMove, pageNo, t
       </dl>
 
       {!readOnly && bp.length > 0 && onBp && <BlueprintHits hits={bp} onApply={onBp} onSkip={onSkip} hasRow={hasRow} />}
+      {!readOnly && mem && <MemoryPanel mem={mem} />}
 
       {kind !== "tox" && t.kd && <KindEdit t={t} set={set} readOnly={readOnly} rules={rules} />}
 
@@ -707,6 +714,61 @@ function BlueprintHits({ hits, onApply, onSkip, hasRow }: { hits: BpHit[]; onApp
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+const memYmd = (d: string | null) => (d ? d.replace(/-/g, ".") : "날짜 모름");
+/** 지난 견적에서 이 시험에 더한 것을 한 줄로 */
+function memAdds(t: RecTest): string {
+  const out = [
+    ...t.evals.map((e) => (e.amount ? `${e.name} ${n(e.amount)}원` : e.name)),
+    ...t.extras.map((x) => `${x.label} ${n(x.amount)}원`),
+    ...(t.recovery ? [`회복군 ${t.recovery.groups === "all" ? "모든 군" : "대조·고용량군"} 성별 ${t.recovery.perSex}마리`] : []),
+  ];
+  return out.length ? out.join(", ") : "더한 항목 없음";
+}
+
+/**
+ * 비슷한 지난 견적 (6번, 기관 전용 AI 기억). 우리 기관 견적 기록에서만 찾는다.
+ * 같은 시험 먼저, 그다음 같은 대분류에서 기간·동물·경로가 맞는 순으로 5건. 1년이 넘은 견적은 "1년 전"으로 표시한다.
+ * 보기만 한다. 더하는 것은 설계도 칩이나 담당자가 직접 한다.
+ */
+function MemoryPanel({ mem }: { mem: TestMemory }) {
+  const few = mem.records < 3;
+  return (
+    <div className="qed__mem" role="group" aria-labelledby="qed-mem-h">
+      <div className="qed__bph"><h3 id="qed-mem-h">비슷한 지난 견적</h3><Link href="/cro/docs/blueprint">견적 이력</Link></div>
+      {mem.quotes.length === 0 ? (
+        <p className="qed__muted">{few ? "우리 기관 견적 기록이 3건 이상 쌓이면 여기 보여요." : "이 시험과 비슷한 지난 견적이 아직 없어요."}</p>
+      ) : (
+        <>
+          {mem.counts.length > 0 && (
+            <ul className="qed__memc" aria-label={`지난 견적 ${mem.quotes.length}건에서 더한 것`}>
+              {mem.counts.map((c) => (
+                <li key={`${c.kind}:${c.name}`}>
+                  <span className="qed__memcn">{c.name}</span>
+                  <span className="qed__memcv">{c.of}건 중 {c.used}건{c.amount ? ` · ${n(c.amount)}원` : ""}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <ul className="qed__memq" aria-label="비슷한 지난 견적">
+            {mem.quotes.map((q, i) => (
+              <li key={`${q.label}-${i}`}>
+                <p className="qed__memqh">
+                  <span className="qed__memql">{q.label}</span>
+                  <span className="qed__memqd">{memYmd(q.quotedOn)}</span>
+                  {q.old && <span className="qed__memold">1년 전</span>}
+                </p>
+                <p className="qed__memqt">{q.same === "item" ? "같은 시험" : q.test.item}{[q.test.species, q.test.route].filter(Boolean).length ? ` · ${[q.test.species, q.test.route].filter(Boolean).join(" · ")}` : ""}</p>
+                <p className="qed__memqa">{memAdds(q.test)}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="fld__help">우리 기관 견적 기록만 봐요. 1년이 넘은 견적은 단가가 바뀌었을 수 있어요.</p>
+        </>
+      )}
     </div>
   );
 }

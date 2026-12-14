@@ -30,6 +30,8 @@ type Props = {
   localRecords?: QuoteRecord[];
   /** 켜진 규칙마다 최근 견적에서 쓰였는지 (5번). 서버가 센 값. local 이면 화면이 localRecords 로 센다 */
   usage?: Record<string, RuleUsage> | null;
+  /** AI 기억 쓰기 (0060). null 이면 스위치를 숨긴다 */
+  memory?: boolean | null;
 };
 
 const summaryOf = (recs: readonly QuoteRecord[]): RecordSummary => ({
@@ -64,7 +66,7 @@ function whenTitle(w: BpWhen): string {
   return t.endsWith("함께") ? `${t} 넣을 때` : `${t}일 때`;
 }
 
-export function BlueprintEditor({ initial, rows, readOnly = false, local = false, importReady = false, history = null, localRecords = [], usage = null }: Props) {
+export function BlueprintEditor({ initial, rows, readOnly = false, local = false, importReady = false, history = null, localRecords = [], usage = null, memory = null }: Props) {
   const confirm = useConfirm();
   const [rules, setRules] = useState<BpRule[]>(initial);
   const [editing, setEditing] = useState<BpRule | "new" | null>(null);
@@ -76,6 +78,7 @@ export function BlueprintEditor({ initial, rows, readOnly = false, local = false
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
   const [histNote, setHistNote] = useState("");
   const [serverUsage, setServerUsage] = useState<Record<string, RuleUsage> | null>(usage);
+  const [mem, setMem] = useState<boolean | null>(memory);
   const use = useMemo(() => (local ? ruleUsage(rules, recs, todayKst()) : serverUsage ?? {}), [local, rules, recs, serverUsage]);
   const summary = local ? summaryOf(recs) : hist;
   const { items, species, routes } = useMemo(() => bpOptions(rows, rules), [rows, rules]);
@@ -100,6 +103,18 @@ export function BlueprintEditor({ initial, rows, readOnly = false, local = false
     setRules(d.rules);
     if (d.usage) setServerUsage(d.usage);
     return true;
+  };
+
+  /** AI 기억 쓰기 켜기·끄기. 규칙은 그대로 둔다 */
+  const setMemory = async (on: boolean) => {
+    setErr("");
+    if (local) { setMem(on); return; }
+    setBusy(true);
+    const r = await fetch("/api/cro/blueprint", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ memory: on }) }).catch(() => null);
+    const d = (await r?.json().catch(() => ({}))) as { memory?: boolean; error?: string } | undefined;
+    setBusy(false);
+    if (!r?.ok || typeof d?.memory !== "boolean") { setErr(d?.error || "저장하지 못했어요. 잠시 뒤 다시 시도해 주세요."); return; }
+    setMem(d.memory);
   };
 
   const startExamples = () => send("POST", { examples: true }, () => EXAMPLE_RULES.map((r) => ({ ...r, status: "off" as const })));
@@ -296,7 +311,7 @@ export function BlueprintEditor({ initial, rows, readOnly = false, local = false
       )}
 
       {showHistory && summary && (
-        <BlueprintHistory summary={summary} readOnly={readOnly} busy={busy} note={histNote} onRefresh={recount} onRemove={removeRecord} />
+        <BlueprintHistory summary={summary} readOnly={readOnly} busy={busy} note={histNote} onRefresh={recount} onRemove={removeRecord} memory={mem} onMemory={setMemory} />
       )}
     </div>
   );

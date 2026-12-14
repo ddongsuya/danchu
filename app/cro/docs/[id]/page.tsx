@@ -7,6 +7,7 @@ import { featureError } from "@/lib/plan-usage";
 import { PendingOrg } from "@/components/cro/PendingOrg";
 import { DocEditor } from "@/components/cro/quote/DocEditor";
 import { listRules } from "@/lib/blueprint-db";
+import { memoryRecords } from "@/lib/quote-records-db";
 import { getInviteById } from "@/lib/data";
 import { loadByInvite } from "@/lib/quote-load";
 import "@/components/cro/quote/quote.css";
@@ -24,6 +25,8 @@ export default async function DocPage({ params, searchParams }: { params: Promis
   // 기관 설계도(0057)를 못 읽어도 견적서는 연다. 칩만 빠진다
   const [got, catalog, rates, style, blueprint] = await Promise.all([loadDoc(org.id, id), catalogP, loadQuoteRates(org.id, catalogP), loadStyle(org.id, org.name), listRules(org.id, { onlyOn: true }).catch(() => [])]);
   if (!got) notFound();
+  // 비슷한 지난 견적 (6번): 우리 기관 기록만. AI 기억 쓰기를 꺼 두었거나 표가 없으면 칸을 숨긴다. 이 견적서 자신은 뺀다
+  const memory = await memoryRecords(org.id, got.head.docNo).catch(() => null);
   // 판 고르기는 Pro(branding). 잠겨 있으면 단추 기본 판으로
   const lock = !!featureError(org, "branding");
   const replyHref = got.head.inviteId ? `/cro/r/${got.head.inviteId}/reply?doc=${got.head.id}` : null;
@@ -49,6 +52,7 @@ export default async function DocPage({ params, searchParams }: { params: Promis
       lock={old ? null : docLocked} oldRev={old ? { current: got.head.rev ?? 0 } : null}
       revs={revs} prev={prev ? { rev: prev.head.rev ?? 0, data: prev.data } : null}
       blueprint={blueprint}
+      memory={memory}
     />
   );
 }

@@ -1103,6 +1103,26 @@
 .qed__bp small { font-size: 11px; color: var(--d-mut); }
 .qed__bp .btxt { margin-left: auto; font-size: 12px; color: var(--d-mut); }
 @media print { .qed__bp { display: none; } }
+/* 비슷한 지난 견적 (6번, 우리 기관 기록만). 설계도 칩 칸 아래, 보기만 한다 */
+.qed__mem { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--d-line2); border-radius: 8px; }
+.qed__mem .qed__muted { margin: 2px 0 0; font-size: 12px; }
+.qed__mem ul { list-style: none; margin: 0; padding: 0; }
+.qed__memc { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; margin-bottom: 10px !important; }
+.qed__memc li { display: grid; gap: 1px; padding: 6px 8px; border-radius: 6px; background: var(--d-sheet); }
+.qed__memcn { font-size: 12.5px; font-weight: 600; color: var(--d-ink); }
+.qed__memcv { font-size: 11.5px; color: var(--d-mut); font-variant-numeric: tabular-nums; }
+.qed__memq { display: flex; flex-direction: column; }
+.qed__memq li { padding: 7px 0; border-top: 1px solid var(--d-line2); }
+.qed__memq li:first-child { border-top: 0; padding-top: 0; }
+.qed__memq p { margin: 0; }
+.qed__memqh { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.qed__memql { font-size: 12.5px; font-weight: 600; color: var(--d-ink); overflow-wrap: anywhere; }
+.qed__memqd { font-size: 11.5px; color: var(--d-mut); font-variant-numeric: tabular-nums; }
+.qed__memold { font-size: 11px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--d-line2); color: var(--d-mut); }
+.qed__memqt { font-size: 11.5px; color: var(--d-mut); }
+.qed__memqa { font-size: 12px; color: var(--d-ink); font-variant-numeric: tabular-nums; }
+.qed__mem .fld__help { margin: 8px 0 0; font-size: 11.5px; }
+@media print { .qed__mem { display: none; } }
 
 /* 견적서 설정 탭: 양식과 계산 규칙 | 견적 설계도 (0057) */
 .qtabs { display: flex; gap: 24px; margin: 0 0 20px; border-bottom: 1px solid var(--cline); }
@@ -1181,6 +1201,8 @@
 .qbp__histn span { font-size: 13px; color: var(--muted); }
 .qbp__histn strong { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .qbp__histnote { font-size: 14px; padding: 10px 12px; border-radius: var(--r-md); background: var(--brand-tint); }
+.qbp__mem { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.qbp__mem .qbp__sw span { font-weight: 600; }
 .qbp__recs { list-style: none; margin: 0; padding: 0; display: grid; }
 .qbp__recs li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--cline); font-size: 14px; }
 .qbp__recs li:first-child { border-top: 0; padding-top: 0; }

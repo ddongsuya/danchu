@@ -483,3 +483,104 @@ export function usageLine(u: RuleUsage | undefined, mode: BpRule["mode"]): strin
   }
   return `최근 맞는 견적 ${u.matched}건 중 ${u.used}건에서 썼어요`;
 }
+
+// ───────────── 기관 전용 AI 기억 (6번) ─────────────
+
+/**
+ * 견적 에이전트와 견적서 편집 화면이 "우리 기관이 비슷한 시험을 어떻게 견적했는지"를 볼 때 쓴다.
+ * 한 기관의 기록만 받는다 (호출부가 기관 id 로 거른다). 다른 기관 기록과 섞지 않고, 모델을 훈련하지 않는다.
+ * - 같은 시험(항목 키)이 먼저, 그다음 같은 대분류에서 투여 기간·동물·경로·GLP 가 맞는 순.
+ * - 비슷한 순으로 5건까지. 1년이 넘은 견적은 old 로 표시한다 (단가가 바뀌었을 수 있다).
+ * - 기록이 3건 미만이면 아무것도 내지 않는다 (우연을 근거로 보이지 않게).
+ */
+export const MEMORY = { limit: 5, minRecords: 3, oldMonths: 12, counts: 6, sendRecords: 200 } as const;
+
+/** 비교할 시험 (견적서 시험 카드나 요청서 시험에서 만든다) */
+export type MemoryTarget = { itemKey: string; category: string; item: string; weeks: number | null; species: string; route: string; glp: "GLP" | "Non-GLP" };
+
+export type SimilarQuote = {
+  label: string;
+  quotedOn: string | null;
+  source: RecordSource;
+  /** 1년이 넘은 견적 */
+  old: boolean;
+  /** item 같은 시험 · category 같은 대분류 */
+  same: "item" | "category";
+  test: RecTest;
+};
+
+/** 비슷한 견적에서 더한 것을 센 것. 예: TK, 5건 중 4건 */
+export type MemoryCount = { kind: "eval" | "line" | "recovery"; name: string; used: number; of: number; amount: number | null };
+
+export type TestMemory = { quotes: SimilarQuote[]; counts: MemoryCount[]; records: number };
+
+export function memoryTarget(t: Pick<DocTest, "itemKey" | "category" | "item" | "cond">): MemoryTarget {
+  return {
+    itemKey: t.itemKey ?? "", category: t.category, item: t.item,
+    weeks: dosingWeeks(t.cond.dosing) ?? dosingWeeks(t.item),
+    species: t.cond.species, route: t.cond.route, glp: glpOf(t.cond.glp),
+  };
+}
+
+function simScore(a: MemoryTarget, b: RecTest): { score: number; same: SimilarQuote["same"] } | null {
+  let score: number;
+  let same: SimilarQuote["same"];
+  if (a.itemKey && a.itemKey === b.itemKey) { score = 100; same = "item"; }
+  else if (a.category && norm(a.category) === norm(b.category)) { score = 40; same = "category"; }
+  else return null;
+  const weeks = a.weeks != null && a.weeks === b.weeks;
+  const species = !!a.species && norm(a.species) === norm(b.species);
+  // 같은 대분류는 기간이나 동물 중 하나는 맞아야 비슷하다고 본다
+  if (same === "category" && !weeks && !species) return null;
+  if (weeks) score += 15;
+  if (species) score += 10;
+  if (a.route && norm(a.route) === norm(b.route)) score += 10;
+  if (a.glp === b.glp) score += 5;
+  return { score, same };
+}
+
+/** 한 시험에 비슷한 지난 견적. today 는 YYYY-MM-DD */
+export function similarQuotes(records: readonly QuoteRecord[], target: MemoryTarget, today: string, limit: number = MEMORY.limit): TestMemory {
+  const empty: TestMemory = { quotes: [], counts: [], records: records.length };
+  if (records.length < MEMORY.minRecords || (!target.itemKey && !target.category)) return empty;
+  const oldBefore = monthsBefore(today, MEMORY.oldMonths);
+  const found: (SimilarQuote & { score: number; i: number })[] = [];
+  records.forEach((rec, i) => {
+    let best: { score: number; same: SimilarQuote["same"]; t: RecTest } | null = null;
+    for (const t of rec.tests) {
+      const s = simScore(target, t);
+      if (s && (!best || s.score > best.score)) best = { ...s, t };
+    }
+    if (!best) return;
+    found.push({ label: rec.label, quotedOn: rec.quotedOn, source: rec.source, old: !!rec.quotedOn && rec.quotedOn < oldBefore, same: best.same, test: best.t, score: best.score, i });
+  });
+  found.sort((a, b) => b.score - a.score || (b.quotedOn ?? "").localeCompare(a.quotedOn ?? "") || a.i - b.i);
+  const quotes = found.slice(0, Math.max(1, Math.min(limit, 20))).map(({ score: _s, i: _i, ...q }) => q);
+
+  // 고른 견적에서 더한 것을 센다. 금액은 최근 견적 3건의 가운데 값
+  const counts = new Map<string, { kind: MemoryCount["kind"]; names: string[]; used: number; amts: { on: string | null; idx: number; v: number }[] }>();
+  quotes.forEach((q, idx) => {
+    const seen = new Set<string>();
+    const add = (key: string, kind: MemoryCount["kind"], name: string, amount?: number | null) => {
+      if (seen.has(key)) return;
+      seen.add(key);
+      const c = counts.get(key) ?? { kind, names: [], used: 0, amts: [] };
+      c.used++; c.names.push(name);
+      if (amount) c.amts.push({ on: q.quotedOn, idx: -idx, v: amount });
+      counts.set(key, c);
+    };
+    for (const e of q.test.evals) add(`eval:${norm(e.name)}`, "eval", e.name, e.amount ?? null);
+    for (const x of q.test.extras) add(`line:${norm(x.label)}`, "line", x.label, x.amount);
+    if (q.test.recovery) add("recovery", "recovery", "회복군");
+  });
+  const list: MemoryCount[] = [...counts.values()]
+    .map((c) => ({ kind: c.kind, name: mostCommon(c.names), used: c.used, of: quotes.length, amount: recentMedian(c.amts) }))
+    .sort((a, b) => b.used - a.used || a.name.localeCompare(b.name, "ko"))
+    .slice(0, MEMORY.counts);
+  return { quotes, counts: list, records: records.length };
+}
+
+/** 화면에 보낼 기록만 남긴다: 최근 견적 먼저 200건 */
+export function recentRecords(records: readonly QuoteRecord[], max: number = MEMORY.sendRecords): QuoteRecord[] {
+  return [...records].sort((a, b) => (b.quotedOn ?? "").localeCompare(a.quotedOn ?? "")).slice(0, max);
+}

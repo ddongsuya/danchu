@@ -12,6 +12,9 @@ type Props = {
   note: string;
   onRefresh: () => void;
   onRemove: (id: string | "all") => void;
+  /** AI 기억 쓰기 (0060). null 이면 스위치를 숨긴다 */
+  memory?: boolean | null;
+  onMemory?: (on: boolean) => void;
 };
 
 const SHOW = 5;
@@ -22,7 +25,7 @@ const ymd = (d: string | null) => (d ? d.replace(/-/g, ".") : "날짜 모름");
  * 올린 과거 견적서는 기록(시험 구성·조건·더한 항목)으로만 남고 원본 파일은 남지 않는다.
  * 단추에서 보낸 견적서는 따로 올리지 않아도 함께 센다.
  */
-export function BlueprintHistory({ summary, readOnly, busy, note, onRefresh, onRemove }: Props) {
+export function BlueprintHistory({ summary, readOnly, busy, note, onRefresh, onRemove, memory = null, onMemory }: Props) {
   const [all, setAll] = useState(false);
   const list = all ? summary.upload : summary.upload.slice(0, SHOW);
   const total = summary.upload.length + summary.danchu;
@@ -46,6 +49,16 @@ export function BlueprintHistory({ summary, readOnly, busy, note, onRefresh, onR
         <p><span>단추에서 보낸 견적서</span><strong>{summary.danchu}건</strong></p>
       </div>
       {note && <p className="qbp__histnote" aria-live="polite">{note}</p>}
+
+      {memory !== null && (
+        <div className="qbp__mem">
+          <label className="qbp__sw">
+            <input type="checkbox" role="switch" checked={memory} disabled={readOnly || busy || !onMemory} onChange={() => onMemory?.(!memory)} />
+            <span>AI 기억 쓰기</span>
+          </label>
+          <p className="qed__muted">켜 두면 견적서 시험 카드와 견적 에이전트가 비슷한 지난 견적을 함께 보여 줘요. 우리 기관 견적 기록만 써요. 다른 기관이나 단추 전체 AI 학습에는 쓰지 않아요.</p>
+        </div>
+      )}
 
       {summary.upload.length > 0 && (
         <ul className="qbp__recs" aria-label="올린 과거 견적서 기록">
