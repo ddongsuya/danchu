@@ -220,7 +220,7 @@ describe("배포 대상 조회 오류는 '대상 없음'이 아니다 (#10)", ()
     fx.schema = { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } };
     expect(await readSchemaStatus()).toMatchObject({ ok: false, reason: "error" });
     fx.schema = { data: 60, error: null };
-    expect(await readSchemaStatus()).toEqual({ ok: true, version: 59, required: 59 });
+    expect(await readSchemaStatus()).toEqual({ ok: true, version: 60, required: 60 });
   });
 });
 
@@ -233,7 +233,7 @@ describe("배포 순서 확인 (npm run check:schema)", () => {
   });
   it("판이 모자라면 실패, 맞으면 통과", async () => {
     expect((await checkSchema({ url: "x.supabase.co", key: "k", fetchImpl: fake(200, "21") })).ok).toBe(false);
-    expect(await checkSchema({ url: "x.supabase.co", key: "k", fetchImpl: fake(200, "59") })).toMatchObject({ ok: true, version: 59 });
+    expect(await checkSchema({ url: "x.supabase.co", key: "k", fetchImpl: fake(200, "60") })).toMatchObject({ ok: true, version: 60 });
   });
   it("환경변수가 없으면 실패하고, 주소·키를 출력하지 않는다", async () => {
     const r = await checkSchema({ url: "", key: "" });
