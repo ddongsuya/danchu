@@ -359,6 +359,37 @@ export function withAuto<T extends BpTest>(rules: readonly BpRule[], others: rea
   return out;
 }
 
+/**
+ * 요청서로 견적서를 만들 때, 시험마다 차례로 "기본 포함" 규칙을 넣는다 (웹 편집기에서 시험을 하나씩 넣을 때와 같은 결과).
+ * "다른 시험 추가"는 넣지 않고 칩으로 남는다. 넣은 것을 시험 이름과 함께 돌려준다
+ */
+export function applyAutoRules<T extends BpTest & { title?: string }>(rules: readonly BpRule[], data: { tests: T[] }, newId: () => string = autoId): { test: string; label: string }[] {
+  const applied: { test: string; label: string }[] = [];
+  const done: T[] = [];
+  for (const t of data.tests) {
+    const hits = evaluate(rules, [...done, t]).filter((h) => h.testUid === t.uid && h.mode === "auto" && !h.done && h.action.type !== "test");
+    let out = t;
+    for (const h of hits) {
+      const next = applyToTest(out, h.action, newId);
+      if (next !== out) applied.push({ test: t.title || t.item, label: hitLabel(h.action) });
+      out = next;
+    }
+    done.push(out);
+  }
+  data.tests.splice(0, data.tests.length, ...done);
+  return applied;
+}
+let autoSeq = 0;
+const autoId = () => `r${Date.now().toString(36)}${(++autoSeq).toString(36)}`;
+
+/** 아직 넣지 않은 규칙 칩 (제안 규칙, 그리고 기본 포함이어도 "다른 시험 추가") */
+export function pendingChips<T extends BpTest & { title?: string }>(rules: readonly BpRule[], tests: readonly T[]): { test: string; label: string }[] {
+  const name = new Map(tests.map((t) => [t.uid, t.title || t.item]));
+  return evaluate(rules, tests)
+    .filter((h) => !h.done && (h.mode === "suggest" || h.action.type === "test"))
+    .map((h) => ({ test: name.get(h.testUid) ?? "", label: hitLabel(h.action) }));
+}
+
 /** 규칙 화면의 고를 거리: 시험 목록에서 쓰는 시험·동물종·경로, 그리고 이미 규칙에 적힌 값 */
 export function bpOptions(rows: { item_key: string; category: string; item: string; available: boolean; species: string[]; routes: string[] }[], rules: BpRule[] = []): { items: { key: string; category: string; item: string }[]; species: string[]; routes: string[] } {
   const items = new Map<string, { key: string; category: string; item: string }>();

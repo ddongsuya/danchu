@@ -2,6 +2,8 @@
  * 견적서 생성 툴 저장 계층 (0036). 모든 쿼리는 service role 로, 기관 id 는 호출부가 세션에서 넘긴다.
  */
 import { getSupabaseAdmin } from "./supabase";
+import { applyAutoRules, type BpRule } from "./blueprint";
+import { listRules } from "./blueprint-db";
 import { loadCatalog } from "./catalog-db";
 import { pickVariant, prefillRow, rowKey, PRICE_CHECK_ROUTE, PRICE_CHECK_SPECIES, type CatalogRow } from "./catalog";
 import { todaySeoul } from "./format";
@@ -290,16 +292,21 @@ export async function createDocFromCatalog(orgId: string, orgName: string, userI
 export type RequestInput = { inviteId: string; rfqNo: string; substance: string; rows: QuoteLineDef[]; payload: Values };
 
 /** 단추 요청으로 새 견적서: 요청의 시험 행마다 가장 가까운 카탈로그 조합을 고른다 (회신 초안과 같은 규칙). 이미 있으면 그것을 연다 */
-export async function createDocFromRequest(orgId: string, orgName: string, userId: string | null, a: RequestInput): Promise<{ id?: string; created?: boolean; error?: string }> {
+export async function createDocFromRequest(orgId: string, orgName: string, userId: string | null, a: RequestInput): Promise<{ id?: string; created?: boolean; error?: string; applied?: AppliedRule[] }> {
   const sb = getSupabaseAdmin();
   if (!sb) return { error: "저장소 미설정" };
-  // 같은 요청으로 만든 견적서가 있으면 그것을 연다 (두 번 눌러 두 부가 생기지 않게)
+  // 같은 요청으로 만든 견적서가 있으면 그것을 연다 (두 번 눌러 두 부가 생기지 않게). 담당자가 고친 것을 덮지 않게 규칙을 다시 넣지 않는다
   const had = await docForInvite(orgId, a.inviteId);
   if (had) return { id: had.id, created: false };
-  const { data } = await requestData(orgId, orgName, a);
+  // 견적 설계도의 "기본 포함" 규칙을 웹 편집기에서 시험을 넣을 때와 같이 넣는다
+  const rules = await listRules(orgId, { onlyOn: true }).catch(() => [] as BpRule[]);
+  const { data, applied } = await requestData(orgId, orgName, a, rules);
   const r = await insertDoc(orgId, userId, { client: `단추 요청 ${a.rfqNo}`, substance: a.substance, inviteId: a.inviteId, rfqNo: a.rfqNo, data });
-  return r.id ? { id: r.id, created: true } : r;
+  return r.id ? { id: r.id, created: true, applied } : r;
 }
+
+/** 견적서를 만들 때 넣은 "기본 포함" 규칙 하나 (시험 이름, 한 일) */
+export type AppliedRule = { test: string; label: string };
 
 /**
  * 견적서를 만들기 전, 이 요청으로 만들 시험 (저장하지 않는다. 견적서 만들기와 같은 규칙).
@@ -323,7 +330,7 @@ export async function docForInvite(orgId: string, inviteId: string): Promise<{ i
  * 요청 행마다 카탈로그 조합을 골라 견적서 시험을 만든다 (저장하지 않는다). 맞는 조합이 없거나 수행하지 않는 행은 빠진다.
  * checks: 회신 초안과 같은 규칙으로 본, 요청 조건이 기관 표준과 다른 칸 (행 번호별)
  */
-async function requestData(orgId: string, orgName: string, a: RequestInput): Promise<{ data: DocData; checks: Map<number, string[]> }> {
+async function requestData(orgId: string, orgName: string, a: RequestInput, rules: readonly BpRule[] = []): Promise<{ data: DocData; checks: Map<number, string[]>; applied: AppliedRule[] }> {
   const rowsP = loadCatalog(orgId);
   const [rows, rates, style] = await Promise.all([rowsP, loadQuoteRates(orgId, rowsP), loadStyle(orgId, orgName)]);
   const byKey = new Map<string, CatalogRow[]>();
@@ -349,8 +356,9 @@ async function requestData(orgId: string, orgName: string, a: RequestInput): Pro
       checks.set(line.seq, ck);
     }
   }
+  const applied = rules.length ? applyAutoRules(rules, data) : [];
   await attachPrices(orgId, data);
-  return { data, checks };
+  return { data, checks, applied };
 }
 
 /**
