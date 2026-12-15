@@ -13,6 +13,7 @@ const fx = vi.hoisted(() => ({
   saveChanged: false,
   draftStatus: "draft" as "draft" | "submitted",
   puts: [] as Record<string, unknown>[],
+  reqTests: [] as unknown[] | "not_joined" | null,
 }));
 
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: () => null }));
@@ -27,6 +28,7 @@ vi.mock("@/lib/agent-act", async (orig) => ({
 vi.mock("@/lib/quote-doc-db", async (orig) => ({
   ...(await orig<object>()),
   docForInvite: async () => (fx.doc ? { id: "d1", docNo: "Q-1" } : null),
+  requestTestsFor: async () => fx.reqTests,
   loadDoc: async () => (fx.doc ? structuredClone(fx.doc) : null),
   saveDoc: async (_o: string, _id: string, raw: Record<string, unknown>, opts: Record<string, unknown>) => (fx.saved.push({ raw, opts }), fx.saveChanged ? { ok: false, changed: true } : { ok: true, updatedAt: "v2" }),
 }));
@@ -79,14 +81,25 @@ describe("우리 기관 지난 견적 보기 (quote_memory)", () => {
     expect(catalogFor(cro).find((a) => a.name === "quote_memory")).toMatchObject({ scope: "rfq", level: "read", tool: true });
     expect(findAction("cro", "quote_memory")?.feature).toBe("quote_tool");
   });
-  it("견적서가 없으면 doc_missing", async () => {
+  it("견적서가 없으면 요청서의 시험으로 찾는다 (from=request)", async () => {
     fx.doc = null;
-    expect((await runAgentAction(cro, REQ, "quote_memory", NO, {})).body).toEqual({ error: "doc_missing" });
+    fx.reqTests = [];
+    expect(await runAgentAction(cro, REQ, "quote_memory", NO, {})).toMatchObject({ status: 200, body: { on: false, from: "request" } });
+  });
+  it("견적서가 없고 참여 전이면 not_joined", async () => {
+    fx.doc = null;
+    fx.reqTests = "not_joined";
+    expect(await runAgentAction(cro, REQ, "quote_memory", NO, {})).toMatchObject({ status: 409, body: { error: "not_joined" } });
+  });
+  it("견적서도 요청도 없으면 404", async () => {
+    fx.doc = null;
+    fx.reqTests = null;
+    expect((await runAgentAction(cro, REQ, "quote_memory", NO, {})).status).toBe(404);
   });
   it("기관 기억을 쓸 수 없으면 on=false 만 돌려준다 (기록을 읽지 않는다)", async () => {
     const r = await runAgentAction(cro, REQ, "quote_memory", NO, {});
-    expect(r).toMatchObject({ status: 200, body: { on: false } });
-    expect(Object.keys(r.body)).toEqual(["on"]);
+    expect(r).toMatchObject({ status: 200, body: { on: false, from: "doc" } });
+    expect(Object.keys(r.body).sort()).toEqual(["from", "on"]);
   });
 });
 

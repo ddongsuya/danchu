@@ -301,6 +301,16 @@ export async function createDocFromRequest(orgId: string, orgName: string, userI
   return r.id ? { id: r.id, created: true } : r;
 }
 
+/**
+ * 견적서를 만들기 전, 이 요청으로 만들 시험 (저장하지 않는다. 견적서 만들기와 같은 규칙).
+ * 에이전트가 지난 견적을 찾을 때 쓴다. 참여 전이면 not_joined
+ */
+export async function requestTestsFor(orgId: string, orgName: string, inviteId: string): Promise<DocTest[] | "not_joined" | null> {
+  const a = await requestInputFor(orgId, inviteId);
+  if (!a || a === "not_joined") return a;
+  return (await requestData(orgId, orgName, a)).data.tests;
+}
+
 /** 이 초대로 만든 견적서 (가장 먼저 만든 것) */
 export async function docForInvite(orgId: string, inviteId: string): Promise<{ id: string; docNo: string } | null> {
   const sb = getSupabaseAdmin();
