@@ -34,9 +34,11 @@ import { submittedDoc } from "./quote-doc-db";
 import { getSupabaseAdmin } from "./supabase";
 import { featureError } from "./plan-usage";
 import { awardForOrgByRfq, draftForAward, draftSentAt, sendDraft } from "./contract-draft-db";
+import { listRules } from "./blueprint-db";
+import { pendingChips } from "./blueprint";
 import { createDocFromRequest, docForInvite, findDocs, loadDoc, priceRequest, requestInputFor, requestTestsFor, saveDoc, type RequestInput } from "./quote-doc-db";
 import { memoryFor } from "./quote-records-db";
-import { applyDocEdits, applyReplyFields, docView, parseDocEdits, replyFromDoc, setManualAmount, submitFromDoc, submitPreview, type EditError } from "./agent-quote-doc";
+import { applyDocEdits, applyReplyFields, docView, draftSummary, parseDocEdits, replyFromDoc, setManualAmount, submitFromDoc, submitPreview, type EditError } from "./agent-quote-doc";
 import { loadQuote } from "./quote-load";
 import { RETENTION } from "./retention";
 import { ACT_KINDS, CONTACT_ROLES, EVENT_KINDS, EVENT_MODES, TASK_CATS } from "./crm-shape";
@@ -572,7 +574,7 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
   },
   {
     name: "quote_doc", role: "cro", scope: "rfq", level: "auto", area: "quote", label: "견적서 만들기", feature: "quote_tool",
-    description: "이 요청으로 견적서 툴 견적서를 만든다(이미 있으면 그것). 의뢰자에게 보이지 않는다.",
+    description: "이 요청으로 견적서 툴 견적서 초안을 만든다(이미 있으면 그것을 열고 고치지 않는다). 새로 만들 때 견적 설계도의 기본 포함 규칙을 넣는다. 의뢰자에게 보이지 않는다. draft 에 시험 수, 단추가 계산한 합계, 금액을 넣어야 할 줄, 이번에 넣은 규칙(applied, 이미 있던 견적서면 null), 아직 넣지 않은 규칙 칩(chips)을 돌려준다. 칩을 넣을지는 담당자가 정한다.",
     input: obj({}),
     run: async (c) => {
       const got = await requestFor(c);
@@ -580,7 +582,10 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
       const r = await createDocFromRequest(c.s.org!.id, c.s.org!.name, c.s.userId, got.input);
       if (!r.id) return { status: 500, body: { error: "unavailable" } };
       const doc = await docForInvite(c.s.org!.id, got.input.inviteId);
-      return { status: 200, body: { ok: true, docId: r.id, docNo: doc?.docNo ?? null, created: !!r.created, path: `/cro/docs/${r.id}/fill` } };
+      const full = await loadDoc(c.s.org!.id, r.id);
+      const rules = await listRules(c.s.org!.id, { onlyOn: true }).catch(() => []);
+      const draft = full ? draftSummary(docView(full.head, full.data), pendingChips(rules, full.data.tests), r.created ? r.applied ?? [] : null) : null;
+      return { status: 200, body: { ok: true, docId: r.id, docNo: doc?.docNo ?? null, created: !!r.created, path: `/cro/docs/${r.id}/fill`, draft } };
     },
   },
   {
@@ -1033,7 +1038,7 @@ export function catalogFor(s: Pick<AgentSession, "role" | "org">): { name: strin
 }
 
 /** 등록부 판. 액션을 더하거나 모양을 바꾸면 올린다(에이전트가 목록을 다시 읽는다) */
-export const CATALOG_VERSION = "2026-12-15.1";
+export const CATALOG_VERSION = "2026-12-15.2";
 
 /* ── 실행과 기록 ── */
 

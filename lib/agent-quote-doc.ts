@@ -77,6 +77,22 @@ export function docView(head: DocHead, data: DocData): DocView {
   };
 }
 
+/** 견적서 초안 요약 (에이전트 앱 결과 카드). 금액은 단추가 계산한 값만 */
+export type DraftSummary = {
+  tests: number;
+  grand: number;
+  /** 금액을 넣어야 하는 줄 (시험 목록·단가표에 금액이 없다) */
+  manualNeeded: string[];
+  /** 이번에 넣은 "기본 포함" 규칙. 이미 있던 견적서를 열었으면 null (다시 넣지 않았다) */
+  applied: { test: string; label: string }[] | null;
+  /** 아직 넣지 않은 규칙 칩 (담당자가 고른다) */
+  chips: { test: string; label: string }[];
+};
+
+export function draftSummary(v: DocView, chips: { test: string; label: string }[], applied: { test: string; label: string }[] | null): DraftSummary {
+  return { tests: v.tests.length, grand: v.totals.grand, manualNeeded: v.manualNeeded, applied, chips: chips.slice(0, 10) };
+}
+
 /* ── 설계 고치기 ── */
 
 export type TestEdit = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acceptDraft, applyToTest, bpOptions, cleanRule, evidenceLabel, describeRule, evaluate, hitLabel, matches, testWeeks, withAuto, type BpRule, type BpTest } from "@/lib/blueprint";
+import { acceptDraft, applyToTest, bpOptions, cleanRule, evidenceLabel, describeRule, evaluate, hitLabel, matches, applyAutoRules, pendingChips, testWeeks, withAuto, type BpRule, type BpTest } from "@/lib/blueprint";
 import { EXAMPLE_RULES } from "@/lib/blueprint-examples";
 import { SAMPLE_DRAFTS, SAMPLE_FILES } from "@/lib/blueprint-import-sample";
 
@@ -178,6 +178,32 @@ describe("견적서 편집기 칩과 기본 포함", () => {
     expect(beagle.groups.some((g) => g.rm > 0)).toBe(true);
     const left = evaluate(EXAMPLE_RULES, [beagle]).filter((h) => !h.done).map((h) => h.ruleId).sort();
     expect(left).toEqual(["ex-drf", "ex-tk"]);
+  });
+  it("요청서로 만든 초안: 시험마다 차례로 기본 포함 규칙을 넣고, 편집기에서 하나씩 넣은 것과 같다", () => {
+    const a = t(R13, { species: "비글", route: "정맥(IV)" }), b = t(AMES, {}, 0);
+    const data = { tests: [a, b] };
+    const applied = applyAutoRules(EXAMPLE_RULES, data, id);
+    const one = withAuto(EXAMPLE_RULES, [], a, id);
+    expect(data.tests[0].evals.filter((e) => e.on).map((e) => e.name)).toEqual(one.evals.filter((e) => e.on).map((e) => e.name));
+    expect(data.tests[0].groups.some((g) => g.rm > 0)).toBe(true);
+    expect(applied.length).toBeGreaterThan(0);
+    expect(applied.every((x) => x.test === "반복투여 13주")).toBe(true);
+    expect(applied.map((x) => x.label)).toContain("심전도 추가");
+  });
+  it("초안: 다른 시험 추가와 제안 규칙은 넣지 않고 칩으로 남긴다", () => {
+    const data = { tests: [t(R13, { species: "비글", route: "정맥(IV)" })] };
+    const applied = applyAutoRules(EXAMPLE_RULES, data, id);
+    expect(applied.map((x) => x.label).some((l) => l.includes("TK"))).toBe(false);
+    expect(data.tests).toHaveLength(1);
+    const chips = pendingChips(EXAMPLE_RULES, data.tests).map((c) => c.label);
+    expect(chips.some((l) => l.includes("TK"))).toBe(true);
+    expect(chips.some((l) => l.includes("앞에 추가"))).toBe(true);
+  });
+  it("초안: 규칙이 없으면 아무것도 바꾸지 않는다", () => {
+    const a = t(R4);
+    const data = { tests: [a] };
+    expect(applyAutoRules([], data, id)).toEqual([]);
+    expect(data.tests[0]).toBe(a);
   });
   it("다른 시험에 걸린 규칙은 새 시험에 대입하지 않는다", () => {
     const ames = t(AMES, {}, 0), ca = t(CA, {}, 0);

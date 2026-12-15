@@ -14,6 +14,7 @@ const fx = vi.hoisted(() => ({
   draftStatus: "draft" as "draft" | "submitted",
   puts: [] as Record<string, unknown>[],
   reqTests: [] as unknown[] | "not_joined" | null,
+  created: null as null | { id: string; created: boolean; applied?: { test: string; label: string }[] },
 }));
 
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: () => null }));
@@ -29,6 +30,8 @@ vi.mock("@/lib/quote-doc-db", async (orig) => ({
   ...(await orig<object>()),
   docForInvite: async () => (fx.doc ? { id: "d1", docNo: "Q-1" } : null),
   requestTestsFor: async () => fx.reqTests,
+  requestInputFor: async () => ({ inviteId: "inv1", rfqNo: "DC-2026-0003", substance: "", rows: [], payload: {} }),
+  createDocFromRequest: async () => fx.created,
   loadDoc: async () => (fx.doc ? structuredClone(fx.doc) : null),
   saveDoc: async (_o: string, _id: string, raw: Record<string, unknown>, opts: Record<string, unknown>) => (fx.saved.push({ raw, opts }), fx.saveChanged ? { ok: false, changed: true } : { ok: true, updatedAt: "v2" }),
 }));
@@ -73,6 +76,22 @@ describe("견적서 도구 목록", () => {
   it("견적서 도구는 견적서 툴 요금제 기능, 회신 칸 고치기는 요금제와 상관없다", () => {
     for (const n of ["quote_doc_get", "quote_doc_edit", "quote_doc_set_amount", "quote_doc_preview", "quote_submit_preview", "quote_from_doc"]) expect(findAction("cro", n)?.feature, n).toBe("quote_tool");
     expect(findAction("cro", "quote_reply_fields")?.feature).toBeUndefined();
+  });
+});
+
+describe("견적서 초안 만들기 (quote_doc)", () => {
+  it("새로 만들면 넣은 기본 포함 규칙과 단추 계산 요약을 돌려준다", async () => {
+    fx.created = { id: "d1", created: true, applied: [{ test: "반복투여 4주", label: "TK 병행 추가" }] };
+    const r = await runAgentAction(cro, REQ, "quote_doc", NO, {});
+    expect(r.status).toBe(200);
+    const d = (r.body as { draft: Record<string, unknown> }).draft;
+    expect(d).toMatchObject({ tests: 2, applied: [{ test: "반복투여 4주", label: "TK 병행 추가" }], manualNeeded: ["특수 분석"], chips: [] });
+    expect(typeof d.grand).toBe("number");
+  });
+  it("이미 있던 견적서를 열면 규칙을 다시 넣지 않았다고 표시한다 (applied=null)", async () => {
+    fx.created = { id: "d1", created: false };
+    const r = await runAgentAction(cro, REQ, "quote_doc", NO, {});
+    expect(r).toMatchObject({ status: 200, body: { created: false, draft: { applied: null } } });
   });
 });
 
