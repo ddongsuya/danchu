@@ -99,7 +99,7 @@ function LabIndex({ marks }: { marks: Record<string, Mark> }) {
       <header className="ph">
         <div>
           <h1>견적서 테스트 모드</h1>
-          <p>상황을 고르면 그 상황의 예시 데이터로 견적서 화면이 열려요. 직접 눌러 보고, 이렇게 나와야 맞아요와 같은지 표시해 주세요.</p>
+          <p>상황을 고르면 그 상황의 예시 데이터로 견적서 화면이 열려요. 직접 눌러 보고, 적힌 결과와 같은지 표시해 주세요.</p>
         </div>
       </header>
       <div className="ql-tiles">

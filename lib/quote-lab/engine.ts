@@ -268,6 +268,25 @@ export function unitLabel(u: number): string {
   return `${fmt(u)}원`;
 }
 
+
+/* 조사: 앞 말의 받침에 맞춰 "로/으로", "예요/이에요"를 붙인다. 영문과 숫자는 읽는 소리로 본다. */
+const DIGIT_TAIL: Record<string, number> = { "0": 21, "1": 8, "2": 0, "3": 16, "4": 0, "5": 0, "6": 1, "7": 8, "8": 8, "9": 0 };
+const LETTER_TAIL: Record<string, number> = { L: 8, M: 16, N: 4, R: 8 };
+function tail(word: string): number {
+  const c = word.trim().replace(/[)\]\s.]+$/, "").slice(-1);
+  const code = c.charCodeAt(0);
+  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28;
+  if (c in DIGIT_TAIL) return DIGIT_TAIL[c];
+  return LETTER_TAIL[c.toUpperCase()] ?? 0;
+}
+export function withRo(word: string): string {
+  const t = tail(word);
+  return `${word}${t === 0 || t === 8 ? "로" : "으로"}`;
+}
+export function withYeyo(word: string): string {
+  return `${word}${tail(word) === 0 ? "예요" : "이에요"}`;
+}
+
 function condText(k: CondKey, v: Cond[CondKey]): string {
   if (v === null) return "없음";
   if (k === "recoveryWeeks") return v === 0 ? "회복군 없음" : `${v}주`;
@@ -299,7 +318,7 @@ export function evaluate(draft: Draft, list: StdTest[], rules: OrgRules): Eval {
       if (l.confirmed.includes(k)) continue;
       checks.push({
         id: `${l.id}:blank:${k}`, kind: "blank", lineId: l.id, key: k, title: `${l.name} · ${COND_LABEL[k]}`,
-        detail: `요청서에 적혀 있지 않아 기관 기준인 ${condText(k, l.cond[k])}(으)로 넣어 두었어요.`,
+        detail: `요청서에 적혀 있지 않아 기관 기준인 ${withRo(condText(k, l.cond[k]))} 넣어 두었어요.`,
       });
     }
   }
@@ -346,7 +365,7 @@ export function keepStandard(d: Draft, id: string, key: AdjKey, list: StdTest[])
   const std = line?.stdId ? list.find((s) => s.id === line.stdId) : null;
   if (!line || !std) return d;
   const k: CondKey = key === "recovery" ? "recoveryWeeks" : "glp";
-  const memo = `${line.name}: 요청하신 ${condText(k, line.cond[k])} 대신 기관 기준 ${condText(k, std.cond[k])}(으)로 견적했어요.`;
+  const memo = `${line.name}: 요청하신 ${condText(k, line.cond[k])} 대신 기관 기준 ${withRo(condText(k, std.cond[k]))} 견적했어요.`;
   const next = mapLine(d, id, (l) => {
     const manual = { ...l.manual };
     delete manual[key];

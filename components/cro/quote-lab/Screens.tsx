@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   CHECK_KIND_LABEL, COND_LABEL, allowOverLimit, applySaves, buildDraft, condLine, confirmBlank, enterPrice, evaluate, fmt, fmtSigned, keepStandard,
-  needsConfirm, quoteNo, setAddToList, setDiscount, setManual, setSaveStd, shownCond,
+  needsConfirm, quoteNo, setAddToList, setDiscount, setManual, setSaveStd, shownCond, withRo, withYeyo,
   type AdjKey, type CheckKind, type Cond, type CondKey, type Draft, type Eval, type LineEval,
 } from "@/lib/quote-lab/engine";
 import { ISSUED, SUPPLIER, TODAY } from "@/lib/quote-lab/sample";
@@ -105,14 +105,14 @@ function items(e: Eval): Item[] {
     if (l.baseFrom !== "std") out.push({ id: `${id}:price`, kind: "price", open: l.base === null, l, detail: detailOf(`${id}:price`) ?? (l.std ? "시험 목록에 금액이 비어 있어 이번 견적서에서 넣었어요." : "시험 목록에 없던 시험이라 이번 견적서에서 금액을 넣었어요.") });
     for (const a of l.adjs.filter((x) => !x.rule)) out.push({ id: `${id}:${a.key}`, kind: "diff", open: a.amount === null, l, key: a.key, detail: detailOf(`${id}:${a.key}`) ?? diffText(l, a.key) });
     for (const k of l.line.keepStd) out.push({ id: `${id}:${k}`, kind: "diff", open: false, l, key: k, detail: diffText(l, k) });
-    for (const k of l.line.blanks) out.push({ id: `${id}:blank:${k}`, kind: "blank", open: !l.line.confirmed.includes(k), l, key: k, detail: detailOf(`${id}:blank:${k}`) ?? `요청서에 적혀 있지 않던 칸이에요. ${condValue(k, l.line.cond[k])}(으)로 확인했어요.` });
+    for (const k of l.line.blanks) out.push({ id: `${id}:blank:${k}`, kind: "blank", open: !l.line.confirmed.includes(k), l, key: k, detail: detailOf(`${id}:blank:${k}`) ?? `요청서에 적혀 있지 않던 칸이에요. ${withRo(condValue(k, l.line.cond[k]))} 확인했어요.` });
   }
   return out;
 }
 
 function diffText(l: LineEval, key: AdjKey) {
   const k: CondKey = key === "recovery" ? "recoveryWeeks" : "glp";
-  return `기관 기준은 ${condValue(k, l.std?.cond[k] ?? null)}, 요청서는 ${condValue(k, l.line.cond[k])}예요.`;
+  return `기관 기준은 ${condValue(k, l.std?.cond[k] ?? null)}, 요청서는 ${withYeyo(condValue(k, l.line.cond[k]))}.`;
 }
 
 const KINDS: CheckKind[] = ["price", "diff", "blank"];
@@ -283,7 +283,7 @@ function BlankFix({ l, k, set, id }: { l: LineEval; k: CondKey; set: (f: (d: Dra
   }
   return (
     <div className="ql-fix">
-      {done ? <p className="ql-muted">{condValue(k, v)}(으)로 확인했어요.</p> : <button type="button" className="b2 bsm" onClick={() => set((d) => confirmBlank(d, id, k, v as never))}>{condValue(k, v)}(으)로 확인</button>}
+      {done ? <p className="ql-muted">{withRo(condValue(k, v))} 확인했어요.</p> : <button type="button" className="b2 bsm" onClick={() => set((d) => confirmBlank(d, id, k, v as never))}>{withRo(condValue(k, v))} 확인</button>}
     </div>
   );
 }
@@ -362,7 +362,7 @@ export function SendView({ sid, sc, e, lab }: { sid: string; sc: Scenario; e: Ev
       <div className="ql-screen">
         <div className="note note--ok ql-sec" role="status">
           <div>
-            <p><b>{last.no}</b>(으)로 {sc.request.client}에 보냈어요.</p>
+            <p>{sc.request.client}에 <b>{last.no}</b> 견적서를 보냈어요.</p>
             <p>{last.saved.length ? `기관 기준에 반영함: ${last.saved.join(", ")}` : "기관 기준은 바뀌지 않았어요. 넣은 금액은 이번 견적에만 쓰였어요."}</p>
           </div>
         </div>

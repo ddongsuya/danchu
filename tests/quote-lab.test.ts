@@ -258,3 +258,18 @@ describe("빈 조건에서 다른 값을 고르면 규칙이 다시 계산된다
     expect(REQ_DAON.tests).toHaveLength(3);
   });
 });
+
+describe("조사", () => {
+  it("앞 말의 받침에 맞춰 로/으로, 예요/이에요를 붙인다", async () => {
+    const { withRo, withYeyo } = await import("@/lib/quote-lab/engine");
+    expect(withRo("GLP")).toBe("GLP로");
+    expect(withRo("Non-GLP")).toBe("Non-GLP로");
+    expect(withRo("4주")).toBe("4주로");
+    expect(withRo("회복군 없음")).toBe("회복군 없음으로");
+    expect(withRo("경구")).toBe("경구로");
+    expect(withRo("정맥")).toBe("정맥으로");
+    expect(withYeyo("4주")).toBe("4주예요");
+    expect(withYeyo("회복군 없음")).toBe("회복군 없음이에요");
+    expect(withYeyo("GLP")).toBe("GLP예요");
+  });
+});
