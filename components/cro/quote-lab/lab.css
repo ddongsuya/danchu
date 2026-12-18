@@ -1,0 +1,136 @@
+/* 견적서 테스트 모드 (app/design-preview/quote-lab). v8 토큰만 쓴다: 강조는 색 대신 점과 굵기, 주의는 테두리 */
+.ql { display: flex; flex-direction: column; gap: 20px; max-width: 920px; }
+.ql-muted { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.ql-gap { margin-top: 8px; }
+.ql h2 { font-size: 16px; font-weight: 650; letter-spacing: -.01em; color: var(--ink); }
+.ql-sec { margin-top: 0; }
+.ql-sec > h2 + * { margin-top: 12px; }
+.ql-screen { display: flex; flex-direction: column; gap: 16px; }
+.ql-screen .ph { margin-bottom: 4px; }
+.ql-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ql-acts--c { justify-content: center; margin-top: 16px; }
+.ql-amt { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; color: var(--ink); }
+.ql-dot { display: inline-block; width: 6px; height: 6px; border-radius: 999px; background: var(--ink); margin-right: 8px; vertical-align: middle; }
+.ql-block { display: block; margin-top: 6px; }
+
+/* 상황 띠 */
+.ql-sit { background: var(--wh); border: 1px solid var(--cline); border-left: 3px solid var(--ink); border-radius: var(--r-lg); padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.ql-sit__top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ql-sit__t { font-size: 15px; color: var(--ink); flex: 1; min-width: 200px; }
+.ql-sit__back { margin-left: auto; }
+.ql-sit__dl { display: grid; gap: 8px; margin: 0; }
+.ql-sit__dl > div { display: grid; grid-template-columns: 132px 1fr; gap: 12px; font-size: 13.5px; line-height: 1.6; }
+.ql-sit__dl dt { color: var(--muted); font-weight: 600; }
+.ql-sit__dl dd { margin: 0; color: var(--body); }
+.ql-sit__mark { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-top: 12px; border-top: 1px solid var(--track); }
+.ql-sit__memo { flex: 1; min-width: 200px; height: 38px; }
+.ql-sit__reset { display: inline-flex; gap: 6px; align-items: center; }
+
+/* 단계 탭 */
+.ql-steps { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--cline); padding-bottom: 10px; }
+.ql-steps__a { padding: 8px 14px; border-radius: 999px; font-size: 14px; color: var(--muted); border: 1px solid transparent; }
+.ql-steps__a[aria-current="page"] { background: var(--wh); color: var(--ink); font-weight: 600; border-color: var(--cline); }
+
+/* 상황 목록 */
+.ql-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.ql-tile { padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+.ql-tile span { font-size: 12.5px; color: var(--muted); }
+.ql-tile b { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink); }
+.ql-tile small { font-size: 14px; color: var(--muted); font-weight: 500; }
+.ql-filter { display: flex; gap: 6px; flex-wrap: wrap; }
+.ql-grp { display: flex; flex-direction: column; gap: 10px; }
+.ql-list { list-style: none; margin: 0; }
+.ql-row { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; padding: 16px 0; align-items: start; }
+.ql-row[data-open="0"] { opacity: .62; }
+.ql-row__id { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink); padding-top: 1px; }
+.ql-row__body b { display: block; font-size: 14.5px; color: var(--ink); }
+.ql-row__body p { margin-top: 4px; font-size: 13px; color: var(--muted); line-height: 1.55; }
+.ql-row__memo { color: var(--body) !important; }
+.ql-row__side { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+
+/* 받은 요청 */
+.ql-req, .ql-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ql-req li { padding: 12px 0; border-bottom: 1px solid var(--track); display: flex; flex-direction: column; gap: 6px; }
+.ql-req li:last-child { border-bottom: 0; }
+.ql-req b { font-size: 14.5px; color: var(--ink); }
+.ql-req__cond { display: flex; flex-wrap: wrap; gap: 6px; }
+.ql-req__cond span { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; background: var(--sf); border: 1px solid var(--cline); color: var(--body); }
+.ql-req__cond span[data-blank="1"] { background: var(--wh); border-style: dashed; color: var(--muted); }
+.ql-flags { display: flex; gap: 6px; margin-top: 10px; }
+.ql-lines li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--track); }
+.ql-lines li > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ql-lines b { font-size: 14.5px; color: var(--ink); }
+.ql-attached { font-size: 12.5px; color: var(--body); }
+.ql-total { display: flex; justify-content: space-between; padding-top: 14px; font-size: 14px; color: var(--muted); }
+.ql-total b { color: var(--ink); font-size: 16px; font-variant-numeric: tabular-nums; }
+
+/* 확인할 곳 */
+.ql-h2 { display: flex; gap: 10px; align-items: baseline; margin-bottom: 10px; }
+.ql-cards { display: grid; gap: 10px; }
+.ql-chk { display: flex !important; flex-direction: column; gap: 10px; }
+.ql-chk[data-open="1"] { box-shadow: inset 0 0 0 1px var(--ink); }
+.ql-chk__h { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.ql-chk__h b { font-size: 14.5px; color: var(--ink); }
+.ql-chk__d { font-size: 13.5px; color: var(--body); line-height: 1.6; }
+.ql-fix { display: flex; flex-direction: column; gap: 10px; }
+.ql-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+.ql-field--row { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.ql-num { width: 220px; max-width: 100%; }
+.ql-num input { width: 100%; font-variant-numeric: tabular-nums; text-align: right; padding-right: 36px; }
+.ql-cb { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--ink); flex-wrap: wrap; }
+.ql-cb input { width: 18px; height: 18px; accent-color: var(--ink); }
+.ql-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.ql-disc { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* 견적서 줄 */
+.ql-tbl { list-style: none; margin: 0; padding: 0; }
+.ql-tbl > li { border-bottom: 1px solid var(--track); padding: 8px 0; }
+.ql-tbl > li:last-child { border-bottom: 0; }
+.ql-tbl__r { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: baseline; padding: 4px 0; font-size: 14px; }
+.ql-tbl__n { color: var(--faint); font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.ql-tbl__name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ql-tbl__name b { color: var(--ink); }
+.ql-tbl__adj { color: var(--body); font-size: 13px; }
+.ql-tbl__adj .ql-tbl__name { flex-direction: row; gap: 4px; }
+.ql-tbl__sub { font-size: 13px; color: var(--muted); border-top: 1px dashed var(--track); }
+.ql-tbl__sub .ql-amt { font-weight: 600; }
+
+/* 계산 순서 */
+.ql-calc { display: flex; flex-direction: column; }
+.ql-calc__r { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--track); align-items: baseline; }
+.ql-calc__r[data-zero="1"] { color: var(--muted); }
+.ql-calc__n { color: var(--faint); font-size: 12.5px; }
+.ql-calc__l { display: flex; flex-direction: column; gap: 2px; }
+.ql-calc__l b { font-size: 14px; font-weight: 600; }
+.ql-calc__l small { font-size: 12.5px; color: var(--muted); }
+.ql-calc__sum { display: flex; justify-content: space-between; padding: 10px 0 0; font-size: 14px; color: var(--body); }
+.ql-calc__sum b { font-variant-numeric: tabular-nums; color: var(--ink); }
+.ql-calc__grand { font-size: 16px; padding-top: 12px; margin-top: 6px; border-top: 1px solid var(--ink); }
+.ql-calc__grand b { font-size: 18px; }
+
+/* 견적서 미리보기 */
+.ql-doc { background: var(--wh); border: 1px solid var(--cline); border-radius: var(--r-lg); padding: 28px; display: flex; flex-direction: column; gap: 18px; }
+.ql-doc[data-client="1"] { border-color: var(--ink); }
+.ql-doc__h { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid var(--ink); padding-bottom: 14px; }
+.ql-doc__h h2 { font-size: 22px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.ql-doc__who { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0; }
+.ql-doc__who dt { font-size: 12px; color: var(--muted); font-weight: 600; }
+.ql-doc__who dd { margin: 4px 0 0; color: var(--ink); font-weight: 600; display: flex; flex-direction: column; gap: 2px; }
+.ql-doc__who small { font-weight: 400; color: var(--muted); font-size: 12.5px; }
+.ql-doc__sum { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--cline); padding-top: 14px; margin-left: auto; width: min(100%, 360px); }
+.ql-doc__sum > div { display: flex; justify-content: space-between; font-size: 14px; color: var(--body); }
+.ql-doc__sum b { font-variant-numeric: tabular-nums; color: var(--ink); }
+.ql-doc__grand { border-top: 1px solid var(--ink); padding-top: 10px; margin-top: 4px; font-size: 16px !important; }
+.ql-doc__grand b { font-size: 18px; }
+.ql-doc__memo { background: var(--sf); border-radius: var(--r-md); padding: 12px 14px; font-size: 13.5px; color: var(--body); display: flex; flex-direction: column; gap: 4px; }
+.ql-confirm { box-shadow: inset 0 0 0 1px var(--ink); display: flex !important; flex-direction: column; gap: 10px; }
+
+@media (max-width: 720px) {
+  .ql-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ql-sit__dl > div { grid-template-columns: 1fr; gap: 2px; }
+  .ql-row { grid-template-columns: 34px 1fr; }
+  .ql-row__side { grid-column: 2; justify-content: flex-start; }
+  .ql-doc { padding: 18px; }
+  .ql-doc__who { grid-template-columns: 1fr; }
+  .ql-acts .b1, .ql-acts .b2 { flex: 1 1 auto; }
+}
