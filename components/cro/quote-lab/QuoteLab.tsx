@@ -35,7 +35,7 @@ function LabSituation({ s, view, mark, setMark }: { s: Situation; view: Screen; 
   const steps: { v: Screen; label: string }[] = [
     { v: "inbox", label: "1. 받은 요청" },
     { v: "check", label: e.checks.length ? `2. 확인할 곳 ${e.checks.length}곳` : "2. 확인할 곳" },
-    { v: "send", label: e.ready || lab.state.done ? "3. 미리보기와 보내기" : "3. 미리보기 (잠김)" },
+    { v: "send", label: e.ready || lab.state.done ? "3. 미리보기와 제출" : "3. 미리보기 (잠김)" },
   ];
   return (
     <div className="ql">

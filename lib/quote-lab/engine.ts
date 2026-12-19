@@ -269,23 +269,6 @@ export function unitLabel(u: number): string {
 }
 
 
-/* 조사: 앞 말의 받침에 맞춰 "로/으로", "예요/이에요"를 붙인다. 영문과 숫자는 읽는 소리로 본다. */
-const DIGIT_TAIL: Record<string, number> = { "0": 21, "1": 8, "2": 0, "3": 16, "4": 0, "5": 0, "6": 1, "7": 8, "8": 8, "9": 0 };
-const LETTER_TAIL: Record<string, number> = { L: 8, M: 16, N: 4, R: 8 };
-function tail(word: string): number {
-  const c = word.trim().replace(/[)\]\s.]+$/, "").slice(-1);
-  const code = c.charCodeAt(0);
-  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28;
-  if (c in DIGIT_TAIL) return DIGIT_TAIL[c];
-  return LETTER_TAIL[c.toUpperCase()] ?? 0;
-}
-export function withRo(word: string): string {
-  const t = tail(word);
-  return `${word}${t === 0 || t === 8 ? "로" : "으로"}`;
-}
-export function withYeyo(word: string): string {
-  return `${word}${tail(word) === 0 ? "예요" : "이에요"}`;
-}
 
 function condText(k: CondKey, v: Cond[CondKey]): string {
   if (v === null) return "없음";
@@ -293,7 +276,7 @@ function condText(k: CondKey, v: Cond[CondKey]): string {
   return String(v);
 }
 
-/** 초안을 계산하고 확인할 곳과 보내기 전에 막히는 이유를 모은다 */
+/** 초안을 계산하고 확인할 곳과 제출 전에 막히는 이유를 모은다 */
 export function evaluate(draft: Draft, list: StdTest[], rules: OrgRules): Eval {
   const lines = draft.lines.map((l) => lineEval(l, list, rules));
   const checks: Check[] = [];
@@ -302,7 +285,7 @@ export function evaluate(draft: Draft, list: StdTest[], rules: OrgRules): Eval {
     if (e.base === null) {
       checks.push({
         id: `${l.id}:price`, kind: "price", lineId: l.id, title: l.name,
-        detail: e.std ? "시험 목록에 있지만 금액이 비어 있어요." : `시험 목록에 없는 시험이에요. 요청서에 적힌 이름 그대로예요.`,
+        detail: e.std ? "시험 목록에 금액 없음" : "시험 목록에 없는 시험 · 요청서 이름 그대로",
       });
     }
     for (const a of e.adjs) {
@@ -311,14 +294,14 @@ export function evaluate(draft: Draft, list: StdTest[], rules: OrgRules): Eval {
       const std = e.std?.cond[k] ?? null;
       checks.push({
         id: `${l.id}:${a.key}`, kind: "diff", lineId: l.id, key: a.key, title: `${l.name} · ${COND_LABEL[k]}`,
-        detail: `기관 기준은 ${condText(k, std)}, 요청서는 ${condText(k, l.cond[k])}예요. 이 차이에 쓸 조정 규칙이 아직 없어요.`,
+        detail: `기관 기준 ${condText(k, std)} · 요청서 ${condText(k, l.cond[k])} · 조정 규칙 없음`,
       });
     }
     for (const k of l.blanks) {
       if (l.confirmed.includes(k)) continue;
       checks.push({
         id: `${l.id}:blank:${k}`, kind: "blank", lineId: l.id, key: k, title: `${l.name} · ${COND_LABEL[k]}`,
-        detail: `요청서에 적혀 있지 않아 기관 기준인 ${withRo(condText(k, l.cond[k]))} 넣어 두었어요.`,
+        detail: `요청서 빈칸 · 기관 기준 ${condText(k, l.cond[k])} 적용`,
       });
     }
   }
@@ -359,13 +342,13 @@ export const setManual = (d: Draft, id: string, key: AdjKey, amount: number | nu
     return { ...l, manual, keepStd: l.keepStd.filter((k) => k !== key) };
   });
 
-/** 규칙이 없는 조정을 기관 기준대로 견적하고 의뢰자 메모를 남긴다 */
+/** 규칙이 없는 조정을 기관 기준대로 견적하고 고객에게 가는 메모를 남긴다 */
 export function keepStandard(d: Draft, id: string, key: AdjKey, list: StdTest[]): Draft {
   const line = d.lines.find((l) => l.id === id);
   const std = line?.stdId ? list.find((s) => s.id === line.stdId) : null;
   if (!line || !std) return d;
   const k: CondKey = key === "recovery" ? "recoveryWeeks" : "glp";
-  const memo = `${line.name}: 요청하신 ${condText(k, line.cond[k])} 대신 기관 기준 ${withRo(condText(k, std.cond[k]))} 견적했어요.`;
+  const memo = `${line.name}: 요청 조건 ${condText(k, line.cond[k])}, 견적 조건 ${condText(k, std.cond[k])} (기관 기준)`;
   const next = mapLine(d, id, (l) => {
     const manual = { ...l.manual };
     delete manual[key];
@@ -382,7 +365,7 @@ export function confirmBlank<K extends CondKey>(d: Draft, id: string, key: K, va
 export const setDiscount = (d: Draft, discount: Discount): Draft => ({ ...d, discount: { kind: discount.kind, value: Math.max(0, Number.isFinite(discount.value) ? discount.value : 0) }, overLimitOk: false });
 export const allowOverLimit = (d: Draft, ok: boolean): Draft => ({ ...d, overLimitOk: ok });
 
-/* ── 보내기와 기준 쌓기 ─────────────────────────────── */
+/* ── 제출과 기준 쌓기 ─────────────────────────────── */
 
 /** 견적번호 Q-YYMM-NNN (기관마다 그 달의 순번). 수정 견적은 -2, -3 */
 export function quoteNo(issuedOn: string, existing: string[]): string {
@@ -392,13 +375,13 @@ export function quoteNo(issuedOn: string, existing: string[]): string {
   return `${prefix}${String(max + 1).padStart(3, "0")}`;
 }
 
-/** 보내기 전에 한 번 더 묻는 것 (할인 한도) */
+/** 제출 전에 한 번 더 묻는 것 (할인 한도) */
 export function needsConfirm(e: Eval, d: Draft): string | null {
-  return e.totals.overLimit && !d.overLimitOk ? "할인이 기관 한도를 넘어요. 이대로 보낼지 한 번 더 확인해 주세요." : null;
+  return e.totals.overLimit && !d.overLimitOk ? "할인이 기관 한도를 넘어요. 이대로 제출할까요?" : null;
 }
 
 /**
- * 보낸 견적서에서 "표준가로 저장"을 고른 금액과 "시험 목록에 더하기"를 고른 시험을 기준에 반영한다 (G1, G2, B3).
+ * 제출한 견적서에서 "표준가로 저장"을 고른 금액과 "시험 목록에 더하기"를 고른 시험을 기준에 반영한다 (G1, G2, B3).
  * 고르지 않은 금액은 이번 견적에만 쓰이고 기준은 그대로다.
  */
 export function applySaves(list: StdTest[], d: Draft): { list: StdTest[]; saved: string[] } {

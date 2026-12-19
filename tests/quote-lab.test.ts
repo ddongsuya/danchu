@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   applySaves, buildDraft, confirmBlank, enterPrice, evaluate, keepStandard, parseDraft, quoteNo, serializeDraft,
@@ -147,7 +149,7 @@ describe("조정", () => {
     expect(e2.checks.filter((c) => c.kind === "diff")).toEqual([]);
     expect(evalOf(e2, "용량결정(DRF) 2주").total).toBe(14_000_000);
     expect(evalOf(e2, "반복투여 4주").total).toBe(35_000_000);
-    expect(d2.memo[0]).toMatch(/반복투여 4주: 요청하신 4주 대신 기관 기준 2주/);
+    expect(d2.memo[0]).toBe("반복투여 4주: 요청 조건 4주, 견적 조건 2주 (기관 기준)");
   });
   it("C6 조정이 겹치면 디자인 변경 뒤에 Non-GLP를 적용한다", () => {
     const { e } = run("barun");
@@ -259,17 +261,34 @@ describe("빈 조건에서 다른 값을 고르면 규칙이 다시 계산된다
   });
 });
 
-describe("조사", () => {
-  it("앞 말의 받침에 맞춰 로/으로, 예요/이에요를 붙인다", async () => {
-    const { withRo, withYeyo } = await import("@/lib/quote-lab/engine");
-    expect(withRo("GLP")).toBe("GLP로");
-    expect(withRo("Non-GLP")).toBe("Non-GLP로");
-    expect(withRo("4주")).toBe("4주로");
-    expect(withRo("회복군 없음")).toBe("회복군 없음으로");
-    expect(withRo("경구")).toBe("경구로");
-    expect(withRo("정맥")).toBe("정맥으로");
-    expect(withYeyo("4주")).toBe("4주예요");
-    expect(withYeyo("회복군 없음")).toBe("회복군 없음이에요");
-    expect(withYeyo("GLP")).toBe("GLP예요");
+/**
+ * UX 라이팅 가이드(docs/ux-writing.md, 2026-11-27) 고정 용어와 7절 "값 뒤에 어미를 기계적으로 붙이지 않는다".
+ * 2026-12-19 주인 지시: "우리 화면에 쓰이는 용어 전부 전수 조사 했엇는데 왜 또 이런 문구를 써?"
+ */
+describe("견적서 테스트 모드 문구가 UX 라이팅 가이드를 따른다", () => {
+  const BANNED: { name: string; re: RegExp }[] = [
+    { name: "받는 곳 (고정 용어: 고객사)", re: /받는 곳/ },
+    { name: "보내는 곳 (고정 용어: 시험기관)", re: /보내는 곳/ },
+    { name: "의뢰처 (고정 용어: 고객)", re: /의뢰처/ },
+    { name: "회신서, 견적 답변 (고정 용어: 견적서)", re: /회신서|견적 답변/ },
+    { name: "수락, 매칭, 낙찰", re: /수락|매칭|낙찰/ },
+    { name: "견적서 보내기 (4절: 제출)", re: /견적서를 보냈|에 보내기|그대로 보내기/ },
+    { name: "(으)로 같은 기계적 조사", re: /\(으\)로|\(이\)에요/ },
+    { name: "값 뒤 어미 (7절)", re: /\$\{[^}]+\}\s*(예요|이에요|으로 |로 넣어|로 확인)/ },
+  ];
+  const FILES = [
+    "components/cro/quote-lab/QuoteLab.tsx",
+    "components/cro/quote-lab/Screens.tsx",
+    "components/cro/quote-lab/LabClient.tsx",
+    "lib/quote-lab/engine.ts",
+    "lib/quote-lab/situations.ts",
+  ];
+  it("금지어와 값 뒤 어미가 없다", () => {
+    const hits = FILES.flatMap((f) =>
+      readFileSync(join(__dirname, "..", f), "utf8").split(/\r?\n/).flatMap((line: string, i: number) =>
+        /^\s*(\/\/|\*|\/\*)/.test(line) ? [] : BANNED.filter((b) => b.re.test(line)).map((b) => `${f}:${i + 1} [${b.name}]`),
+      ),
+    );
+    expect(hits).toEqual([]);
   });
 });
