@@ -149,7 +149,7 @@ function Chip({ label, value, opts, base, q, k }: { label: string; value: string
   );
 }
 
-export function RequestsBoard({ items, awards, query, paths, companyOf, today, base = "/cro/requests", attach, drafts = {}, quota }: { items: PipeItem[]; awards: AwardLite[]; query: BoardQuery; paths: CroPaths; companyOf: Record<string, string>; today: string; base?: string; /** 초대 id → 첨부 개수 */ attach?: Record<string, number>; /** 초대 id → 견적서 초안 상태 */ drafts?: Record<string, DraftState>; /** 무료 요금제 이번 달 견적 (시안 c-req-free). 한도가 없는 요금제·시범 운영 중에는 없음 */ quota?: { used: number; limit: number } }) {
+export function RequestsBoard({ items, awards, query, paths, companyOf, today, base = "/cro/requests", attach, drafts = {}, direct, quota }: { /** 견적서 직접 만들기 */ direct?: string; items: PipeItem[]; awards: AwardLite[]; query: BoardQuery; paths: CroPaths; companyOf: Record<string, string>; today: string; base?: string; /** 초대 id → 첨부 개수 */ attach?: Record<string, number>; /** 초대 id → 견적서 초안 상태 */ drafts?: Record<string, DraftState>; /** 무료 요금제 이번 달 견적 (시안 c-req-free). 한도가 없는 요금제·시범 운영 중에는 없음 */ quota?: { used: number; limit: number } }) {
   const counts: Record<Tab, number> = { all: items.length, new: 0, draft: 0, sent: 0, won: 0 };
   for (const x of items) if (x.tab !== "other") counts[x.tab]++;
   const tabs = TABS.filter((t) => t !== "won" || counts.won > 0 || query.tab === "won");
@@ -178,6 +178,7 @@ export function RequestsBoard({ items, awards, query, paths, companyOf, today, b
           <MagnifyingGlass size={16} aria-hidden="true" />
           <input name="q" defaultValue={query.q} placeholder="요청 번호·시험 이름" aria-label="요청 번호·시험 이름 검색" />
         </form>
+        {direct && <Link className="b2 bsm bd-direct" href={direct}>견적서 직접 만들기</Link>}
       </div>
 
       {query.tab === "won" ? (

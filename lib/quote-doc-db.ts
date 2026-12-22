@@ -19,7 +19,7 @@ import { toxBookRates } from "./tox-price";
 import { snapFor } from "./pd-quote";
 import { featureError } from "./plan-usage";
 import { attachLines } from "./companions";
-import { followGlp, openChecks, withTodos } from "./quote-checks";
+import { directTest, followGlp, openChecks, withTodos, type Common } from "./quote-checks";
 import { mergeRound2 } from "./quote-round2";
 import { rfqViewOf } from "./quote-load";
 import { cleanRules, isEmptyRules } from "./quote-rules";
@@ -232,7 +232,7 @@ export async function reviseDoc(orgId: string, id: string, userId: string | null
 }
 
 /** 새 견적서 번호를 잡아 만든다. 같은 번호가 동시에 잡히면 다음 번호로 다시 */
-async function insertDoc(orgId: string, userId: string | null, fields: { client: string; substance: string; inviteId?: string | null; rfqNo?: string | null; data: DocData }): Promise<{ id?: string; error?: string }> {
+async function insertDoc(orgId: string, userId: string | null, fields: { client: string; substance: string; inviteId?: string | null; rfqNo?: string | null; memo?: string; data: DocData }): Promise<{ id?: string; error?: string }> {
   const sb = getSupabaseAdmin();
   if (!sb) return { error: "저장소 미설정" };
   const today = todaySeoul();
@@ -248,7 +248,7 @@ async function insertDoc(orgId: string, userId: string | null, fields: { client:
     const docNo = nextDocNo(today, existing);
     const { data, error } = await sb.from("cro_quote_docs").insert({
       org_id: orgId, doc_no: docNo, title: docTitle(fields.data), client: fields.client.slice(0, 200), substance: fields.substance.slice(0, 200),
-      issued_on: today, valid_until: addDays(today, 30), invite_id: fields.inviteId ?? null, rfq_no: fields.rfqNo ?? null,
+      issued_on: today, valid_until: addDays(today, 30), invite_id: fields.inviteId ?? null, rfq_no: fields.rfqNo ?? null, ...(fields.memo ? { memo: fields.memo } : {}),
       data: fields.data as unknown as Record<string, unknown>, supply: t.supply, created_by: userId,
     }).select("id").single();
     if (!error && data) return { id: data.id };
@@ -278,22 +278,17 @@ function emptyData(style: QuoteStyle): DocData {
 }
 
 /** 카탈로그 조합으로 새 견적서 */
-export async function createDocFromCatalog(orgId: string, orgName: string, userId: string | null, catalogIds: string[], client: string, substance: string, manual: string[] = [], kind: Kind = "tox"): Promise<{ id?: string; error?: string }> {
-  const rowsP = loadCatalog(orgId);
-  const [rows, rates, style] = await Promise.all([rowsP, loadQuoteRates(orgId, rowsP), loadStyle(orgId, orgName)]);
+export async function createDocFromCatalog(orgId: string, orgName: string, userId: string | null, a: { catalogIds: string[]; manual: string[]; kind: Kind; client: string; substance: string; memo: string; common: Common }): Promise<{ id?: string; error?: string }> {
+  const [rows, rates, style] = await loadBase(orgId, orgName);
   const byId = new Map(rows.map((r) => [r.id, r]));
   const data = emptyData(style);
-  for (const id of catalogIds.slice(0, 30)) {
+  for (const id of a.catalogIds.slice(0, 30)) {
     const c = byId.get(id);
-    if (!c) continue;
-    const t = testFromCatalog(c, rates.get(c.item_key) ?? []);
-    // 반복투여는 회복시험·TK를 붙일지 확인할 곳에서 묻는다 (기관이 따로 관리하는 표준, lib/companions)
-    const todos = withTodos(t, c, {}, []).todos?.filter((x) => ["recovery", "tk"].includes(x.key));
-    data.tests.push(todos?.length ? { ...t, todos } : t);
+    if (c) data.tests.push(directTest(c, rates.get(c.item_key) ?? [], a.common));
   }
-  for (const name of manual) data.tests.push(blankTest(name, kind));
+  for (const name of a.manual) data.tests.push(blankTest(name, a.kind));
   await attachPrices(orgId, data);
-  return insertDoc(orgId, userId, { client, substance, data });
+  return insertDoc(orgId, userId, { client: a.client, substance: a.substance, memo: a.memo, data });
 }
 
 export type RequestInput = { inviteId: string; rfqNo: string; substance: string; rows: QuoteLineDef[]; payload: Values };

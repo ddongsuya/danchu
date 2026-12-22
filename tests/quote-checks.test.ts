@@ -4,6 +4,7 @@ import { catalogItems, itemKey, newVariant, type CatalogRow } from "@/lib/catalo
 import {
   addParts, blockers, docChecks, dropTest, enterPrice, openChecks, priceMissing, settleAmount, settleBlank, settleStandard, swapRecovery, withTodos,
 } from "@/lib/quote-checks";
+import { directTest } from "@/lib/quote-checks";
 import type { Cat } from "@/lib/rfq-schema";
 import { cleanDocData, DEFAULT_VISIBLE, docMatchesQuote, docTotals, EMPTY_TERMS, priceOf, replyLines, testFromCatalog, testLines, type DocData, type DocTest } from "@/lib/quote-doc";
 
@@ -148,5 +149,25 @@ describe("확인할 곳", () => {
     expect(d.tests.map((t) => t.partOf ?? t.uid)).toEqual(["h", "h", "z"]);
     expect(dropTest(d.tests, "h").map((t) => t.uid)).toEqual(["z"]);
     expect(docChecks(d).filter((c) => c.kind === "price")).toEqual([]);
+  });
+});
+
+describe("견적서 직접 만들기의 공통 조건", () => {
+  const rat: CatalogRow = { ...host, species: ["SD 랫드", "비글"], route: "경구(PO)", routes: ["경구(PO)", "정맥(IV)"], glp: "GLP", std_price: 30, cond_prices: [{ species: "비글", price: 90 }] };
+  const open = (t: DocTest) => docChecks(docOf([t])).filter((c) => !c.done).map((c) => `${c.kind}:${c.label}`);
+  it("비운 조건은 기관 기준으로 넣고 확인할 곳에 남긴다", () => {
+    const t = directTest(rat, [], { species: "", route: "", glp: "" });
+    expect(t.std.price).toBe(30);
+    expect(open(t)).toEqual(expect.arrayContaining(["blank:동물종", "blank:투여 경로", "blank:GLP 여부", "blank:회복시험"]));
+  });
+  it("기관이 하는 동물종이면 그 표준가로 바꾸고 다시 묻지 않는다", () => {
+    const t = directTest(rat, [], { species: "비글", route: "경구(PO)", glp: "GLP" });
+    expect([t.cond.species, t.std.price]).toEqual(["비글", 90]);
+    expect(open(t).filter((x) => /동물종|경로|GLP/.test(x))).toEqual([]);
+  });
+  it("기관이 하지 않는 동물종은 기준과 다른 조건으로 남긴다", () => {
+    const t = directTest(rat, [], { species: "미니피그", route: "", glp: "GLP" });
+    expect(t.cond.species).toBe("SD 랫드");
+    expect(open(t)).toContain("diff:동물종");
   });
 });

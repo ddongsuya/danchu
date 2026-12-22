@@ -23,12 +23,11 @@ const NAV: NavItem[] = [
 
 /**
  * 견적서 질문 화면 검토용 (로그인 없이, 저장 안 됨). Vercel 미리보기 배포에서만 열린다.
- * ?step=kind|client|tests|price|change|detail|terms|review, ?new=1 이면 새 견적서, ?kind=pd|pk|other 면 그 갈래의 받은 요청 견적서,
  * ?view=edit 면 같은 견적서를 직접 편집 화면으로, ?rules=1 이면 계산 규칙을 켠 견적서 (자동 저장은 실패로 표시된다)
  * ?lock=sent 면 보낸 판(잠김), ?lock=1 이면 제출한 회신의 판, ?rev=1 이면 Rev.1 수정본과 이전 판 비교
  * ?bp=1 이면 예시 설계도 규칙을 켠 견적서 (시험 카드의 제안 칩과 비슷한 지난 견적 칸)
  */
-export default async function QuoteFillPreview({ searchParams }: { searchParams: Promise<{ step?: string; new?: string; kind?: string; view?: string; lock?: string; rules?: string; rev?: string; bp?: string }> }) {
+export default async function QuoteFillPreview({ searchParams }: { searchParams: Promise<{ step?: string; kind?: string; view?: string; lock?: string; rules?: string; rev?: string; bp?: string }> }) {
   const enabled = process.env.VERCEL_ENV === "preview" || (process.env.VERCEL_ENV !== "production" && process.env.DANCHU_DESIGN_PREVIEW === "1");
   if (!enabled) notFound();
   const sp = await searchParams;
@@ -52,7 +51,7 @@ export default async function QuoteFillPreview({ searchParams }: { searchParams:
   return (
     <AppState>
       <Shell session={session} nav={NAV}>
-        {sp.view === "edit" ? <DocEditor head={{ ...head, id: "preview", rfqNo: kind ? "DC-2026-0201" : null, ...(revd ? { rev: 1, revNote: "첫 시험 단가를 조정하고 할인을 넣음" } : {}) }} initial={revd ? { ...data, discount: data.discount || 1000000 } : data} style={style} catalog={rows} rates={rates} replyHref={null} lock={lockKind} revs={revs} prev={prevData ? { rev: 0, data: prevData } : null} blueprint={blueprint} memory={memory} /> : <QuoteFill head={sp.new ? null : kind ? { ...head, rfqNo: "DC-2026-0201" } : head} initial={sp.new ? null : data} style={style} catalog={rows} rates={rates} replyHref={null} start={sp.step} />}
+        {sp.view === "edit" ? <DocEditor head={{ ...head, id: "preview", rfqNo: kind ? "DC-2026-0201" : null, ...(revd ? { rev: 1, revNote: "첫 시험 단가를 조정하고 할인을 넣음" } : {}) }} initial={revd ? { ...data, discount: data.discount || 1000000 } : data} style={style} catalog={rows} rates={rates} replyHref={null} lock={lockKind} revs={revs} prev={prevData ? { rev: 0, data: prevData } : null} blueprint={blueprint} memory={memory} /> : <QuoteFill head={kind ? { ...head, rfqNo: "DC-2026-0201" } : head} initial={data} style={style} catalog={rows} rates={rates} replyHref={null} start={sp.step} />}
       </Shell>
     </AppState>
   );

@@ -131,6 +131,7 @@
   .bd-hd { padding-top: 4px; min-height: 0; }
   .bd-hd h1 { font-size: 18px; width: 100%; }
   .bd-search { display: none; }
+  .bd-direct { width: 100%; justify-content: center; }
   .bd-flt { padding-top: 10px; }
   .bd-split, .bd-split--won { display: block; border-top: 0; }
   .bd-split:not(.bd-split--won) > .bd-r { display: none; }

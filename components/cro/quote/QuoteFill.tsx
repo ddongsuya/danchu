@@ -15,7 +15,6 @@ import {
 } from "@/lib/quote-doc";
 import { dropTest } from "@/lib/quote-checks";
 import type { CatalogRow } from "@/lib/catalog";
-import { kindOfCategory, type Kind } from "@/lib/kind-design";
 import { KINDS } from "@/lib/study-kinds";
 import { Cover, DetailPage, DocPages, QuotePage, pageCount } from "./DocPages";
 import { PdReflect } from "./PdReflect";
@@ -27,58 +26,41 @@ import { KindPriceQ, KindTab, OrigBox, Stepper, kdForCatalog, kindTabs, needsPri
  * 의뢰자 → 시험 → 금액(표준가 없는 시험만) → 바꿀 곳 → 바꾸기(고른 시험마다) → 거래 조건 → 확인.
  * PC는 왼쪽 질문 · 오른쪽 A4 미리보기, 960px 아래는 한 화면에 질문 하나와 아래 고정 버튼.
  * 저장은 문서 편집 화면과 같은 PUT /api/cro/docs/[id] (800ms 뒤 자동 저장).
- * head 가 없으면 아직 만들지 않은 새 견적서: 시험까지 고른 뒤 만들고 이 화면으로 다시 온다.
  */
 
-type StepId = "kind" | "client" | "tests" | "price" | "change" | "detail" | "terms" | "review";
-const ORDER: StepId[] = ["kind", "client", "tests", "price", "change", "detail", "terms", "review"];
-const BAR: Record<StepId, number> = { kind: 1, client: 1, tests: 2, price: 3, change: 4, detail: 4, terms: 5, review: 6 };
-const KIND_ORDER: Kind[] = ["tox", "pd", "pk", "other"];
-/** 갈래 고르기 줄의 설명: 견적서에서 무엇이 달라지는지 */
-const KIND_STRUCT: Record<Kind, string> = {
-  tox: "군 구성 · 회복군 · 동물종별 표준가",
-  pd: "질환 모델 · 군 구성 · 주 단위 일정 · 비용 다섯 칸",
-  pk: "시험 종류 · 채혈 시점 · 검체 · 분석법 · 파라미터",
-  other: "검체 수 × 검체당 단가",
-};
+type StepId = "client" | "tests" | "price" | "change" | "detail" | "terms" | "review";
+const ORDER: StepId[] = ["client", "tests", "price", "change", "detail", "terms", "review"];
+const BAR: Record<StepId, number> = { client: 1, tests: 2, price: 3, change: 4, detail: 4, terms: 5, review: 6 };
 
 const n = (v: number) => v.toLocaleString("ko-KR");
 const digits = (s: string, max = 12) => s.replace(/[^\d]/g, "").slice(0, max);
-const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 
 type Props = {
-  head: DocHead | null;
-  initial: DocData | null;
+  head: DocHead;
+  initial: DocData;
   style: QuoteStyle;
   catalog: CatalogRow[];
   rates: Record<string, Rate[]>;
   replyHref: string | null;
   start?: string;
   readOnly?: boolean;
-  /** 고객사 화면에서 "견적서 만들기"로 왔을 때 (0038): 의뢰자 칸을 채우고 만든 견적서를 그 고객사·담당자에 묶는다 */
-  crm?: { companyId: string | null; contactId: string | null; client: string; dealId?: string | null } | null;
   /** 기관 단가표 (0047). 효력 모델 표준에 사용량 규칙이 있으면 바꾸기 단계가 요청 반영 화면이 된다 */
   book?: { items: PriceItem[]; marginPct: number } | null;
 };
 
-export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHref, start, readOnly = false, crm = null, book = null }: Props) {
+export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHref, start, readOnly = false, book = null }: Props) {
   const router = useRouter();
-  const isNew = !head0;
-  const blankHead: DocHead = { id: "", docNo: "새 견적서", title: "견적서", client: crm?.client ?? "", substance: "", issuedOn: today(), validUntil: null, inviteId: null, rfqNo: null, memo: "", updatedAt: "" };
-  const [head, setHead] = useState<DocHead>(head0 ?? blankHead);
-  const [data, setData] = useState<DocData>(initial ?? { tests: [], visible: { perTest: true, adjust: true, formula: false, guide: true }, discount: 0, terms: style.terms, glp: "", ...(style.rules ? { rules: style.rules } : {}) });
-  const first: StepId = ORDER.includes(start as StepId) ? (start as StepId) : head0?.rfqNo ? "tests" : isNew ? "kind" : "client";
+  const [head, setHead] = useState<DocHead>(head0);
+  const [data, setData] = useState<DocData>(initial);
+  const first: StepId = ORDER.includes(start as StepId) ? (start as StepId) : head0.rfqNo ? "tests" : "client";
   const [step, setStep] = useState<StepId>(first);
-  // 새 견적서는 갈래부터 고른다. 시험 고르기가 그 갈래의 시험만 보여 준다
-  const [kind, setKind] = useState<Kind | null>(() => (initial?.tests[0] ? testKind(initial.tests[0]) : null));
   // ?step=detail 로 바로 열면 첫 시험을, 받은 요청에서 만든 견적서는 원안이 있는 효력·약동학·개별 분석 시험을 바꿀 시험으로 잡는다
-  const [changeIds, setChangeIds] = useState<string[]>(() => (first === "detail" && initial?.tests[0] ? [initial.tests[0].uid] : (initial?.tests ?? []).filter((t) => t.orig && testKind(t) !== "tox").map((t) => t.uid)));
+  const [changeIds, setChangeIds] = useState<string[]>(() => (first === "detail" && initial.tests[0] ? [initial.tests[0].uid] : initial.tests.filter((t) => t.orig && testKind(t) !== "tox").map((t) => t.uid)));
   const [at, setAt] = useState(0);
   const [saveToList, setSaveToList] = useState<Record<string, boolean>>({});
   const [saved, setSaved] = useState<"saved" | "saving" | "failed">("saved");
   // 이 화면에서 마지막으로 저장한 시각 (제목 줄 "저장됨 14:02")
   const [savedAt, setSavedAt] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [peek, setPeek] = useState(false);
   const [pv, setPv] = useState(false);
@@ -121,14 +103,13 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
   }, [saved]);
   // 닫기(X): 저장 중·저장 실패이거나 아직 만들지 않은 새 견적서에 고른 것이 있으면 먼저 묻는다 (시안 c-doc-pd 나가기 확인)
   const confirm = useConfirm();
-  const unsaved = !readOnly && (saved !== "saved" || (!head.id && (kind !== null || data.tests.length > 0 || head.client !== (crm?.client ?? ""))));
+  const unsaved = !readOnly && saved !== "saved";
   const leave = async (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (!unsaved || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
     const href = e.currentTarget.getAttribute("href");
     const body = saved === "failed" ? "마지막 변경을 저장하지 못했습니다. 나가면 그 내용은 사라집니다."
-      : saved === "saving" ? "저장하는 중입니다. 지금 나가면 마지막 변경이 사라질 수 있습니다."
-      : "아직 견적서를 만들지 않아 고른 내용은 사라집니다.";
+      : "저장하는 중입니다. 지금 나가면 마지막 변경이 사라질 수 있습니다.";
     if (href && (await confirm({ title: "작성 중인 견적서에서 나갈까요?", body, confirmLabel: "나가기", cancelLabel: "계속 작성" }))) router.push(href);
   };
   // 연결 끊김 띠 (시안 c-doc-pd · c-doc-tox, 견적서 편집 c-doc 과 같은 문구)
@@ -145,10 +126,8 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
   const go = (s: StepId) => { setErr(""); setPeek(false); setStep(s); };
   const next = async () => {
     setErr("");
-    if (step === "kind") return go("client");
     if (step === "client") return go("tests");
     if (step === "tests") {
-      if (isNew) return create();
       return go(noPrice.length ? "price" : "change");
     }
     if (step === "price") { await savePrices(); return go("change"); }
@@ -163,17 +142,6 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
     if (step === "change") return go(noPrice.length ? "price" : "tests");
     const i = ORDER.indexOf(step);
     if (i > 0) go(ORDER[i - 1]);
-  };
-
-  /** 새 견적서: 시험까지 고르면 만든다. 만든 뒤 같은 질문 화면의 다음 단계로 */
-  const create = async () => {
-    setBusy(true);
-    const ids = data.tests.map((t) => t.catalogId).filter((x): x is string => !!x);
-    const manual = data.tests.filter((t) => !t.catalogId).map((t) => t.title);
-    const r = await fetch("/api/cro/docs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ catalogIds: ids, manual, kind: kind ?? "tox", client: head.client, substance: head.substance, companyId: crm?.companyId, contactId: crm?.contactId, dealId: crm?.dealId }) }).catch(() => null);
-    const d = (await r?.json().catch(() => ({}))) as { id?: string; error?: string } | undefined;
-    if (!r?.ok || !d?.id) { setBusy(false); setErr(d?.error || "견적서를 만들지 못했어요. 네트워크를 확인하고 다시 시도해 주세요."); return; }
-    router.replace(`/cro/docs/${d.id}/check`);
   };
 
   /** 금액 단계: "시험 목록에도 저장"을 켠 시험의 표준가를 시험 목록에 적는다 */
@@ -219,28 +187,6 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
   let h = "", lead = "", body: React.ReactNode = null, nextLabel = "다음", alt: React.ReactNode = null, cost: React.ReactNode = null;
   let canNext = !readOnly;
 
-  if (step === "kind") {
-    h = "어떤 견적서인가요?";
-    lead = "갈래에 따라 견적서의 칸과 금액 계산이 달라져요.";
-    const count = (k: Kind) => catalog.filter((c) => kindOfCategory(c.category) === k).length;
-    body = (
-      <div className="qf__kinds" role="radiogroup" aria-label="견적서 갈래">
-        {KIND_ORDER.map((k) => (
-          <button key={k} type="button" role="radio" aria-checked={kind === k} className="qf__kind" disabled={readOnly} onClick={() => setKind(k)}>
-            <span className="qf__ktag">{KINDS[k].tag}</span>
-            <span className="qf__pt">
-              <b>{KINDS[k].name}</b>
-              <span className="qf__sub">{KIND_STRUCT[k]}</span>
-            </span>
-            <span className="qf__help tnum">{count(k) ? `시험 ${count(k)}개` : "목록 비어 있음"}</span>
-          </button>
-        ))}
-      </div>
-    );
-    nextLabel = kind ? `${KINDS[kind].name}으로 시작` : "갈래를 골라 주세요";
-    canNext = canNext && !!kind;
-  }
-
   if (step === "client") {
     h = "누구에게 보내는 견적서인가요?";
     lead = head.rfqNo ? "받은 요청에서 만든 견적서라 채워져 있어요." : "견적서 표지에 들어가요.";
@@ -263,11 +209,9 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
   if (step === "tests") {
     h = "어떤 시험을 넣을까요?";
     lead = "시험 표준에 적어 둔 조건과 표준가로 채워져요.";
-    body = <TestsQ catalog={isNew && kind ? catalog.filter((c) => kindOfCategory(c.category) === kind) : catalog} kind={isNew ? kind ?? "tox" : "tox"} rates={rates} tests={data.tests} readOnly={readOnly} onChange={(tests) => setDoc({ tests })} />;
-    if (isNew && kind) lead = `시험 표준의 ${KINDS[kind].name} 시험이에요. 적어 둔 설계와 금액으로 채워져요.`;
+    body = <TestsQ catalog={catalog} rates={rates} tests={data.tests} readOnly={readOnly} onChange={(tests) => setDoc({ tests })} />;
     nextLabel = data.tests.length ? `${data.tests.length}개 넣기` : "시험을 골라 주세요";
-    canNext = canNext && data.tests.length > 0 && !busy;
-    if (busy) nextLabel = "만드는 중…";
+    canNext = canNext && data.tests.length > 0;
   }
 
   if (step === "price") {
@@ -384,14 +328,14 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
   }
 
   const ix = ORDER.indexOf(step);
-  const showBack = ix > 0 && !(step === "client" && !isNew);
+  const showBack = ix > 0;
   const primary = step === "review"
     ? replyHref ? <Link className="b1" href={replyHref}>회신에 첨부</Link> : <Link className="b1" href="/cro/docs">견적서 목록으로</Link>
     : <button type="button" className="b1" disabled={!canNext} onClick={next}>{nextLabel}</button>;
-  const savedLabel = readOnly ? "읽기 전용" : isNew ? "시험을 고르면 저장돼요" : saveStatus(saved, savedAt);
+  const savedLabel = readOnly ? "읽기 전용" : saveStatus(saved, savedAt);
   const curIdx = cur ? data.tests.findIndex((t) => t.uid === cur.uid) : -1;
   const ds = docStyle(style, data);
-  const preview = step === "client" || step === "kind" ? <Cover head={head} data={data} style={ds} i={1} total={pageCount(data)} />
+  const preview = step === "client" ? <Cover head={head} data={data} style={ds} i={1} total={pageCount(data)} />
     : step === "detail" && cur && curIdx >= 0 && testKind(cur) !== "tox" ? <DetailPage head={head} t={cur} idx={curIdx} count={data.tests.length} style={ds} i={3 + curIdx} total={pageCount(data)} data={data} />
     : <QuotePage head={head} data={data} style={ds} i={2} total={pageCount(data)} />;
 
@@ -399,7 +343,7 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
     <div className="qf">
       <header className="qf__top">
         <Link className="qf__x" href="/cro/docs" aria-label="닫기" onClick={leave}><X size={20} aria-hidden="true" /></Link>
-        <span className="qf__t">{isNew ? "새 견적서" : head.title}</span>
+        <span className="qf__t">{head.title}</span>
         <span role="status" className="qf__sv" data-s={saved}>{savedLabel}</span>
         <span className="qf__sp" />
         {head.id && <Link className="qf__lk qf__pc" href={`/cro/docs/${head.id}`}>문서에서 고치기</Link>}
@@ -456,7 +400,7 @@ function Paper({ children }: { children: React.ReactNode }) {
 }
 
 /* ── 2. 시험 ── */
-function TestsQ({ catalog, kind, rates, tests, readOnly, onChange }: { catalog: CatalogRow[]; kind: Kind; rates: Record<string, Rate[]>; tests: DocTest[]; readOnly: boolean; onChange: (t: DocTest[]) => void }) {
+function TestsQ({ catalog, rates, tests, readOnly, onChange }: { catalog: CatalogRow[]; rates: Record<string, Rate[]>; tests: DocTest[]; readOnly: boolean; onChange: (t: DocTest[]) => void }) {
   const [q, setQ] = useState("");
   const [own, setOwn] = useState("");
   const cats = useMemo(() => {
@@ -478,7 +422,7 @@ function TestsQ({ catalog, kind, rates, tests, readOnly, onChange }: { catalog: 
         <b>시험 표준에 담은 시험이 없어요</b>
         <span>아래에 시험 이름을 직접 적어도 돼요.</span>
         <Link className="b2 bsm" href="/cro/catalog">시험 표준 열기</Link>
-        <Own value={own} setValue={setOwn} onAdd={(name) => onChange([...tests, blankTest(name, kind)])} disabled={readOnly} />
+        <Own value={own} setValue={setOwn} onAdd={(name) => onChange([...tests, blankTest(name)])} disabled={readOnly} />
         {manual.length > 0 && <ManualList tests={manual} onRemove={(u) => onChange(dropTest(tests, u))} />}
       </div>
     );
@@ -506,7 +450,7 @@ function TestsQ({ catalog, kind, rates, tests, readOnly, onChange }: { catalog: 
         {!cats.size && <p className="qf__help">찾는 시험이 없어요. 아래에서 직접 적어요.</p>}
       </div>
       {manual.length > 0 && <ManualList tests={manual} onRemove={(u) => onChange(dropTest(tests, u))} />}
-      <Own value={own} setValue={setOwn} onAdd={(name) => onChange([...tests, blankTest(name, kind)])} disabled={readOnly} />
+      <Own value={own} setValue={setOwn} onAdd={(name) => onChange([...tests, blankTest(name)])} disabled={readOnly} />
     </>
   );
 }

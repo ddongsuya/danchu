@@ -58,3 +58,28 @@
   .qc__row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .qc__last i { display: inline; font-style: normal; color: var(--muted); margin-right: 6px; }
 }
+/* 견적서 직접 만들기 (app/cro/docs/new) */
+.dq__two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.dq__wide { grid-column: 1 / -1; }
+.dq__list { max-height: min(60dvh, 560px); overflow-y: auto; margin-top: 16px; padding-right: 8px; overscroll-behavior: contain; }
+.dq__list:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: var(--r-md); }
+.dq__t { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 14px; table-layout: fixed; }
+.dq__t caption { text-align: left; font-size: 14px; font-weight: 600; color: var(--ink); padding-bottom: 8px; }
+.dq__t th { font-size: 12.5px; font-weight: 600; color: var(--muted); text-align: left; padding: 0 0 8px; }
+.dq__t td { padding: 0; border-top: 1px solid var(--track); color: var(--muted); font-size: 13px; }
+.dq__t :is(th, td):nth-child(2) { width: 36%; padding-inline: 12px; }
+.dq__t :is(th, td):last-child { width: 120px; text-align: right; white-space: nowrap; }
+.dq__t label { display: flex; gap: 10px; align-items: center; min-height: 44px; color: var(--ink); font-size: 14px; cursor: pointer; }
+.dq__t input { flex: 0 0 18px; width: 18px; height: 18px; accent-color: var(--ink); }
+.dq__own { margin-top: 16px; }
+.dq__add { margin-top: 20px; }
+.dq__add > span:last-child { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+@media (max-width: 720px) {
+  .dq__two { grid-template-columns: minmax(0, 1fr); }
+  .dq__t thead { display: none; }
+  .dq__t tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-top: 1px solid var(--track); padding: 4px 0 10px; }
+  .dq__t td { border: 0; }
+  .dq__t td:nth-child(1) { grid-column: 1 / -1; width: auto; }
+  .dq__t td:nth-child(2) { width: auto; padding: 0 12px 0 28px; }
+  .dq__t td:last-child { width: auto; color: var(--ink); }
+}

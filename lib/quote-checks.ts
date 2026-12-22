@@ -8,7 +8,7 @@ import { isInVitroItem } from "./quote-items";
 import { isRepeatDose, mixedIn } from "./companions";
 import { kindStdPrice } from "./kind-design";
 import { pdQuote } from "./pd-quote";
-import { docTotals, testKind, testLines, type DocData, type DocTest, type Todo } from "./quote-doc";
+import { docTotals, switchCond, testFromCatalog, testKind, testLines, type DocData, type DocTest, type Rate, type Todo } from "./quote-doc";
 import type { QuoteRules } from "./quote-rules";
 import type { Values } from "./rfq-schema";
 
@@ -56,6 +56,21 @@ export function withTodos(t: DocTest, src: CatalogRow, payload: Values, left: re
     todos.push({ kind: "diff", key: `c:${c}`.slice(0, 40), label: c.startsWith("회복군") ? "회복시험" : c, asked: a, std: b });
   }
   return { ...t, cond, ...(todos.length ? { todos } : {}) };
+}
+
+/** 견적서 직접 만들기의 공통 조건. 비운 칸은 기관 기준으로 넣고 확인할 곳에 남긴다 */
+export type Common = { species: string; route: string; glp: string };
+
+/** 직접 고른 시험 표준 한 줄 → 견적서 시험. 기관이 하는 동물종·경로면 그 조건의 표준가로, 아니면 기준과 다른 조건으로 남긴다 */
+export function directTest(c: CatalogRow, rates: Rate[], a: Common): DocTest {
+  const t = testFromCatalog(c, rates);
+  const routes = c.routes.length ? c.routes : c.route ? [c.route] : [];
+  const animal = !isInVitroItem(c.item) && !(c.species[0] ?? "").startsWith("in vitro") && testKind(t) !== "other";
+  const left: string[] = [];
+  const pick = (asked: string, list: string[], label: string) => { if (!animal || !asked || !list.length || /^해당 없음/.test(list[0])) return undefined; if (list.includes(asked)) return asked; left.push(label); return undefined; };
+  const species = pick(a.species, c.species, "동물종"), route = pick(a.route, routes, "투여경로");
+  const on = species || route ? switchCond(t, { species, route }) : t;
+  return withTodos(on, c, { [`${c.category}.species`]: a.species ? [a.species] : [], [`${c.category}.glpLevel`]: a.glp, route: a.route }, left);
 }
 
 export type CheckKind = "price" | "blank" | "diff" | "mixed";

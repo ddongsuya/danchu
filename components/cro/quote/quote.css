@@ -865,14 +865,6 @@
 @media (prefers-reduced-motion: reduce) { .qf__prow, .qf__step button { transition: none; } }
 
 /* 갈래별 질문 (2026-11-07) */
-.qf__kinds { display: flex; flex-direction: column; gap: 4px; margin-top: 22px; }
-.qf__kind { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 14px; row-gap: 2px; align-items: center; padding: 15px 14px; border: 0; border-radius: var(--r-md); background: transparent; text-align: left; width: 100%; color: var(--ink); font: inherit; transition: transform 160ms var(--ease-out); }
-.qf__kind:nth-child(odd) { background: var(--sf); }
-.qf__kind > .qf__help { grid-column: 2; }
-.qf__kind[aria-checked="true"] { background: var(--ink); color: var(--wh); }
-.qf__kind[aria-checked="true"] .qf__sub, .qf__kind[aria-checked="true"] .qf__help, .qf__kind[aria-checked="true"] .qf__ktag { color: var(--track); }
-.qf__kind:active:not(:disabled) { transform: scale(0.99); }
-.qf__ktag { font-size: 13px; font-weight: 600; color: var(--muted); }
 .qf__orig { margin-top: 16px; padding: 10px 14px; background: var(--sf); border-radius: var(--r-md); font-size: 13.5px; }
 .qf__orig summary { display: flex; gap: 10px; align-items: baseline; cursor: pointer; list-style: none; min-width: 0; }
 .qf__orig summary::-webkit-details-marker { display: none; }
@@ -924,8 +916,6 @@
   .qf__lane { grid-template-columns: minmax(0, 1fr) 132px 132px; }
   .qf__cst { grid-template-columns: minmax(0, 1.2fr) 96px 92px 150px; }
 }
-.qf__kind:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .qf__kind { transition: none; } }
 /* 휴대폰: 일정 막대는 미리보기 견적서에 그대로 나오므로 숨기고, 이름 칸을 넓힌다 */
 @media (max-width: 599px) {
   .qf__gantt { display: none; }

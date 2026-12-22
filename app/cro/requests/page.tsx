@@ -67,6 +67,7 @@ export default async function CroRequests({ searchParams }: { searchParams: Prom
   const { data: links } = sb ? await sb.from("cro_crm_contacts").select("danchu_key, company_id").eq("org_id", org.id).not("danchu_key", "is", null) : { data: null };
   const companyOf = Object.fromEntries((links ?? []).map((l) => [l.danchu_key as string, l.company_id]));
   const paths = { ...CRO_PATHS, clients: crm ? CRO_PATHS.clients : null, catalog: canUse(org, "tests", today) ? CRO_PATHS.catalog : null };
+  const direct = canUse(org, "quote_tool", today) ? "/cro/docs/new" : undefined;
   // 오른쪽 상세의 첨부 개수 (시안 c-req "첨부 2건 · 참여 뒤 열람"). 참여 전에는 개수만 보이고 파일은 참여한 뒤에 열린다
   const rfqOf = new Map(invites.map((i) => [i.id, i.rfq_id]));
   const { data: fileRows } = dbReady() && invites.length ? await getSupabaseAdmin()!.from("rfq_files").select("rfq_id").in("rfq_id", [...new Set(rfqOf.values())]).eq("scope", "request").not("uploaded_at", "is", null) : { data: null };
@@ -90,5 +91,5 @@ export default async function CroRequests({ searchParams }: { searchParams: Prom
   }
   // 선정 탭: 선정된 요청 (선정 뒤라 의뢰자 연락처가 열려 있다, identityVisible)
   const awardLite = awards.map(awardLiteOf);
-  return <RequestsBoard items={items} awards={awardLite} query={query} paths={paths} companyOf={companyOf} today={today} attach={attach} drafts={drafts} quota={quota} />;
+  return <RequestsBoard items={items} awards={awardLite} query={query} paths={paths} companyOf={companyOf} today={today} attach={attach} drafts={drafts} direct={direct} quota={quota} />;
 }
