@@ -28,8 +28,10 @@ export type StdTest = {
   category: string;
   /** 요청서에 다르게 적힐 수 있는 이름 */
   aliases?: string[];
-  /** 표준 조건. 회복 기간이 없는 시험은 recoveryWeeks null */
+  /** 표준 조건. 회복 기간이 없는 시험은 recoveryWeeks null. 반복투여는 요청서가 비어 있을 때 붙일 회복시험의 기간 */
   cond: Cond;
+  /** 회복시험 표준이면 본시험 표준의 id. 회복시험은 기간마다 따로 표준이다 (2026-12-02, 12-22 사용자 결정) */
+  recoveryOf?: string;
   /** 표준가 (GLP 기준). null 은 금액이 아직 없음 */
   price: number | null;
   /** 비GLP 방식이 "별도 금액"일 때 쓰는 Non-GLP 금액 */
@@ -43,8 +45,6 @@ export type NonGlpRule = { kind: "rate"; pct: number } | { kind: "deduct"; amoun
 /** 기관 계산 규칙. 규칙이 없는 칸은 null */
 export type OrgRules = {
   nonGlp: NonGlpRule | null;
-  /** 회복 기간 1주당 금액 (늘리면 더하고 줄이면 뺀다) */
-  recoveryPerWeek: number | null;
   /** 기관 조정률 (%). 시험 금액 합에 곱한다 */
   adjustPct: number;
   /** 절사 단위 (원). 0 이면 절사 없음 */
@@ -93,12 +93,14 @@ export type DraftLine = {
   keepStd: AdjKey[];
   /** 병행으로 붙은 줄의 이유 */
   attachedBy: string | null;
+  /** 회복시험 줄이면 본시험 줄의 id */
+  hostId?: string;
 };
 
 export type Draft = { requestId: string; lines: DraftLine[]; discount: Discount; overLimitOk: boolean; memo: string[] };
 export type Discount = { kind: "amount" | "pct"; value: number };
 
-export type AdjKey = "recovery" | "nonGlp";
+export type AdjKey = "nonGlp";
 export type Adj = { key: AdjKey; label: string; amount: number | null; rule: boolean };
 
 export type CheckKind = "price" | "diff" | "blank";
@@ -158,6 +160,20 @@ function blankLine(p: Partial<DraftLine> & Pick<DraftLine, "name" | "category" |
 /** 병행 항목 (C3, C4): 기관 시험 목록의 id */
 export const COMPANION = { tk: "tk", validation: "validation", formulation: "formulation" } as const;
 
+/** 본시험의 회복 기간에 맞춰 회복시험 줄을 붙이거나 뺀다. 표준이 없는 기간이면 금액이 빈 줄로 붙는다 (C2) */
+function syncRecovery(lines: DraftLine[], hostId: string, list: StdTest[]): DraftLine[] {
+  const host = lines.find((l) => l.id === hostId);
+  if (!host) return lines;
+  const weeks = host.cond.recoveryWeeks;
+  const had = lines.find((l) => l.hostId === hostId);
+  if (!weeks) return lines.filter((l) => l.hostId !== hostId);
+  if (had && had.cond.recoveryWeeks === weeks) return lines.map((l) => (l === had ? { ...l, cond: { ...host.cond } } : l));
+  const std = list.find((s) => s.recoveryOf !== undefined && s.recoveryOf === host.stdId && s.cond.recoveryWeeks === weeks);
+  const made = blankLine({ stdId: std?.id ?? null, name: std?.name ?? `회복시험 ${weeks}주`, category: std?.category ?? "목록에 없는 시험", cond: { ...host.cond }, attachedBy: host.name, hostId });
+  if (had) return lines.map((l) => (l === had ? { ...made, id: had.id } : l));
+  return lines.flatMap((l) => (l.id === hostId ? [l, made] : [l]));
+}
+
 /** 요청서로 초안을 만든다 (A1, A2, A4, B1~B3, C3, C4) */
 export function buildDraft(req: LabRequest, list: StdTest[]): Draft {
   seq = 0;
@@ -176,6 +192,7 @@ export function buildDraft(req: LabRequest, list: StdTest[]): Draft {
     }
     lines.push(blankLine({ reqName: t.name, stdId: std?.id ?? null, name: std?.name ?? t.name, category: std?.category ?? "목록에 없는 시험", cond, blanks }));
   }
+  for (const h of [...lines]) lines.splice(0, lines.length, ...syncRecovery(lines, h.id, list));
   const has = (id: string) => lines.some((l) => l.stdId === id);
   const attach = (id: string, why: string) => {
     const s = list.find((x) => x.id === id);
@@ -204,22 +221,11 @@ function lineEval(line: DraftLine, list: StdTest[], rules: OrgRules): LineEval {
   const baseFrom: LineEval["baseFrom"] = line.entered !== null ? "entered" : std?.price != null ? "std" : "none";
   const adjs: Adj[] = [];
 
-  // 2. 디자인 변경: 회복 기간
-  const stdRec = std?.cond.recoveryWeeks ?? null;
-  const rec = line.cond.recoveryWeeks;
-  if (stdRec !== null && rec !== null && rec !== stdRec && !line.keepStd.includes("recovery")) {
-    const diff = rec - stdRec;
-    const label = rec === 0 ? "회복군 제외" : diff > 0 ? `회복 기간 ${diff}주 늘림` : `회복 기간 ${-diff}주 줄임`;
-    if (rules.recoveryPerWeek !== null) adjs.push({ key: "recovery", label, amount: won(diff * rules.recoveryPerWeek), rule: true });
-    else adjs.push({ key: "recovery", label, amount: line.manual.recovery ?? null, rule: false });
-  }
-
-  // 3. 비GLP: 표준가 + 디자인 변경에 적용
+  // 3. 비GLP: 회복시험도 자기 줄에서 따로 계산한다
   if (line.cond.glp === "Non-GLP" && std?.cond.glp === "GLP" && !line.keepStd.includes("nonGlp")) {
     const r = rules.nonGlp;
-    const design = adjs.reduce((a, x) => a + (x.amount ?? 0), 0);
     if (r?.kind === "rate") {
-      const amt = base === null ? null : won(((base + design) * r.pct) / 100) - (base + design);
+      const amt = base === null ? null : won((base * r.pct) / 100) - base;
       adjs.push({ key: "nonGlp", label: `Non-GLP (표준가의 ${r.pct}%)`, amount: amt, rule: true });
     } else if (r?.kind === "deduct") {
       adjs.push({ key: "nonGlp", label: `Non-GLP (${fmt(r.amount)}원 차감)`, amount: -r.amount, rule: true });
@@ -236,9 +242,8 @@ function lineEval(line: DraftLine, list: StdTest[], rules: OrgRules): LineEval {
 export function totals(lines: LineEval[], discount: Discount, rules: OrgRules): Totals {
   const baseSum = lines.reduce((a, l) => a + (l.base ?? 0), 0);
   const adjOf = (k: AdjKey) => lines.reduce((a, l) => a + l.adjs.filter((x) => x.key === k).reduce((b, x) => b + (x.amount ?? 0), 0), 0);
-  const design = adjOf("recovery");
   const nonGlp = adjOf("nonGlp");
-  const sum = baseSum + design + nonGlp;
+  const sum = baseSum + nonGlp;
   const adjust = won((sum * rules.adjustPct) / 100);
   const afterAdj = sum + adjust;
   const disc = discount.kind === "pct" ? won((afterAdj * discount.value) / 100) : won(discount.value);
@@ -251,8 +256,8 @@ export function totals(lines: LineEval[], discount: Discount, rules: OrgRules): 
   const overLimit = rules.discountLimitPct !== null && discountPct > rules.discountLimitPct + 1e-9;
   const nonGlpNote = rules.nonGlp === null ? "규칙 없음" : rules.nonGlp.kind === "rate" ? `표준가의 ${rules.nonGlp.pct}%` : rules.nonGlp.kind === "deduct" ? `${fmt(rules.nonGlp.amount)}원 차감` : "별도 금액";
   const steps: Step[] = [
-    { key: "base", label: "표준가", amount: baseSum, note: "시험 표준의 금액와 이번에 넣은 금액" },
-    { key: "design", label: "디자인 변경", amount: design, note: rules.recoveryPerWeek === null ? "회복 기간 규칙 없음, 넣은 금액" : `회복 기간 1주 ${fmt(rules.recoveryPerWeek)}원` },
+    { key: "base", label: "표준가", amount: baseSum, note: "시험 표준의 금액과 이번에 넣은 금액" },
+    { key: "design", label: "디자인 변경", amount: 0, note: "변경 없음" },
     { key: "nonGlp", label: "Non-GLP", amount: nonGlp, note: nonGlpNote },
     { key: "adjust", label: "조정률", amount: adjust, note: rules.adjustPct ? `기관 조정률 ${rules.adjustPct}%` : "기관 조정률 없음" },
     { key: "discount", label: "할인", amount: -disc, note: rules.discountLimitPct === null ? "한도 없음" : `한도 ${rules.discountLimitPct}%` },
@@ -290,7 +295,7 @@ export function evaluate(draft: Draft, list: StdTest[], rules: OrgRules): Eval {
     }
     for (const a of e.adjs) {
       if (a.rule || a.amount !== null) continue;
-      const k = a.key === "recovery" ? "recoveryWeeks" : "glp";
+      const k = "glp";
       const std = e.std?.cond[k] ?? null;
       checks.push({
         id: `${l.id}:${a.key}`, kind: "diff", lineId: l.id, key: a.key, title: `${l.name} · ${COND_LABEL[k]}`,
@@ -316,15 +321,12 @@ export function evaluate(draft: Draft, list: StdTest[], rules: OrgRules): Eval {
 /** 견적서에 적히는 조건: "기관 기준대로 견적"을 고른 칸은 기준 값 */
 export function shownCond(e: Pick<LineEval, "line" | "std">): Cond {
   const c = { ...e.line.cond };
-  if (e.std && e.line.keepStd.includes("recovery")) c.recoveryWeeks = e.std.cond.recoveryWeeks;
   if (e.std && e.line.keepStd.includes("nonGlp")) c.glp = e.std.cond.glp;
   return c;
 }
 
 export function condLine(c: Cond): string {
-  const parts = [c.species, c.route, c.glp].filter(Boolean) as string[];
-  if (c.recoveryWeeks !== null) parts.push(c.recoveryWeeks === 0 ? "회복군 없음" : `회복 ${c.recoveryWeeks}주`);
-  return parts.join(" · ");
+  return [c.species, c.route, c.glp].filter(Boolean).join(" · ");
 }
 
 /* ── 사람이 처리하는 일 (불변 갱신) ─────────────────────────────── */
@@ -347,7 +349,7 @@ export function keepStandard(d: Draft, id: string, key: AdjKey, list: StdTest[])
   const line = d.lines.find((l) => l.id === id);
   const std = line?.stdId ? list.find((s) => s.id === line.stdId) : null;
   if (!line || !std) return d;
-  const k: CondKey = key === "recovery" ? "recoveryWeeks" : "glp";
+  const k: CondKey = "glp";
   const memo = `${line.name}: 요청 조건 ${condText(k, line.cond[k])}, 견적 조건 ${condText(k, std.cond[k])} (기관 기준)`;
   const next = mapLine(d, id, (l) => {
     const manual = { ...l.manual };
@@ -357,9 +359,10 @@ export function keepStandard(d: Draft, id: string, key: AdjKey, list: StdTest[])
   return { ...next, memo: [...next.memo.filter((m) => !m.startsWith(`${line.name}:`)), memo] };
 }
 
-/** 빈 칸의 값을 고르고 확인을 마친다 */
-export function confirmBlank<K extends CondKey>(d: Draft, id: string, key: K, value: Cond[K]): Draft {
-  return mapLine(d, id, (l) => ({ ...l, cond: { ...l.cond, [key]: value }, confirmed: l.confirmed.includes(key) ? l.confirmed : [...l.confirmed, key] }));
+/** 빈 칸의 값을 고르고 확인을 마친다. 회복시험 줄은 본시험의 조건을 따라간다 */
+export function confirmBlank<K extends CondKey>(d: Draft, id: string, key: K, value: Cond[K], list: StdTest[]): Draft {
+  const next = mapLine(d, id, (l) => ({ ...l, cond: { ...l.cond, [key]: value }, confirmed: l.confirmed.includes(key) ? l.confirmed : [...l.confirmed, key] }));
+  return { ...next, lines: syncRecovery(next.lines, id, list) };
 }
 
 export const setDiscount = (d: Draft, discount: Discount): Draft => ({ ...d, discount: { kind: discount.kind, value: Math.max(0, Number.isFinite(discount.value) ? discount.value : 0) }, overLimitOk: false });
@@ -393,7 +396,7 @@ export function applySaves(list: StdTest[], d: Draft): { list: StdTest[]; saved:
       next = next.map((s) => (s.id === l.stdId ? { ...s, price: l.entered } : s));
       saved.push(l.name);
     } else if (!l.stdId && l.addToList) {
-      next = [...next, { id: `new-${norm(l.name)}`, name: l.name, category: "새로 더한 시험", cond: { ...l.cond }, price: l.saveStd ? l.entered : null }];
+      next = [...next, { id: `new-${norm(l.name)}`, name: l.name, category: "새로 더한 시험", cond: { ...l.cond }, price: l.saveStd ? l.entered : null, ...(l.hostId ? { recoveryOf: d.lines.find((x) => x.id === l.hostId)?.stdId ?? undefined } : {}) }];
       saved.push(l.name);
     }
   }

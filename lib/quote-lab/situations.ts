@@ -4,20 +4,20 @@
  * 첫 PR 에서 열 수 있는 상황은 open: true. 나머지는 다음 PR 에서 연다.
  */
 import type { LabRequest, OrgRules, StdTest } from "./engine";
-import { REQ_BARUN, REQ_DAON, REQ_GANA, REQ_MARU, REQ_SORA, RULES, RULES_ADJ, RULES_EMPTY, RULES_FULL, STD_LIST } from "./sample";
+import { REQ_BARUN, REQ_DAON, REQ_GANA, REQ_MARU, REQ_SORA, RULES, RULES_ADJ, RULES_EMPTY, STD_LIST, STD_LIST_R4 } from "./sample";
 
 export type Level = "꼭" | "가끔" | "드묾";
 export type Screen = "inbox" | "check" | "send";
 export type Scenario = { id: string; request: LabRequest; rules: OrgRules; list: StdTest[]; rulesNote: string };
 
 export const SCENARIOS: Record<string, Scenario> = {
-  gana: { id: "gana", request: REQ_GANA, rules: RULES, list: STD_LIST, rulesNote: "비GLP는 표준가의 80%, 회복 기간 규칙 없음, 절사 10만원, VAT 10% 별도, 할인 한도 10%" },
-  gana0: { id: "gana0", request: REQ_GANA, rules: RULES_EMPTY, list: STD_LIST, rulesNote: "조정 규칙 없음 (비GLP, 회복 기간 모두 비어 있음)" },
+  gana: { id: "gana", request: REQ_GANA, rules: RULES, list: STD_LIST, rulesNote: "비GLP는 표준가의 80%, 회복시험 4주 표준가 없음, 절사 10만원, VAT 10% 별도, 할인 한도 10%" },
+  gana0: { id: "gana0", request: REQ_GANA, rules: RULES_EMPTY, list: STD_LIST, rulesNote: "조정 규칙 없음 (비GLP 방식 비어 있음)" },
   daon: { id: "daon", request: REQ_DAON, rules: RULES, list: STD_LIST, rulesNote: "비GLP는 표준가의 80%, 절사 10만원, VAT 10% 별도, 할인 한도 10%" },
   daonAdj: { id: "daonAdj", request: REQ_DAON, rules: RULES_ADJ, list: STD_LIST, rulesNote: "기관 조정률 3%, 절사 10만원, VAT 10% 별도" },
-  maru: { id: "maru", request: REQ_MARU, rules: RULES, list: STD_LIST, rulesNote: "비GLP는 표준가의 80%, 회복 기간 규칙 없음" },
-  barun: { id: "barun", request: REQ_BARUN, rules: RULES_FULL, list: STD_LIST, rulesNote: "비GLP는 표준가의 80%, 회복 기간 1주 200만원" },
-  sora: { id: "sora", request: REQ_SORA, rules: RULES_FULL, list: STD_LIST, rulesNote: "회복 기간 1주 200만원" },
+  maru: { id: "maru", request: REQ_MARU, rules: RULES, list: STD_LIST, rulesNote: "비GLP는 표준가의 80%, 회복시험 2주 표준가 있음" },
+  barun: { id: "barun", request: REQ_BARUN, rules: RULES, list: STD_LIST_R4, rulesNote: "비GLP는 표준가의 80%, 회복시험 2주·4주 표준가 있음" },
+  sora: { id: "sora", request: REQ_SORA, rules: RULES, list: STD_LIST, rulesNote: "회복시험 2주 표준가 있음" },
 };
 
 export type Situation = {
@@ -50,11 +50,11 @@ export const SITUATIONS: Situation[] = [
   { id: "B5", group: "표준 시험 찾기 (독성)", level: "가끔", open: false, title: "요청서 시험 이름이 기관 시험 이름과 다르게 적힘", expect: "가장 비슷한 기관 시험이 연결되고, 연결된 이름이 확인할 곳에 보임" },
 
   { id: "C1", group: "조정", level: "꼭", open: true, scenario: "gana", screen: "check", title: "Non-GLP 요청", expect: "기관이 정한 비GLP 방식(차감, 비율, 별도 금액)대로 계산되고 조정 줄로 보임", try: "용량결정(DRF) 2주 줄에 Non-GLP (표준가의 80%) -3,600,000원이 보이는지 보세요." },
-  { id: "C2", group: "조정", level: "꼭", open: true, scenario: "sora", screen: "check", title: "회복군 포함, 제외, 기간 변경", expect: "회복군 줄이 더해지거나 빠지고, 기간에 따라 금액이 바뀜", try: "회복군 제외 요청이라 반복투여 4주에서 회복 2주분 4,000,000원이 빠져야 해요." },
+  { id: "C2", group: "조정", level: "꼭", open: true, scenario: "sora", screen: "check", title: "회복군 포함, 제외, 기간 변경", expect: "회복시험이 따로 한 줄로 붙거나 빠지고, 기간마다 그 기간의 표준가를 씀", try: "회복군 제외 요청이라 회복시험 줄 없이 반복투여 4주 31,000,000원만 있어야 해요." },
   { id: "C3", group: "조정", level: "꼭", open: true, scenario: "gana", screen: "inbox", title: "TK 병행", expect: "TK 줄과 분석법 검증 줄이 함께 붙음", try: "요청서에 TK 병행만 적혀 있어도 TK와 분석법 검증 두 줄이 붙었는지 보세요." },
   { id: "C4", group: "조정", level: "꼭", open: true, scenario: "gana", screen: "inbox", title: "조제물분석 포함", expect: "조제물분석 줄이 붙음", try: "조제물분석 함량 줄이 붙었는지 보세요." },
-  { id: "C5", group: "조정", level: "꼭", open: true, scenario: "gana0", screen: "check", title: "조정 규칙이 아직 없는 기관", expect: "조정은 빈 줄로 들어가고 확인할 곳으로 표시됨", try: "Non-GLP와 회복 기간이 둘 다 기준과 다른 조건으로 나오는지, 금액을 넣으면 사라지는지 보세요." },
-  { id: "C6", group: "조정", level: "꼭", open: true, scenario: "barun", screen: "check", title: "조정이 여러 개 겹침 (Non-GLP와 회복군 변경 등)", expect: "정해진 계산 순서대로 계산되고, 줄마다 금액이 보임", try: "반복투여 4주: 35,000,000 + 회복 2주 늘림 4,000,000 = 39,000,000의 80%라서 Non-GLP -7,800,000원이 나와야 해요." },
+  { id: "C5", group: "조정", level: "꼭", open: true, scenario: "gana0", screen: "check", title: "조정 규칙이 아직 없는 기관", expect: "조정은 빈 줄로 들어가고 확인할 곳으로 표시됨", try: "Non-GLP가 기준과 다른 조건으로 나오는지, 금액을 넣으면 사라지는지 보세요." },
+  { id: "C6", group: "조정", level: "꼭", open: true, scenario: "barun", screen: "check", title: "조정이 여러 개 겹침 (Non-GLP와 회복군 변경 등)", expect: "정해진 계산 순서대로 계산되고, 줄마다 금액이 보임", try: "반복투여 4주 31,000,000원과 회복시험 4주 8,000,000원에 80%가 따로 적용돼 24,800,000원과 6,400,000원이 나와야 해요." },
   { id: "C7", group: "조정", level: "가끔", open: true, scenario: "gana", screen: "inbox", title: "용량설정시험 포함", expect: "용량설정 줄이 붙음 (보통 Non-GLP)", try: "요청서의 DRF 2주가 용량결정(DRF) 2주 줄로 연결되고 Non-GLP로 계산됐는지 보세요." },
   { id: "C8", group: "조정", level: "가끔", open: false, title: "투여 기간이 표준과 다름", expect: "사육일 차이만큼 조정 줄이 생김" },
   { id: "C9", group: "조정", level: "가끔", open: false, title: "동물 수나 군 수가 표준과 다름", expect: "차이만큼 조정 줄이 생기거나, 규칙이 없으면 확인할 곳으로 표시됨" },

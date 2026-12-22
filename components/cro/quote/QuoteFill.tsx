@@ -13,6 +13,7 @@ import {
   addDays, blankTest, docTitle, docTotals, kindRows, mainAnimals, recoveryAnimals, scheduleWeeks, switchCond, testFromCatalog, testKind, testLines, uid,
   type DocData, type DocGroup, type DocHead, type DocTest, type QuoteStyle, type Rate,
 } from "@/lib/quote-doc";
+import { dropTest } from "@/lib/quote-checks";
 import type { CatalogRow } from "@/lib/catalog";
 import { kindOfCategory, type Kind } from "@/lib/kind-design";
 import { KINDS } from "@/lib/study-kinds";
@@ -468,7 +469,7 @@ function TestsQ({ catalog, kind, rates, tests, readOnly, onChange }: { catalog: 
   }, [catalog, q]);
   const toggle = (c: CatalogRow) => {
     const had = tests.find((t) => t.catalogId === c.id);
-    onChange(had ? tests.filter((t) => t !== had) : [...tests, testFromCatalog(c, rates[c.item_key] ?? [])]);
+    onChange(had ? dropTest(tests, had.uid) : [...tests, testFromCatalog(c, rates[c.item_key] ?? [])]);
   };
   const manual = tests.filter((t) => !t.catalogId);
   if (!catalog.length) {
@@ -478,7 +479,7 @@ function TestsQ({ catalog, kind, rates, tests, readOnly, onChange }: { catalog: 
         <span>아래에 시험 이름을 직접 적어도 돼요.</span>
         <Link className="b2 bsm" href="/cro/catalog">시험 표준 열기</Link>
         <Own value={own} setValue={setOwn} onAdd={(name) => onChange([...tests, blankTest(name, kind)])} disabled={readOnly} />
-        {manual.length > 0 && <ManualList tests={manual} onRemove={(u) => onChange(tests.filter((t) => t.uid !== u))} />}
+        {manual.length > 0 && <ManualList tests={manual} onRemove={(u) => onChange(dropTest(tests, u))} />}
       </div>
     );
   }
@@ -504,7 +505,7 @@ function TestsQ({ catalog, kind, rates, tests, readOnly, onChange }: { catalog: 
         ))}
         {!cats.size && <p className="qf__help">찾는 시험이 없어요. 아래에서 직접 적어요.</p>}
       </div>
-      {manual.length > 0 && <ManualList tests={manual} onRemove={(u) => onChange(tests.filter((t) => t.uid !== u))} />}
+      {manual.length > 0 && <ManualList tests={manual} onRemove={(u) => onChange(dropTest(tests, u))} />}
       <Own value={own} setValue={setOwn} onAdd={(name) => onChange([...tests, blankTest(name, kind)])} disabled={readOnly} />
     </>
   );

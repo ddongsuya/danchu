@@ -6,7 +6,7 @@ import { useState } from "react";
 import {
   CHECK_KIND_LABEL, COND_LABEL, allowOverLimit, applySaves, buildDraft, condLine, confirmBlank, enterPrice, evaluate, fmt, fmtSigned, keepStandard,
   needsConfirm, quoteNo, setAddToList, setDiscount, setManual, setSaveStd, shownCond,
-  type AdjKey, type CheckKind, type Cond, type CondKey, type Draft, type Eval, type LineEval,
+  type AdjKey, type CheckKind, type Cond, type CondKey, type Draft, type Eval, type LineEval, type StdTest,
 } from "@/lib/quote-lab/engine";
 import { ISSUED, SUPPLIER, TODAY } from "@/lib/quote-lab/sample";
 import type { Scenario } from "@/lib/quote-lab/situations";
@@ -103,15 +103,15 @@ function items(e: Eval): Item[] {
   for (const l of e.lines) {
     const id = l.line.id;
     if (l.baseFrom !== "std") out.push({ id: `${id}:price`, kind: "price", open: l.base === null, l, detail: detailOf(`${id}:price`) ?? (l.std ? "이번 견적서에서 금액 입력" : "목록에 없던 시험 · 이번 견적서에서 금액 입력") });
-    for (const a of l.adjs.filter((x) => !x.rule)) out.push({ id: `${id}:${a.key}`, kind: "diff", open: a.amount === null, l, key: a.key, detail: detailOf(`${id}:${a.key}`) ?? diffText(l, a.key) });
-    for (const k of l.line.keepStd) out.push({ id: `${id}:${k}`, kind: "diff", open: false, l, key: k, detail: diffText(l, k) });
+    for (const a of l.adjs.filter((x) => !x.rule)) out.push({ id: `${id}:${a.key}`, kind: "diff", open: a.amount === null, l, key: a.key, detail: detailOf(`${id}:${a.key}`) ?? diffText(l) });
+    for (const k of l.line.keepStd) out.push({ id: `${id}:${k}`, kind: "diff", open: false, l, key: k, detail: diffText(l) });
     for (const k of l.line.blanks) out.push({ id: `${id}:blank:${k}`, kind: "blank", open: !l.line.confirmed.includes(k), l, key: k, detail: detailOf(`${id}:blank:${k}`) ?? `요청서 빈칸 · 확인한 값: ${condValue(k, l.line.cond[k])}` });
   }
   return out;
 }
 
-function diffText(l: LineEval, key: AdjKey) {
-  const k: CondKey = key === "recovery" ? "recoveryWeeks" : "glp";
+function diffText(l: LineEval) {
+  const k: CondKey = "glp";
   return `기관 기준 ${condValue(k, l.std?.cond[k] ?? null)} · 요청서 ${condValue(k, l.line.cond[k])}`;
 }
 
@@ -193,7 +193,7 @@ export function CheckView({ sid, sc, e, lab }: { sid: string; sc: Scenario; e: E
 function CheckCard({ it, set, sc, lab }: { it: Item; set: (f: (d: Draft) => Draft) => void; sc: Scenario; lab: Lab }) {
   const l = it.l;
   const id = l.line.id;
-  const title = it.kind === "price" ? l.line.name : `${l.line.name} · ${COND_LABEL[it.key === "recovery" ? "recoveryWeeks" : it.key === "nonGlp" ? "glp" : (it.key as CondKey)]}`;
+  const title = it.kind === "price" ? l.line.name : `${l.line.name} · ${COND_LABEL[it.key === "nonGlp" ? "glp" : (it.key as CondKey)]}`;
   return (
     <article className="card card--pad ql-chk" data-open={it.open ? "1" : "0"}>
       <div className="ql-chk__h">
@@ -203,7 +203,7 @@ function CheckCard({ it, set, sc, lab }: { it: Item; set: (f: (d: Draft) => Draf
       <p className="ql-chk__d">{it.detail}</p>
       {it.kind === "price" && <PriceFix l={l} set={set} />}
       {it.kind === "diff" && <DiffFix l={l} adj={it.key as AdjKey} set={set} sc={sc} lab={lab} />}
-      {it.kind === "blank" && <BlankFix l={l} k={it.key as CondKey} set={set} id={id} />}
+      {it.kind === "blank" && <BlankFix l={l} k={it.key as CondKey} set={set} id={id} list={lab.state.list} />}
     </article>
   );
 }
@@ -230,9 +230,7 @@ function DiffFix({ l, adj, set, sc, lab }: { l: LineEval; adj: AdjKey; set: (f: 
   const id = l.line.id;
   const kept = l.line.keepStd.includes(adj);
   const cur = l.line.manual[adj];
-  const stdRec = l.std?.cond.recoveryWeeks ?? 0;
-  const defaultSign = adj === "nonGlp" ? -1 : (l.line.cond.recoveryWeeks ?? 0) > stdRec ? 1 : -1;
-  const [sign, setSign] = useState<1 | -1>(cur !== undefined && cur !== 0 ? (cur > 0 ? 1 : -1) : (defaultSign as 1 | -1));
+  const [sign, setSign] = useState<1 | -1>(cur !== undefined && cur !== 0 ? (cur > 0 ? 1 : -1) : -1);
   const memo = kept ? lab.state.draft.memo.find((m) => m.startsWith(`${l.line.name}:`)) : null;
   return (
     <div className="ql-fix">
@@ -255,7 +253,7 @@ function DiffFix({ l, adj, set, sc, lab }: { l: LineEval; adj: AdjKey; set: (f: 
   );
 }
 
-function BlankFix({ l, k, set, id }: { l: LineEval; k: CondKey; set: (f: (d: Draft) => Draft) => void; id: string }) {
+function BlankFix({ l, k, set, id, list }: { l: LineEval; k: CondKey; list: StdTest[]; set: (f: (d: Draft) => Draft) => void; id: string }) {
   const v = l.line.cond[k];
   const done = l.line.confirmed.includes(k);
   if (k === "glp") {
@@ -263,7 +261,7 @@ function BlankFix({ l, k, set, id }: { l: LineEval; k: CondKey; set: (f: (d: Dra
       <div className="ql-fix">
         <div className="seg" role="group" aria-label="GLP 여부">
           {(["GLP", "Non-GLP"] as const).map((g) => (
-            <button key={g} type="button" aria-pressed={done && v === g} onClick={() => set((d) => confirmBlank(d, id, "glp", g))}>{g}{!done && v === g ? " (기준)" : ""}</button>
+            <button key={g} type="button" aria-pressed={done && v === g} onClick={() => set((d) => confirmBlank(d, id, "glp", g, list))}>{g}{!done && v === g ? " (기준)" : ""}</button>
           ))}
         </div>
       </div>
@@ -275,7 +273,7 @@ function BlankFix({ l, k, set, id }: { l: LineEval; k: CondKey; set: (f: (d: Dra
       <div className="ql-fix">
         <div className="ql-chips" role="group" aria-label="회복 기간">
           {opts.map((w) => (
-            <button key={w} type="button" className="chip chip--sm" aria-pressed={done && v === w} onClick={() => set((d) => confirmBlank(d, id, "recoveryWeeks", w))}>{w === 0 ? "회복군 없음" : `${w}주`}{!done && v === w ? " (기준)" : ""}</button>
+            <button key={w} type="button" className="chip chip--sm" aria-pressed={done && v === w} onClick={() => set((d) => confirmBlank(d, id, "recoveryWeeks", w, list))}>{w === 0 ? "회복군 없음" : `${w}주`}{!done && v === w ? " (기준)" : ""}</button>
           ))}
         </div>
       </div>
@@ -283,7 +281,7 @@ function BlankFix({ l, k, set, id }: { l: LineEval; k: CondKey; set: (f: (d: Dra
   }
   return (
     <div className="ql-fix">
-      {done ? <p className="ql-muted">확인한 값: {condValue(k, v)}</p> : <button type="button" className="b2 bsm" onClick={() => set((d) => confirmBlank(d, id, k, v as never))}>확인</button>}
+      {done ? <p className="ql-muted">확인한 값: {condValue(k, v)}</p> : <button type="button" className="b2 bsm" onClick={() => set((d) => confirmBlank(d, id, k, v as never, list))}>확인</button>}
     </div>
   );
 }

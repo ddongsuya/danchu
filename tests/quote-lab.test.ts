@@ -25,9 +25,8 @@ const evalOf = (e: ReturnType<typeof evaluate>, name: string) => e.lines.find((x
 /** 가나바이오 초안의 확인할 곳 7곳을 모두 처리한 초안 */
 const solveGana = (d: Draft) => {
   let x = d;
-  for (const [n, v] of [["복귀돌연변이(Ames)", 6_500_000], ["hERG", 9_000_000], ["TK(독성동태)", 12_000_000], ["분석법 검증(Full)", 25_000_000], ["조제물분석 함량", 8_000_000]] as const) x = enterPrice(x, line(x, n).id, v);
-  x = setManual(x, line(x, "반복투여 4주").id, "recovery", 4_000_000);
-  x = confirmBlank(x, line(x, "반복투여 4주").id, "glp", "GLP");
+  for (const [n, v] of [["복귀돌연변이(Ames)", 6_500_000], ["hERG", 9_000_000], ["회복시험 4주", 8_000_000], ["TK(독성동태)", 12_000_000], ["분석법 검증(Full)", 25_000_000], ["조제물분석 함량", 8_000_000]] as const) x = enterPrice(x, line(x, n).id, v);
+  x = confirmBlank(x, line(x, "반복투여 4주").id, "glp", "GLP", STD_LIST);
   return x;
 };
 
@@ -52,7 +51,7 @@ describe("상황 목록", () => {
 describe("시작", () => {
   it("A1 요청서 칸이 다 채워지면 초안이 바로 만들어지고 확인할 곳이 없다", () => {
     const { e } = run("daon");
-    expect(e.lines).toHaveLength(3);
+    expect(e.lines.map((l) => l.line.name)).toEqual(["단회투여독성", "용량결정(DRF) 2주", "반복투여 4주", "회복시험 2주"]);
     expect(e.checks).toEqual([]);
     expect(e.ready).toBe(true);
     expect(e.totals.sum).toBe(54_000_000);
@@ -66,13 +65,13 @@ describe("시작", () => {
   });
   it("A2 빈 칸을 확인하면 확인할 곳에서 사라진다", () => {
     let { d } = run("maru");
-    for (const l of d.lines) for (const k of l.blanks) d = confirmBlank(d, l.id, k, l.cond[k]);
+    for (const l of d.lines) for (const k of l.blanks) d = confirmBlank(d, l.id, k, l.cond[k], STD_LIST);
     expect(evaluate(d, STD_LIST, RULES).checks).toEqual([]);
   });
-  it("A4 한 요청의 여러 시험이 한 견적서에 줄로 모인다 (병행 줄 포함 8줄)", () => {
+  it("A4 한 요청의 여러 시험이 한 견적서에 줄로 모인다 (병행 줄 포함 9줄)", () => {
     const { e } = run("gana");
     expect(e.lines.map((l) => l.line.name)).toEqual([
-      "단회투여독성", "용량결정(DRF) 2주", "반복투여 4주", "복귀돌연변이(Ames)", "hERG", "TK(독성동태)", "분석법 검증(Full)", "조제물분석 함량",
+      "단회투여독성", "용량결정(DRF) 2주", "반복투여 4주", "회복시험 4주", "복귀돌연변이(Ames)", "hERG", "TK(독성동태)", "분석법 검증(Full)", "조제물분석 함량",
     ]);
   });
 });
@@ -102,10 +101,10 @@ describe("표준 시험 찾기", () => {
     const { list } = applySaves(STD_LIST, d2);
     expect(list.some((s) => s.name === "hERG")).toBe(true);
   });
-  it("확인할 곳 7곳 (금액 없음 5, 기준과 다른 조건 1, 빈 조건 1)", () => {
+  it("확인할 곳 7곳 (금액 없음 6, 빈 조건 1)", () => {
     const { e } = run("gana");
     const n = (k: string) => e.checks.filter((c) => c.kind === k).length;
-    expect([n("price"), n("diff"), n("blank")]).toEqual([5, 1, 1]);
+    expect([n("price"), n("diff"), n("blank")]).toEqual([6, 0, 1]);
   });
 });
 
@@ -124,11 +123,16 @@ describe("조정", () => {
     const price = evaluate(d, list, { ...RULES, nonGlp: { kind: "price" } });
     expect(evalOf(price, "용량결정(DRF) 2주").total).toBe(15_000_000);
   });
-  it("C2 회복군 제외는 회복 기간만큼 빠진다", () => {
-    const { e } = run("sora");
-    const rep = evalOf(e, "반복투여 4주");
-    expect(rep.adjs).toEqual([{ key: "recovery", label: "회복군 제외", amount: -4_000_000, rule: true }]);
-    expect(rep.total).toBe(31_000_000);
+  it("C2 회복군 제외면 회복시험 줄이 없고, 기간을 고르면 그 기간의 표준이 따로 한 줄로 붙는다", () => {
+    const { d, e } = run("sora");
+    expect(e.lines.map((l) => [l.line.name, l.total])).toEqual([["반복투여 4주", 31_000_000]]);
+    const id = line(d, "반복투여 4주").id;
+    const two = confirmBlank(d, id, "recoveryWeeks", 2, STD_LIST);
+    expect(evaluate(two, STD_LIST, RULES).lines.map((l) => [l.line.name, l.total])).toEqual([["반복투여 4주", 31_000_000], ["회복시험 2주", 4_000_000]]);
+    // 표준이 없는 기간은 다른 기간 금액을 늘려 쓰지 않고 금액을 묻는다
+    const eight = confirmBlank(two, id, "recoveryWeeks", 8, STD_LIST);
+    expect(evaluate(eight, STD_LIST, RULES).lines.map((l) => [l.line.name, l.total])).toEqual([["반복투여 4주", 31_000_000], ["회복시험 8주", null]]);
+    expect(confirmBlank(eight, id, "recoveryWeeks", 0, STD_LIST).lines).toHaveLength(1);
   });
   it("C3 TK 병행이면 TK와 분석법 검증이 함께 붙는다", () => {
     const { d } = run("gana");
@@ -141,21 +145,19 @@ describe("조정", () => {
   it("C5 규칙이 없는 기관은 조정이 빈 줄로 들어가고 확인할 곳이 된다. 금액을 넣거나 기준대로 고르면 사라진다", () => {
     const { d, e } = run("gana0");
     const diffs = e.checks.filter((c) => c.kind === "diff");
-    expect(diffs.map((c) => c.key).sort()).toEqual(["nonGlp", "recovery"]);
+    expect(diffs.map((c) => c.key).sort()).toEqual(["nonGlp"]);
     expect(evalOf(e, "용량결정(DRF) 2주").total).toBeNull();
-    let d2 = setManual(d, line(d, "용량결정(DRF) 2주").id, "nonGlp", -4_000_000);
-    d2 = keepStandard(d2, line(d2, "반복투여 4주").id, "recovery", STD_LIST);
+    const kept = keepStandard(d, line(d, "용량결정(DRF) 2주").id, "nonGlp", STD_LIST);
+    expect(evalOf(evaluate(kept, STD_LIST, SCENARIOS.gana0.rules), "용량결정(DRF) 2주").total).toBe(18_000_000);
+    expect(kept.memo[0]).toBe("용량결정(DRF) 2주: 요청 조건 Non-GLP, 견적 조건 GLP (기관 기준)");
+    const d2 = setManual(d, line(d, "용량결정(DRF) 2주").id, "nonGlp", -4_000_000);
     const e2 = evaluate(d2, STD_LIST, SCENARIOS.gana0.rules);
     expect(e2.checks.filter((c) => c.kind === "diff")).toEqual([]);
     expect(evalOf(e2, "용량결정(DRF) 2주").total).toBe(14_000_000);
-    expect(evalOf(e2, "반복투여 4주").total).toBe(35_000_000);
-    expect(d2.memo[0]).toBe("반복투여 4주: 요청 조건 4주, 견적 조건 2주 (기관 기준)");
   });
-  it("C6 조정이 겹치면 디자인 변경 뒤에 Non-GLP를 적용한다", () => {
+  it("C6 Non-GLP는 반복투여와 회복시험에 따로 적용한다", () => {
     const { e } = run("barun");
-    const rep = evalOf(e, "반복투여 4주");
-    expect(rep.adjs.map((a) => [a.label, a.amount])).toEqual([["회복 기간 2주 늘림", 4_000_000], ["Non-GLP (표준가의 80%)", -7_800_000]]);
-    expect(rep.total).toBe(31_200_000);
+    expect([evalOf(e, "반복투여 4주").total, evalOf(e, "회복시험 4주").total]).toEqual([24_800_000, 6_400_000]);
     expect(e.totals.steps.map((s) => s.label)).toEqual(["표준가", "디자인 변경", "Non-GLP", "조정률", "할인", "절사", "VAT"]);
   });
   it("C7 요청서의 DRF 2주가 용량결정 줄로 연결된다", () => {
@@ -249,10 +251,10 @@ describe("기준이 쌓이는 것", () => {
 describe("빈 조건에서 다른 값을 고르면 규칙이 다시 계산된다", () => {
   it("반복투여 4주의 빈 GLP 칸에서 Non-GLP를 고르면 80% 규칙이 붙는다", () => {
     let { d } = run("gana");
-    d = setManual(d, line(d, "반복투여 4주").id, "recovery", 4_000_000);
-    d = confirmBlank(d, line(d, "반복투여 4주").id, "glp", "Non-GLP");
-    const rep = evalOf(evaluate(d, STD_LIST, RULES), "반복투여 4주");
-    expect(rep.total).toBe(31_200_000);
+    d = enterPrice(d, line(d, "회복시험 4주").id, 8_000_000);
+    d = confirmBlank(d, line(d, "반복투여 4주").id, "glp", "Non-GLP", STD_LIST);
+    const e = evaluate(d, STD_LIST, RULES);
+    expect([evalOf(e, "반복투여 4주").total, evalOf(e, "회복시험 4주").total]).toEqual([24_800_000, 6_400_000]);
   });
   it("요청서에 없는 기관(빈 요청)도 오류 없이 막힌다", () => {
     const e = evaluate(buildDraft({ ...REQ_MARU, tests: [] }, STD_LIST), STD_LIST, RULES);

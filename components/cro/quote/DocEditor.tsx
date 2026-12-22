@@ -14,6 +14,7 @@ import {
 } from "@/lib/quote-doc";
 import { isEmptyRules, type QuoteRules } from "@/lib/quote-rules";
 import { docNoText, LOCK_TEXT, revDiff, type DocLock, type RevRow } from "@/lib/quote-revs";
+import { dropTest } from "@/lib/quote-checks";
 import type { CatalogRow } from "@/lib/catalog";
 import { applyToTest, evaluate, hitKey, hitLabel, withAuto, type BpHit, type BpRule } from "@/lib/blueprint";
 import { memoryTarget, similarQuotes, type QuoteRecord, type RecTest, type TestMemory } from "@/lib/quote-records";
@@ -165,7 +166,7 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
   };
   const removeTest = async (t: DocTest) => {
     if (!(await confirm({ title: `"${t.title}" 시험을 견적서에서 뺄까요?`, body: "이 시험에 입력한 설계와 금액도 함께 빠집니다.", confirmLabel: "빼기", danger: true }))) return;
-    const rest = data.tests.filter((x) => x.uid !== t.uid);
+    const rest = dropTest(data.tests, t.uid);
     setDoc({ tests: rest });
     setPage(rest[0] ? `detail:${rest[0].uid}` : "cover");
   };

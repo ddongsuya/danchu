@@ -9,7 +9,7 @@ export type Sent = { no: string; draft: Draft; list: StdTest[]; saved: string[] 
 /** 한 상황의 화면 상태. 그 기기의 localStorage 에만 남는다 */
 export type LabState = { list: StdTest[]; draft: Draft; sent: Sent[]; done: boolean };
 
-const KEY = (sid: string) => `danchu-quote-lab:v1:${sid}`;
+const KEY = (sid: string) => `danchu-quote-lab:v2:${sid}`;
 const MARKS = "danchu-quote-lab:marks";
 
 export const freshState = (sc: Scenario): LabState => ({ list: sc.list, draft: buildDraft(sc.request, sc.list), sent: [], done: false });
