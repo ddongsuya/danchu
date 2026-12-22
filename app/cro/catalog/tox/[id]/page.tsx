@@ -7,6 +7,7 @@ import { kindOfCategory } from "@/lib/kind-design";
 import { loadRates } from "@/lib/quote-doc-db";
 import { loadPriceBook } from "@/lib/price-book-db";
 import { PendingOrg } from "@/components/cro/PendingOrg";
+import { RECOVERY_KEY, TK_KEY } from "@/lib/companions";
 import { ToxStandard } from "@/components/cro/catalog/ToxStandard";
 import "@/components/cro/catalog/catalog.css";
 import "@/components/cro/catalog/model.css";
@@ -32,6 +33,7 @@ export default async function ToxStandardPage({ params, searchParams }: { params
   return (
     <ToxStandard
       row={row}
+      linked={rows.filter((r) => r.available && (r.item_key === RECOVERY_KEY || r.item_key === TK_KEY))}
       siblings={rows.filter((r) => r.item_key === row.item_key)}
       rates={rates.get(row.item_key)}
       book={book ? { applyTox: !!book.applyTox, items: book.items } : null}

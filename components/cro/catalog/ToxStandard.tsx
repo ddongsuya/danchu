@@ -19,12 +19,16 @@ import { useToast } from "@/components/ui/Toast";
 import type { Cat, Values } from "@/lib/rfq-schema";
 import { CondPick, CondPrices, DesignFields, IncludesField, Int, MethodField, Money, NonGlpPrice, OptionsField, RateRow, baseLabel, multi, postJson, priceOf } from "./TestList";
 import { TIn } from "./ModelStandard";
+import { CompanionFields, LinkedStandards } from "./StandardLinks";
+import { isRepeatDose } from "@/lib/companions";
 import { useLeaveGuard } from "@/components/cro/leave-guard";
 
 type Props = {
   row: CatalogRow;
   /** 같은 시험의 줄들 (저장은 시험 단위로 보낸다) */
   siblings: CatalogRow[];
+  /** 우리 기관의 회복시험·TK 표준 (반복투여 본시험에서 연결해 보인다) */
+  linked?: CatalogRow[];
   rates?: Rate[];
   /** 단가표 (독성 동물 단가에도 쓰는 기관이면 빈 단가 칸에 단가표 금액을 보인다) */
   book: { applyTox: boolean; items: PriceItem[] } | null;
@@ -38,7 +42,7 @@ type Props = {
 const won = (n: number) => n.toLocaleString("ko-KR");
 const FROM_BOOK = new Set<Rate["kind"]>(["animal", "recovery"]);
 
-export function ToxStandard({ row: initial, siblings, rates, book, readOnly = false, local = false, tab: tab0 = "design" }: Props) {
+export function ToxStandard({ row: initial, siblings, linked = [], rates, book, readOnly = false, local = false, tab: tab0 = "design" }: Props) {
   const [d, setD] = useState<CatalogRow>({ ...initial, std_price: priceOf(initial) });
   const [rs, setRs] = useState<Rate[] | null>(rates?.length ? rates : null);
   const [dirty, setDirty] = useState(false);
@@ -130,7 +134,7 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
     <div className="ms tx">
       <header className="ms__head">
         <div>
-          <span className="ms__crumb"><Link href="/cro/catalog">시험 목록</Link> / {d.category}</span>
+          <span className="ms__crumb"><Link href="/cro/catalog">시험 표준</Link> / {d.category}</span>
           <div className="ms__title">
             <h1 className="tx__h1">{d.item}</h1>
             <span className="ms__chip">표준 설계</span>
@@ -147,6 +151,7 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
           <section aria-labelledby="tx-cond" className="tx__sec" hidden={tab !== "design"}>
             <div className="ms__sec"><h2 id="tx-cond">조건</h2></div>
             <div className="tx__body">
+              <CompanionFields row={d} onChange={set} disabled={readOnly} />
               <CondPick row={d} onChange={set} k={k} small />
               <div className="tf__grid">
                 <MethodField id={`${k}-method`} row={d} onChange={set} />
@@ -207,6 +212,10 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
               {recOn && <p className="ms__mut">회복 동물은 기본으로 대조군과 최고용량군에 둬요. 다른 군에 두려면 회복 칸을 눌러 바꿔요.</p>}
             </div>
           </section>
+
+          {tab === "design" && isRepeatDose(d.category, d.item) && (
+            <LinkedStandards row={d} linked={linked} dirty={dirty} readOnly={readOnly} onSplit={(host) => { setD({ ...host, std_price: priceOf(host) }); toast("표준을 나눴어요"); }} />
+          )}
 
           <section aria-labelledby="tx-evals" className="tx__sec" hidden={tab !== "design"}>
             <div className="ms__sec"><h2 id="tx-evals">평가항목</h2><span className="ms__mut">켠 항목이 표준가에 들어 있어요</span></div>

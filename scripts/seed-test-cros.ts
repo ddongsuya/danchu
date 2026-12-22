@@ -272,6 +272,40 @@ function catalogRow(org: FakeOrg, cat: string, item: string, sort: number, r: ()
   };
 }
 
+/**
+ * 회복시험·TK를 본시험과 따로 관리하는 표준으로 나눈다 (2026-12-22, lib/companions).
+ * 회복시험은 본시험마다 기간별 한 줄, TK는 채혈 방식별 한 줄. MIXED 기관은 나누기 전 모양(본시험 표준가에 섞임)으로 남겨 그 경우도 시험한다.
+ */
+const MIXED = new Set([4]);
+type Row = ReturnType<typeof catalogRow>;
+function splitStandards(org: FakeOrg, list: Row[]): Row[] {
+  if (MIXED.has(org.n)) return list;
+  const out: Row[] = [];
+  for (const row of list) {
+    if (row.category === "일반독성" && /^반복|발육기/.test(row.item)) {
+      const host = { ...row, includes: row.includes.filter((x) => x !== "TK 분석"), options: row.options.filter((x) => x.name !== "TK 분석"), recovery_weeks: null, recovery_per_sex: null };
+      if (!row.recovery_weeks) { out.push(host); continue; }
+      const cut = (v: number, k: number) => round(v * k, "total");
+      out.push({ ...host, std_price: cut(row.std_price, 0.85), price_min: cut(row.std_price, 0.85), cond_prices: row.cond_prices.map((c) => ({ ...c, price: cut(c.price, 0.85) })) });
+      for (const [w, k] of [[2, 0.12], [4, 0.16]] as const) {
+        out.push({
+          ...row, item_key: "일반독성::회복시험", item: "회복시험", groups_ctrl: 1, groups_test: 1, per_sex: 5, recovery_weeks: w, recovery_per_sex: null, dosing: null, weeks: w,
+          includes: ["임상병리", "조직병리(검경 포함)"], options: [], std_price: cut(row.std_price, k), price_min: cut(row.std_price, k), cond_prices: row.cond_prices.map((c) => ({ ...c, price: cut(c.price, k) })), extra: { host: row.item_key },
+        });
+      }
+    } else if (row.item === "TK(독성동태)") {
+      const days = ["1일차", "마지막 투여일"], times = ["투여 전", "0.5h", "1h", "2h", "4h", "8h", "24h"];
+      for (const [sampling, per] of [["위성군", 6], ["본시험 동물", 4]] as const) {
+        const pk = { types: ["TK"], groups: ["저용량", "중용량", "고용량"].map((label, i) => ({ id: `g${i + 1}`, label, route: "", dose: "", n: per })), times: times.map((t) => t), matrix: ["혈장"], method: "have" as const, params: ["Cmax", "AUC"], animal: sampling === "위성군" ? round(4_000_000 * org.mult, "total") : 0, perSample: row.std_price, dev: null, report: round(2_500_000 * org.mult, "total") };
+        out.push({ ...row, extra: { ...row.extra, sampling, days, kd: { pk } } });
+      }
+    } else if (row.category === "조제물분석") {
+      out.push({ ...row, extra: { ...row.extra, kd: { other: { sample: "조제물", n: row.item === "검량선" ? 1 : 12, perSample: row.std_price, setup: null, report: null } } } });
+    } else out.push(row);
+  }
+  return out.map((x, i) => ({ ...x, sort: i }));
+}
+
 /* ── 효력 단가표 ─────────────────────────────────── */
 
 type PI = { category: PriceCat; name: string; attrs: Record<string, string>; unit: PriceUnit; price: number };
@@ -368,9 +402,10 @@ async function seed() {
       const keep = items.filter((it, idx) => idx < 2 || CORE.has(it.item) || r() < (main ? org.coverage : org.coverage * 0.45));
       for (const it of keep) list.push({ ...catalogRow(org, cat, it.item, sort++, r), org_id: o.id });
     }
-    const { error: ce } = await sb.from("cro_catalog").insert(list as never);
+    const rowsIn = splitStandards(org, list);
+    const { error: ce } = await sb.from("cro_catalog").insert(rowsIn as never);
     if (ce) throw ce;
-    rows += list.length;
+    rows += rowsIn.length;
 
     if (cats.includes(EFFICACY_CAT)) {
       const book = PRICE_BOOK.filter((p, i) => i < 6 || r() < 0.85).map((p, i) => ({
@@ -383,7 +418,7 @@ async function seed() {
       if (se) throw se;
       prices += book.length;
     }
-    console.log(`${org.email}  ${org.name}  ${PROFILE_LABEL[org.profile]}  시험 ${list.length}줄  배율 ${org.mult}`);
+    console.log(`${org.email}  ${org.name}  ${PROFILE_LABEL[org.profile]}  시험 ${rowsIn.length}줄  배율 ${org.mult}`);
   }
   console.log(`\n완료: 기관 ${ORGS.length}곳, 시험 목록 ${rows}줄, 효력 단가표 ${prices}줄. 비밀번호 ${PASSWORD}`);
 }

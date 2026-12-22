@@ -65,7 +65,7 @@ export function RulesField({ value, onChange, disabled = false }: { value?: Quot
           </div>
         )}
         {r.nonGlp.method === "price" && (
-          <p className="fld__help">시험 목록에서 시험을 열고 <Link href="/cro/catalog">비GLP 표준가</Link> 칸에 금액을 적어요. 칸이 빈 시험은 금액을 그대로 둬요.</p>
+          <p className="fld__help">시험 표준에서 시험을 열고 <Link href="/cro/catalog">비GLP 표준가</Link> 칸에 금액을 적어요. 칸이 빈 시험은 금액을 그대로 둬요.</p>
         )}
       </div>
 

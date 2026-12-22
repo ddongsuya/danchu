@@ -1,0 +1,328 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { OfflineBan, useOnline } from "@/components/cro/leave-guard";
+import { saveStatus } from "@/lib/cro-due";
+import { catalogItems, newVariant, type CatalogRow } from "@/lib/catalog";
+import { RECOVERY_KEY, isRepeatDose, pickStandard, recoveryLine, tkLines } from "@/lib/companions";
+import {
+  NONGLP_LABEL, PRICE_LINE, addParts, blockers, docChecks, enterPrice, settleAmount, settleBlank, settleStandard, swapRecovery, type Check,
+} from "@/lib/quote-checks";
+import { docTotals, testKind, testLines, type DocData, type DocHead, type DocTest, type Rate } from "@/lib/quote-doc";
+import { ROUND_UNITS } from "@/lib/quote-rules";
+
+/**
+ * 확인할 곳 (12-17 시안 2번 "확인 카드형"). 왼쪽은 처리할 곳, 오른쪽은 합계.
+ * 처리한 곳도 이 화면을 나갈 때까지 남겨 둔다 (다시 고칠 수 있게).
+ * 저장은 견적서 편집과 같은 PUT /api/cro/docs/[id]. "표준가로 저장"은 미리보기로 넘어갈 때 시험 표준에 적는다.
+ */
+
+const n = (v: number) => v.toLocaleString("ko-KR");
+const signed = (v: number) => (v > 0 ? `+${n(v)}` : v < 0 ? `-${n(-v)}` : "0");
+const toNum = (s: string) => { const d = s.replace(/[^\d]/g, "").slice(0, 11); return d ? Number(d) : null; };
+const condText = (t: DocTest) => [t.cond.species, t.cond.route, t.cond.glp].filter((x) => x && !x.startsWith("해당 없음")).join(" · ");
+
+type Props = { head: DocHead; initial: DocData; catalog: CatalogRow[]; rates: Record<string, Rate[]>; readOnly?: boolean };
+
+export function QuoteCheck({ head, initial, catalog, rates, readOnly = false }: Props) {
+  const router = useRouter();
+  const [data, setData] = useState(initial);
+  const [saved, setSaved] = useState<"saved" | "saving" | "failed">("saved");
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [keep, setKeep] = useState<Record<string, boolean>>({});
+  // 이 화면에서 금액을 넣은 시험은 처리한 뒤에도 표에 남긴다
+  const [seen] = useState(() => new Set(docChecks(initial).filter((c) => c.kind === "price").map((c) => c.uid)));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const timer = useRef(0);
+  const rev = useRef(0);
+
+  const put = (d: DocData) => fetch(`/api/cro/docs/${head.id}`, {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ client: head.client, substance: head.substance, issuedOn: head.issuedOn, validUntil: head.validUntil, memo: head.memo, data: d }),
+  }).then((r) => r.ok).catch(() => false);
+  const save = async (d: DocData) => {
+    const mine = ++rev.current;
+    window.clearTimeout(timer.current);
+    setSaved("saving");
+    const ok = await put(d);
+    if (mine === rev.current) { setSaved(ok ? "saved" : "failed"); if (ok) setSavedAt(Date.now()); }
+    return ok;
+  };
+  const set = (f: (d: DocData) => DocData) => {
+    if (readOnly) return;
+    const next = f(data);
+    setData(next);
+    rev.current++;
+    setSaved("saving");
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => void save(next), 800);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (saved === "saved") return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [saved]);
+  const online = useOnline();
+
+  const checks = useMemo(() => docChecks(data), [data]);
+  const totals = useMemo(() => docTotals(data), [data]);
+  const byUid = new Map(data.tests.map((t) => [t.uid, t]));
+  const byKey = useMemo(() => { const m = new Map<string, CatalogRow[]>(); for (const c of catalog) m.set(c.item_key, [...(m.get(c.item_key) ?? []), c]); return m; }, [catalog]);
+  const ctx = useMemo(() => ({ byKey, rates: new Map(Object.entries(rates)) }), [byKey, rates]);
+
+  const priced = data.tests.filter((t) => seen.has(t.uid) || checks.some((c) => c.uid === t.uid && c.kind === "price"));
+  const priceLeft = checks.filter((c) => c.kind === "price").length;
+  const diffs = checks.filter((c) => c.kind === "diff");
+  const blanks = uniqBlanks(checks.filter((c) => c.kind === "blank"), byUid);
+  const mixed = checks.filter((c) => c.kind === "mixed");
+  const left = priceLeft + diffs.filter((c) => !c.done).length + blanks.filter((c) => !c.done).length;
+  const stop = blockers(data);
+  const adjust = data.tests.reduce((a, t) => a + changesOf(t, data).reduce((x, l) => x + l.amount, 0), 0);
+  const round = data.rules?.round;
+  const toSave = priced.filter((t) => keep[t.uid] && canKeep(t, byKey) && amountOf(t));
+
+  const preview = async () => {
+    setBusy(true); setErr("");
+    if (!(await save(data))) { setBusy(false); setErr("견적서를 저장하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요."); return; }
+    for (const t of toSave) {
+      if (!(await keepPrice(t, amountOf(t)!, byKey))) { setBusy(false); setErr(`${t.title} 금액을 시험 표준에 저장하지 못했어요. 다시 시도하거나 저장 표시를 끄고 넘어가 주세요.`); return; }
+    }
+    router.push(`/cro/docs/${head.id}/fill?step=review`);
+  };
+
+  return (
+    <div className="qc">
+      <header className="ph">
+        <div>
+          <h1>{left ? `확인할 곳 ${left}곳` : "확인할 곳 없음"}</h1>
+          <p>{[head.client, head.substance, head.docNo].filter(Boolean).join(" · ")}</p>
+        </div>
+        <span role="status" className="qc__sv">{readOnly ? "읽기 전용" : saveStatus(saved, savedAt)}</span>
+      </header>
+      {!readOnly && (saved === "failed" || !online) && <OfflineBan savedAt={savedAt} onRetry={() => void save(data)} />}
+      <div className="qc__grid">
+        <div className="qc__main">
+          {priced.length > 0 && (
+            <section className="card card--pad" aria-labelledby="qc-price">
+              <Head id="qc-price" title="금액이 없는 시험" count={priced.length} left={priceLeft} unit="건" />
+              <div className="qc__rows">
+                <div className="qc__row qc__row--h" aria-hidden="true"><span>시험</span><span>지난 견적</span><span>이번 금액</span><span>다음에도 쓰기</span></div>
+                {priced.map((t) => {
+                  const last = lastOf(t, byKey);
+                  const alt = t.role === "recovery" ? otherRecovery(t, byUid.get(t.partOf ?? ""), byKey) : [];
+                  const at = amountOf(t);
+                  return (
+                    <div key={t.uid} className="qc__row" data-open={at ? undefined : "1"}>
+                      <div className="qc__name">
+                        <b>{t.title}</b>
+                        <small>{[t.partOf ? byUid.get(t.partOf)?.title : "", condText(t)].filter(Boolean).join(" · ")}</small>
+                        {alt.map((w) => (
+                          <button key={w} type="button" className="b2 bsm" disabled={readOnly} onClick={() => set((d) => { const host = d.tests.find((x) => x.uid === t.partOf); return host ? swapRecovery(d, t.uid, recoveryLine(ctx, host, w)) : d; })}>기관 표준 {w}주로 견적</button>
+                        ))}
+                      </div>
+                      <span className="qc__last tnum"><i>지난 견적</i>{last ? `${n(last.amount)}원${last.at ? ` (${last.at.slice(0, 10)})` : ""}` : "없음"}</span>
+                      <Won label={`${t.title} 금액`} value={at} disabled={readOnly} onChange={(v) => set((d) => enterPrice(d, t.uid, v))} />
+                      {canKeep(t, byKey) ? (
+                        <label className="qc__keep"><input type="checkbox" checked={!!keep[t.uid]} disabled={readOnly} onChange={(e) => setKeep((k) => ({ ...k, [t.uid]: e.target.checked }))} />{t.catalogId ? "표준가로 저장" : "시험 표준에 추가"}</label>
+                      ) : <Link className="qc__lk" href={`/cro/catalog?item=${encodeURIComponent(t.itemKey)}`}>시험 표준 열기</Link>}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {diffs.length > 0 && (
+            <section className="card card--pad" aria-labelledby="qc-diff">
+              <Head id="qc-diff" title="기준과 다른 조건" count={diffs.length} left={diffs.filter((c) => !c.done).length} unit="건" />
+              {diffs.map((c) => <Diff key={c.id} c={c} t={byUid.get(c.uid)!} readOnly={readOnly} set={set} />)}
+            </section>
+          )}
+
+          {blanks.length > 0 && (
+            <section className="card card--pad" aria-labelledby="qc-blank">
+              <Head id="qc-blank" title={head.rfqNo ? "요청서에서 빈 조건" : "정하지 않은 조건"} count={blanks.length} left={blanks.filter((c) => !c.done).length} unit="건" />
+              {blanks.map((c) => {
+                const t = byUid.get(c.uid)!;
+                return (
+                  <div key={c.id} className="qc__item" data-open={c.done ? undefined : "1"}>
+                    <p>{c.key === "route" ? null : <b>{t.title}</b>} {c.label}</p>
+                    <div className="qc__opts" role="group" aria-label={`${t.title} ${c.label}`}>{blankOptions(c, t, data, byKey).map((o) => (
+                      <button key={o.label} type="button" className="b2 bsm" aria-pressed={o.on} disabled={readOnly} onClick={() => set((d) => pickBlank(d, c, o.value, ctx))}>{o.label}{o.price != null && <span className="tnum">{n(o.price)}원</span>}</button>
+                    ))}</div>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
+          {mixed.length > 0 && (
+            <section className="card card--pad" aria-labelledby="qc-mixed">
+              <Head id="qc-mixed" title="표준가에 섞인 시험" count={mixed.length} left={0} unit="건" />
+              {mixed.map((c) => <div key={c.id} className="qc__item"><p><b>{byUid.get(c.uid)!.title}</b> 표준가에 {c.label} {c.key === "recovery" ? c.std : ""} 포함</p><Link className="b2 bsm" href={`/cro/catalog?item=${encodeURIComponent(byUid.get(c.uid)!.itemKey)}`}>시험 표준에서 나누기</Link></div>)}
+            </section>
+          )}
+
+          <section className="card card--pad" aria-labelledby="qc-lines">
+            <div className="qc__h"><h2 id="qc-lines">견적서 시험 <span>{data.tests.length}건</span></h2><Link className="qc__lk" href={`/cro/docs/${head.id}`}>전체 견적서</Link></div>
+            <ul className="qc__lines">
+              {data.tests.map((t) => {
+                const l = testLines(t, data.rules);
+                return (
+                  <li key={t.uid} data-part={t.partOf ? "1" : undefined}>
+                    <div><b>{t.title}</b><small>{condText(t)}</small>{changesOf(t, data).map((x, i) => <small key={i} className="tnum">{x.label} {signed(x.amount)}원</small>)}</div>
+                    <span className="tnum">{l.total > 0 ? `${n(l.total)}원` : "금액 없음"}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <Link className="b2 bsm" href={`/cro/docs/${head.id}/fill?step=change`}>시험별 설계 고치기</Link>
+          </section>
+        </div>
+
+        <aside className="card card--pad qc__sum" aria-label="합계">
+          <div className="qc__h"><h2>합계</h2><span className={left ? "pill pill--ink" : "pill pill--sf"}>{left ? `${left}건 남음` : "확인 끝"}</span></div>
+          <dl>
+            <dt>시험 금액</dt><dd className="tnum">{n(totals.sum - adjust)}</dd>
+            <dt>조정</dt><dd className="tnum">{signed(adjust)}</dd>
+            <dt><label htmlFor="qc-disc">할인</label></dt><dd><Won id="qc-disc" value={data.discount || null} disabled={readOnly} onChange={(v) => set((d) => ({ ...d, discount: v ?? 0 }))} /></dd>
+            {round?.unit ? <><dt>절사 ({ROUND_UNITS.find((u) => u.key === round.unit)?.name} 단위{round.at === "test" ? ", 시험마다" : ""})</dt><dd className="tnum">{round.at === "total" ? signed(totals.rounding) : "반영됨"}</dd></> : null}
+            <dt>공급가액</dt><dd className="tnum">{n(totals.supply)}</dd>
+            <dt>부가세 10%</dt><dd className="tnum">{n(totals.vat)}</dd>
+            <dt className="qc__tot">합계</dt><dd className="qc__tot tnum">{n(totals.grand)}원</dd>
+          </dl>
+          {totals.overLimit && (
+            <div className="qc__over">
+              <p>할인이 기관 한도 {data.rules?.discountLimit}%를 넘었어요.</p>
+              <label htmlFor="qc-why">사유</label>
+              <input id="qc-why" className="inp" value={data.discountReason ?? ""} disabled={readOnly} onChange={(e) => { const v = e.target.value.slice(0, 300); set((d) => ({ ...d, discountReason: v })); }} />
+            </div>
+          )}
+          {toSave.length > 0 && <p className="qc__muted">시험 표준에 저장 {toSave.length}건</p>}
+          {!left && stop.map((b) => <p key={b} className="qc__err">{b}</p>)}
+          {err && <p role="alert" className="qc__err">{err}</p>}
+          <button type="button" className="b1" disabled={readOnly || busy || stop.length > 0} onClick={() => void preview()}>{busy ? "저장 중…" : "미리보기"}</button>
+          <Link className="b2" href={head.inviteId ? `/cro/r/${head.inviteId}` : "/cro/docs"}>{head.inviteId ? "받은 요청으로" : "견적서 목록으로"}</Link>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Head({ id, title, count, left, unit }: { id: string; title: string; count: number; left: number; unit: string }) {
+  return <div className="qc__h"><h2 id={id}>{title} <span>{count}{unit}</span></h2>{left > 0 && left < count && <span className="qc__muted">{left}{unit} 남음</span>}</div>;
+}
+
+function Won({ id, label, value, disabled, onChange }: { id?: string; label?: string; value: number | null; disabled?: boolean; onChange: (v: number | null) => void }) {
+  return <div className="numin qc__won"><input id={id} type="text" inputMode="numeric" aria-label={label} placeholder="0" value={value == null ? "" : n(value)} disabled={disabled} onChange={(e) => onChange(toNum(e.target.value))} /><span>원</span></div>;
+}
+
+function Diff({ c, t, readOnly, set }: { c: Check; t: DocTest; readOnly: boolean; set: (f: (d: DocData) => DocData) => void }) {
+  const line = t.extras.find((x) => x.id === `d:${c.key}`.slice(0, 40) || (c.key === "nonglp" && x.label === NONGLP_LABEL));
+  const [mode, setMode] = useState<"amount" | "std" | null>(c.done ? (line ? "amount" : "std") : null);
+  const [sign, setSign] = useState<1 | -1>(line ? (line.amount < 0 ? -1 : 1) : c.key === "nonglp" ? -1 : 1);
+  const amount = line ? Math.abs(line.amount) : null;
+  return (
+    <div className="qc__item" data-open={c.done ? undefined : "1"}>
+      <p><b>{t.title}</b> {c.label}<small>요청 {c.asked || "없음"}{c.std ? ` · 기관 기준 ${c.std}` : ""}</small></p>
+      <div className="qc__opts" role="group" aria-label={`${t.title} ${c.label}`}>
+        <button type="button" className="b2 bsm" aria-pressed={mode === "amount"} disabled={readOnly} onClick={() => { setMode("amount"); if (mode === "std") set((d) => settleAmount(d, c.uid, c, null)); }}>요청대로, 금액 조정</button>
+        <button type="button" className="b2 bsm" aria-pressed={mode === "std"} disabled={readOnly} onClick={() => { setMode("std"); set((d) => settleStandard(d, c.uid, c)); }}>기관 기준대로, 고객에게 메모</button>
+      </div>
+      {mode === "amount" && (
+        <div className="qc__opts">
+          <div className="seg" role="group" aria-label="더하기 또는 빼기">
+            {([1, -1] as const).map((s) => <button key={s} type="button" aria-pressed={sign === s} disabled={readOnly} onClick={() => { setSign(s); if (amount) set((d) => settleAmount(d, c.uid, c, s * amount)); }}>{s === 1 ? "더하기" : "빼기"}</button>)}
+          </div>
+          <Won label={`${t.title} ${c.label} 조정 금액`} value={amount} disabled={readOnly} onChange={(v) => set((d) => settleAmount(d, c.uid, c, v === null ? null : sign * v))} />
+          <button type="button" className="b2 bsm" aria-pressed={c.done && !amount} disabled={readOnly} onClick={() => set((d) => settleAmount(d, c.uid, c, 0))}>금액 차이 없음</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── 값 ── */
+
+type Ctx = { byKey: Map<string, CatalogRow[]>; rates: Map<string, Rate[]> };
+
+/** 같은 분야의 같은 빈칸은 요청서의 한 칸이다. 한 번만 묻는다 */
+function uniqBlanks(list: Check[], byUid: Map<string, DocTest>): Check[] {
+  const had = new Set<string>();
+  return list.filter((c) => { const t = byUid.get(c.uid); const k = `${c.key === "route" ? "" : t?.category}:${c.key}${["recovery", "tk"].includes(c.key) ? c.uid : ""}`; if (had.has(k)) return false; had.add(k); return true; });
+}
+
+/** 기준 금액에서 달라진 줄. 약동학·개별 분석은 검체 수 × 단가가 시험 금액이라 직접 넣은 조정만 센다 */
+function changesOf(t: DocTest, data: DocData) {
+  const own = t.extras.find((x) => x.id === PRICE_LINE)?.label;
+  const k = testKind(t);
+  return testLines(t, data.rules).lines.filter((l) => !(l.kind === "extra" && l.label === own) && (k === "tox" || k === "pd" || l.kind === "extra" || l.kind === "nonglp"));
+}
+
+/** 이번 견적 금액으로 넣은 값 */
+function amountOf(t: DocTest): number | null {
+  return testKind(t) === "tox" ? t.std.price : t.extras.find((x) => x.id === PRICE_LINE)?.amount ?? null;
+}
+const rowOf = (t: DocTest, byKey: Map<string, CatalogRow[]>) => (byKey.get(t.itemKey) ?? []).find((c) => c.id === t.catalogId);
+function lastOf(t: DocTest, byKey: Map<string, CatalogRow[]>): { amount: number; at: string | null } | null {
+  const rows = byKey.get(t.itemKey) ?? [];
+  const c = rowOf(t, byKey) ?? rows.find((x) => x.last_amount);
+  return c?.last_amount ? { amount: c.last_amount, at: c.last_quoted_at } : null;
+}
+
+const ITEMS = new Set(catalogItems().map((x) => x.key));
+/** 넣은 금액을 시험 표준에 그대로 적을 수 있는가. 대표가 아닌 동물종·검체당 단가·비용 칸이 따로 있는 표준은 시험 표준 화면에서 고친다 */
+function canKeep(t: DocTest, byKey: Map<string, CatalogRow[]>): boolean {
+  if (!t.catalogId) return ITEMS.has(t.itemKey);
+  const c = rowOf(t, byKey);
+  return !!c && c.unit === "total" && !c.kd && (!c.species.length || !t.cond.species || c.species[0] === t.cond.species) && (!c.route || !t.cond.route || c.route === t.cond.route);
+}
+async function keepPrice(t: DocTest, amount: number, byKey: Map<string, CatalogRow[]>): Promise<boolean> {
+  const post = (url: string, body: unknown) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.ok).catch(() => false);
+  if (t.catalogId) return post("/api/cro/rates", { itemKey: t.itemKey, prices: [{ id: t.catalogId, std_price: amount }] });
+  const it = catalogItems().find((x) => x.key === t.itemKey);
+  if (!it) return false;
+  const weeks = t.role === "recovery" ? parseInt(t.cond.recovery, 10) || null : null;
+  return post("/api/cro/catalog", { rows: [newVariant(it, {
+    species: t.cond.species ? [t.cond.species] : [], route: t.cond.route || null, routes: t.cond.route ? [t.cond.route] : [], unit: "total", std_price: amount, price_min: amount, weeks: t.weeks ?? null,
+    recovery_weeks: weeks, source: "manual", sort: (byKey.get(t.itemKey) ?? []).length,
+  })] });
+}
+
+const recoveryWeeks = (host: DocTest, byKey: Map<string, CatalogRow[]>) => {
+  const rows = byKey.get(RECOVERY_KEY) ?? [];
+  return [...new Set(rows.flatMap((r) => (r.recovery_weeks ? [r.recovery_weeks] : [])))].sort((a, b) => a - b)
+    .flatMap((w) => { const r = pickStandard(rows, { host: host.itemKey, species: host.cond.species, weeks: w }); return r ? [{ w, price: r.std_price ?? null }] : []; });
+};
+function otherRecovery(t: DocTest, host: DocTest | undefined, byKey: Map<string, CatalogRow[]>): number[] {
+  if (!host || t.catalogId) return [];
+  return recoveryWeeks(host, byKey).filter((x) => x.price != null && `${x.w}주` !== t.cond.recovery).map((x) => x.w);
+}
+
+type Opt = { label: string; value: string; on: boolean; price?: number | null };
+function blankOptions(c: Check, t: DocTest, data: DocData, byKey: Map<string, CatalogRow[]>): Opt[] {
+  if (c.key === "glp") return ["GLP", "Non-GLP"].map((g) => ({ label: g, value: g, on: c.done && t.cond.glp === g, price: testLines({ ...t, cond: { ...t.cond, glp: g } }, data.rules).total || null }));
+  const has = (role: string) => data.tests.find((x) => x.partOf === t.uid && x.role === role);
+  const mixed = (t.todos ?? []).some((x) => x.kind === "mixed" && x.key === c.key);
+  if (c.key === "recovery" && isRepeatDose(t.category, t.item) && !mixed) {
+    const cur = has("recovery");
+    return [{ label: "회복시험 없음", value: "", on: c.done && !cur }, ...recoveryWeeks(t, byKey).map((x) => ({ label: `${x.w}주`, value: String(x.w), on: c.done && cur?.cond.recovery === `${x.w}주`, price: x.price }))];
+  }
+  if (c.key === "tk" && !mixed) return [{ label: "미포함", value: "", on: c.done && !has("tk") }, { label: "포함", value: "tk", on: c.done && !!has("tk") }];
+  return [{ label: `${c.std || "기관 기준"}${c.std ? " (기관 기준)" : "대로"}`, value: c.std, on: c.done }];
+}
+function pickBlank(d: DocData, c: Check, value: string, ctx: Ctx): DocData {
+  const mixed = (d.tests.find((x) => x.uid === c.uid)?.todos ?? []).some((x) => x.kind === "mixed" && x.key === c.key);
+  if ((c.key !== "recovery" && c.key !== "tk") || mixed) return settleBlank(d, c.uid, c.key, value);
+  // 회복시험·TK는 시험마다 따로 정한다 (반복투여가 둘이면 둘 다 묻는다)
+  const roles = c.key === "recovery" ? ["recovery"] : ["tk", "validation"];
+  const next: DocData = { ...d, tests: d.tests.filter((t) => !(t.partOf === c.uid && t.role && roles.includes(t.role))).map((t) => (t.uid === c.uid ? { ...t, todos: (t.todos ?? []).map((x) => (x.key === c.key && x.kind === "blank" ? { ...x, done: true } : x)) } : t)) };
+  const host = next.tests.find((t) => t.uid === c.uid);
+  if (!host || !value) return next;
+  return addParts(next, host.uid, c.key === "recovery" ? [recoveryLine(ctx, host, Number(value))] : tkLines(ctx, host, new Set(next.tests.map((t) => t.itemKey))));
+}

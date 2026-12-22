@@ -13,6 +13,7 @@ import {
   type Kind, type KindDesign, type Orig,
 } from "./kind-design";
 import { BUCKET_SHORT, cleanPriceSnap, pdBuckets, pdQuote, type PriceSnap } from "./pd-quote";
+import { PK_ANIMAL_ITEMS } from "./rfq-schema";
 import { adjustAmount, cleanRules, isEmptyRules, nonGlpDeduction, overDiscountLimit, roundWon, type QuoteRules } from "./quote-rules";
 
 /* ── 추가 비용 단가 ─────────────────────────────────── */
@@ -123,8 +124,20 @@ export type PhaseKind = "run" | "recovery" | "report" | "point";
 export type Phase = { id: string; name: string; start: number; weeks: number; kind: PhaseKind };
 export type TestCond = { species: string; route: string; dosing: string; recovery: string; glp: string; guideline: string };
 
+/** 본시험에 따라오는 줄 (lib/companions) */
+export type TestRole = "recovery" | "tk" | "validation" | "formulation" | "drf";
+/**
+ * 견적서를 만들 때 남긴 확인할 곳 (lib/quote-checks). 금액이 없는 곳은 여기 적지 않고 그때그때 본다.
+ * blank: 요청서 빈칸이라 기관 기준을 넣음 · diff: 요청이 기관 기준과 다르고 금액으로 옮기지 못함 · mixed: 본시험 표준가에 회복·TK가 섞여 있음
+ */
+export type Todo = { kind: "blank" | "diff" | "mixed"; key: string; label: string; asked: string; std: string; done?: boolean };
+
 export type DocTest = {
   uid: string;
+  role?: TestRole;
+  /** 이 줄이 딸린 본시험 (uid) */
+  partOf?: string;
+  todos?: Todo[];
   itemKey: string;
   category: string;
   item: string;
@@ -289,7 +302,7 @@ export function testFromCatalog(c: CatalogRow, rates: Rate[], full: CatalogRow =
   const cond = condOfRow(c);
   const subtitle = [cond.species, cond.route, cond.glp].filter(Boolean).join(" · ");
   const weeks = c.weeks ?? c.last_weeks ?? null;
-  const kind = kindOfCategory(c.category);
+  const kind = kindOfRow(c);
   const kd = kdFromCatalog(kind, c);
   const stdPrice = kd ? kindStdPrice(kind, kd) ?? (kind === "pd" ? c.std_price ?? null : null) : c.std_price ?? null;
   return {
@@ -309,10 +322,19 @@ export function testFromCatalog(c: CatalogRow, rates: Rate[], full: CatalogRow =
   };
 }
 
+/**
+ * 시험 목록 한 줄의 견적 갈래. 동물 시험이 아닌 약동학 시험(분석법 검증 등)을 1식 금액으로 등록했으면 1식으로 견적한다
+ * (약동학 칸에는 1식 금액 자리가 없어 0원이 되던 것, 2026-12-22 고침)
+ */
+function kindOfRow(c: CatalogRow): Kind {
+  const k = kindOfCategory(c.category);
+  return k === "pk" && c.unit === "total" && !c.kd?.pk && !PK_ANIMAL_ITEMS.includes(c.item) ? "other" : k;
+}
+
 /** 시험 목록 한 줄 → 갈래별 설계 사본. 독성은 없음 */
 export function kdFromCatalog(kind: Kind, c: CatalogRow): KindDesign | undefined {
   if (kind === "pd") return { pd: c.kd?.pd ? structuredClone(c.kd.pd) : { ...pdFrom(c), lanes: pdLanes() } };
-  if (kind === "pk") return { pk: c.kd?.pk ? structuredClone(c.kd.pk) : { ...emptyPk(), perSample: c.unit === "per_sample" ? c.std_price ?? c.price_min ?? null : null } };
+  if (kind === "pk") return { pk: c.kd?.pk ? structuredClone(c.kd.pk) : { ...emptyPk(), perSample: c.unit === "per_sample" ? c.std_price ?? c.price_min ?? null : null, animal: c.unit === "per_sample" ? null : c.std_price ?? c.price_min ?? null } };
   // 1식 금액은 검체당 칸이 아니라 고정 비용(접수) 칸에 둔다. 검체당 칸에 넣으면 검체 수 0 × 금액 = 0원이 된다 (2026-11-21 고침)
   if (kind === "other") {
     if (c.kd?.other) return { other: structuredClone(c.kd.other) };
@@ -714,6 +736,18 @@ const num = (v: unknown, min: number, max: number, dflt: number) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : dflt;
 };
 const PHASE_KINDS: PhaseKind[] = ["run", "recovery", "report", "point"];
+const ROLES: TestRole[] = ["recovery", "tk", "validation", "formulation", "drf"];
+function cleanTodos(v: unknown): { todos?: Todo[] } {
+  if (!Array.isArray(v)) return {};
+  const todos = v.slice(0, 20).flatMap((x): Todo[] => {
+    if (!x || typeof x !== "object") return [];
+    const o = x as Record<string, unknown>;
+    const kind = o.kind === "blank" || o.kind === "diff" || o.kind === "mixed" ? o.kind : null;
+    const key = text(o.key, 40);
+    return kind && key ? [{ kind, key, label: text(o.label, 60), asked: text(o.asked, 120), std: text(o.std, 120), ...(o.done === true ? { done: true } : {}) }] : [];
+  });
+  return todos.length ? { todos } : {};
+}
 const KIND_IDS: Kind[] = ["tox", "pd", "pk", "other"];
 
 function cleanCond(v: unknown): TestCond {
@@ -759,6 +793,9 @@ export function cleanDocData(raw: unknown): DocData {
       itemKey: text(x.itemKey, 200), category: text(x.category, 80), item: text(x.item, 120),
       catalogId: typeof x.catalogId === "string" && /^[0-9a-f-]{36}$/.test(x.catalogId) ? x.catalogId : null,
       ...(typeof x.rfqSeq === "number" && Number.isInteger(x.rfqSeq) ? { rfqSeq: x.rfqSeq } : {}),
+      ...(ROLES.includes(x.role as TestRole) ? { role: x.role as TestRole } : {}),
+      ...(text(x.partOf, 40) ? { partOf: text(x.partOf, 40) } : {}),
+      ...cleanTodos(x.todos),
       title: text(x.title, 160) || "시험", subtitle: text(x.subtitle, 160),
       std: {
         price: int(std.price, MAX_WON),
@@ -916,15 +953,18 @@ export type RequestPrice = {
 /** 견적서 시험 → 요청 행별 금액 (순수 함수, 테스트 대상). 금액은 testLines 만 쓴다 */
 export function priceOf(data: DocData, rows: { seq: number; name: string }[], checks?: ReadonlyMap<number, string[]>): Omit<RequestPrice, "source" | "doc"> {
   const out = rows.map((r): RequestPriceRow => {
-    const t = data.tests.find((x) => x.rfqSeq === r.seq);
-    if (!t) return { seq: r.seq, name: r.name, kind: null, amount: null, changes: 0, priced: false, why: "no_match", checks: [] };
+    // 회복시험·TK처럼 본시험에 붙은 줄도 같은 요청 행이다. 한 줄이라도 금액이 없으면 행 금액을 내지 않는다
+    const all = data.tests.filter((x) => x.rfqSeq === r.seq);
+    const t = all.find((x) => !x.partOf) ?? all[0];
+    if (!t || (!t.catalogId && testLines(t, data.rules).total <= 0)) return { seq: r.seq, name: r.name, kind: null, amount: null, changes: 0, priced: false, why: "no_match", checks: [] };
     const k = testKind(t);
-    const l = testLines(t, data.rules);
-    const q = k === "pd" ? pdQuote(t) : null;
-    // 독성은 요청 조건(회복군·TK 등)을 견적서 설계에 자동으로 옮기지 않는다. 다르면 표준가를 그대로 쓰지 않는다
+    // 옮기지 못한 요청 조건이 남아 있으면 표준가를 그대로 쓰지 않는다
     const ck = k === "tox" ? (checks?.get(r.seq) ?? []) : [];
-    const why = q && q.cur.missing > 0 ? "missing_item" : (k === "tox" && !(t.std.price && t.std.price > 0)) || l.total <= 0 ? "no_price" : ck.length ? "check" : null;
-    return { seq: r.seq, name: r.name, kind: k, amount: why ? null : l.total, changes: l.changes, priced: !why, why, checks: ck };
+    const lines = all.map((x) => testLines(x, data.rules));
+    const missing = all.some((x) => { const q = testKind(x) === "pd" ? pdQuote(x) : null; return !!q && q.cur.missing > 0; });
+    const noPrice = all.some((x, i) => (testKind(x) === "tox" && !(x.std.price && x.std.price > 0)) || lines[i].total <= 0);
+    const why = missing ? "missing_item" : noPrice ? "no_price" : ck.length ? "check" : null;
+    return { seq: r.seq, name: r.name, kind: k, amount: why ? null : lines.reduce((a, l) => a + l.total, 0), changes: lines.reduce((a, l) => a + l.changes, 0), priced: !why, why, checks: ck };
   });
   return { rows: out, sum: out.reduce((a, r) => a + (r.amount ?? 0), 0), complete: out.length > 0 && out.every((r) => r.priced) };
 }
@@ -960,11 +1000,34 @@ export function docMatchesQuote(data: DocData, items: { seq: number; avail: stri
   // 합계 절사(0055)도 할인처럼 행 금액과 견적서 합계를 어긋나게 한다
   if (docTotals(data).rounding !== 0) return false;
   const want = items.filter((i) => i.avail && i.avail !== "불가");
-  if (!want.length || data.tests.length !== want.length) return false;
+  const seqs = new Set(want.map((i) => i.seq));
+  if (!want.length || data.tests.some((t) => t.rfqSeq == null || !seqs.has(t.rfqSeq))) return false;
   return want.every((i) => {
-    const t = data.tests.find((x) => x.rfqSeq === i.seq);
+    const row = data.tests.filter((x) => x.rfqSeq === i.seq);
     const amount = i.amount == null || i.amount === "" ? NaN : Number(i.amount);
-    return !!t && Number.isFinite(amount) && testLines(t, data.rules).total === Math.round(amount);
+    return row.length > 0 && Number.isFinite(amount) && row.reduce((a, t) => a + testLines(t, data.rules).total, 0) === Math.round(amount);
+  });
+}
+
+/**
+ * 견적서의 시험을 회신 행으로 모은다. 본시험에 붙은 줄(회복시험·TK 등)은 그 행에 더한다.
+ * 기간은 본시험 기간에 회복 기간을 더하고, 나머지 줄은 함께 진행하는 것으로 본다. totals 를 주면 그 금액을 쓴다 (할인을 나눈 값)
+ */
+export function replyLines(data: DocData, totals?: ReadonlyMap<string, number>): { seq: number; amount: number; weeks: number | null; extra: Record<string, string | string[]> }[] {
+  const seqs = [...new Set(data.tests.flatMap((t) => (typeof t.rfqSeq === "number" ? [t.rfqSeq] : [])))];
+  return seqs.map((seq) => {
+    const row = data.tests.filter((t) => t.rfqSeq === seq);
+    const parts = row.filter((t) => t.partOf);
+    const main = row.filter((t) => !t.partOf);
+    const own = Math.max(0, ...main.map((t) => t.weeks ?? 0));
+    const rec = parts.filter((t) => t.role === "recovery").reduce((a, t) => a + (t.weeks ?? 0), 0);
+    const other = Math.max(0, ...parts.filter((t) => t.role !== "recovery").map((t) => t.weeks ?? 0));
+    const extra: Record<string, string | string[]> = Object.assign({}, ...main.map((t) => replyExtra(t)));
+    const incl = [...new Set([...row.flatMap((t) => testIncl(t)), ...parts.map((t) => t.title.slice(0, 80))])].slice(0, 20);
+    if (incl.length) extra.incl = incl;
+    // 붙은 줄이 있는 행은 한 줄이라도 금액이 없으면 행 금액을 내지 않는다 (일부만 더한 값이 회신에 들어가지 않게)
+    const open = parts.length > 0 && row.some((t) => testLines(t, data.rules).total <= 0);
+    return { seq, amount: open ? 0 : row.reduce((a, t) => a + (totals?.get(t.uid) ?? testLines(t, data.rules).total), 0), weeks: Math.max(own ? own + rec : 0, other) || null, extra };
   });
 }
 
@@ -983,9 +1046,10 @@ const normName = (s: string) => s.toLowerCase().replace(/[\s()·,]/g, "");
  * 독성 시험에 의뢰자 요청 조건을 옮긴다. 금액은 기관이 넣은 변경 단가(testLines)로 바뀐다.
  * - 회복시험: 표준에 회복군이 없으면 대조군·최고용량군에 넣는다(군당 성별 마릿수 = 기관 표준 회복 마릿수, 없으면 본시험의 절반). "없음"이면 뺀다
  * - TK·조제물분석·조직병리·용량설정시험: 포함이면 그 평가항목을 켜고, 미포함이면 끈다(표준가에 들어 있는 항목은 그대로)
+ * - covered: 따로 한 줄로 붙인 조건 (lib/companions attachLines). 본시험 설계에는 넣지 않는다
  * applied: 계산기로 옮겨 금액까지 나온 조건 (회신 초안 확인 칸 이름과 같다). 단가가 없으면 옮기기만 하고 applied 에 넣지 않는다
  */
-export function toxFromRequest(t: DocTest, get: (id: string) => string, stdRecoveryPerSex: number | null = null): { test: DocTest; applied: string[]; orig: Orig | undefined } {
+export function toxFromRequest(t: DocTest, get: (id: string) => string, stdRecoveryPerSex: number | null = null, covered: readonly string[] = []): { test: DocTest; applied: string[]; orig: Orig | undefined } {
   const applied: string[] = [];
   let groups = t.groups.map((g) => ({ ...g }));
   let cond = { ...t.cond };
@@ -998,7 +1062,7 @@ export function toxFromRequest(t: DocTest, get: (id: string) => string, stdRecov
     groups = groups.map((g) => ({ ...g, rm: 0, rf: 0 }));
     cond = { ...cond, recovery: "없음" };
     phases = defaultPhases(t.weeks, t.cond.dosing, null, true);
-  } else if (groups.length && Number.isFinite(w) && w > 0) {
+  } else if (groups.length && Number.isFinite(w) && w > 0 && !covered.includes(`회복군 ${rec}`)) {
     const had = groups.some((g) => g.rm + g.rf > 0);
     const stdW = parseInt(t.std.cond.recovery, 10);
     if (!had) {
@@ -1012,7 +1076,7 @@ export function toxFromRequest(t: DocTest, get: (id: string) => string, stdRecov
 
   const evals = t.evals.map((e) => ({ ...e }));
   for (const y of TOX_YN) {
-    const v = get(y.id);
+    const v = covered.includes(y.check) ? "" : get(y.id);
     if (v !== "포함" && v !== "미포함") continue;
     const e = evals.find((x) => normName(x.name).includes(normName(y.key)));
     if (!e) continue;

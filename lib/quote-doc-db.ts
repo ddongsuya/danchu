@@ -12,12 +12,14 @@ import {
   type DocData, type DocHit, type RequestPrice, type DocTest, type DocHead, type QuoteStyle, isLayout, type Rate, type Supplier,
 } from "./quote-doc";
 import type { QuoteLineDef } from "./quote-items";
-import { cleanKd, COST_KEYS, firstInt, newPdGroup, parseCount, parseGroups, parseTimeList, parseTimes, pkGroupsFromRequest, PK_MATRIX, PK_TYPES, type Kind, type Orig } from "./kind-design";
+import { cleanKd, COST_KEYS, firstInt, kindOfCategory, newPdGroup, parseCount, parseGroups, parseTimeList, parseTimes, pkGroupsFromRequest, PK_MATRIX, PK_TYPES, type Kind, type Orig } from "./kind-design";
 import type { Values } from "./rfq-schema";
 import { loadPriceBook } from "./price-book-db";
 import { toxBookRates } from "./tox-price";
 import { snapFor } from "./pd-quote";
 import { featureError } from "./plan-usage";
+import { attachLines } from "./companions";
+import { followGlp, withTodos } from "./quote-checks";
 import { rfqViewOf } from "./quote-load";
 import { cleanRules, isEmptyRules } from "./quote-rules";
 import { revLock, type DocLock, type RevRow } from "./quote-revs";
@@ -282,7 +284,11 @@ export async function createDocFromCatalog(orgId: string, orgName: string, userI
   const data = emptyData(style);
   for (const id of catalogIds.slice(0, 30)) {
     const c = byId.get(id);
-    if (c) data.tests.push(testFromCatalog(c, rates.get(c.item_key) ?? []));
+    if (!c) continue;
+    const t = testFromCatalog(c, rates.get(c.item_key) ?? []);
+    // 반복투여는 회복시험·TK를 붙일지 확인할 곳에서 묻는다 (기관이 따로 관리하는 표준, lib/companions)
+    const todos = withTodos(t, c, {}, []).todos?.filter((x) => ["recovery", "tk"].includes(x.key));
+    data.tests.push(todos?.length ? { ...t, todos } : t);
   }
   for (const name of manual) data.tests.push(blankTest(name, kind));
   await attachPrices(orgId, data);
@@ -337,22 +343,35 @@ async function requestData(orgId: string, orgName: string, a: RequestInput, rule
   for (const r of rows) byKey.set(r.item_key, [...(byKey.get(r.item_key) ?? []), r]);
   const data = emptyData(style);
   const checks = new Map<number, string[]>();
+  const requested = new Set(a.rows.map(rowKey));
   for (const line of a.rows) {
-    const picked = pickVariant(byKey.get(rowKey(line)) ?? [], line, a.payload);
-    if (!picked || !picked.row.available) continue;
+    const all = byKey.get(rowKey(line)) ?? [];
+    const picked = pickVariant(all, line, a.payload);
+    // 기관이 하지 않는 시험은 뺀다. 시험 표준에 없는 시험은 금액 없이 줄만 만든다 (견적서에서 금액을 넣는다)
+    if (picked ? !picked.row.available : all.length) continue;
+    const get = (id: string) => reqGet(a.payload, line.category, id);
+    if (!picked) {
+      const [category, item] = [line.category, line.name];
+      const kind = kindOfCategory(category);
+      data.tests.push({ ...blankTest(item, kind === "pk" ? "other" : kind), category, item, itemKey: rowKey(line), rfqSeq: line.seq });
+      continue;
+    }
     const ck = prefillRow(line, picked, a.payload).checks;
     // 대표가 아닌 동물종·경로로 맞으면 표준가를 그대로 쓰지 않는다 (기관이 금액을 적는다)
     const other = picked.mismatch.includes(PRICE_CHECK_SPECIES) || picked.mismatch.includes(PRICE_CHECK_ROUTE);
     const base = other ? { ...picked.row, std_price: null } : picked.row;
-    const full = (byKey.get(rowKey(line)) ?? []).find((r) => r.id === picked.row.id) ?? picked.row;
+    const full = all.find((r) => r.id === picked.row.id) ?? picked.row;
     const t0 = { ...testFromCatalog(base, rates.get(picked.row.item_key) ?? [], full), rfqSeq: line.seq };
     if (testKind(t0) === "tox") {
-      // 독성: 요청 조건(회복군·TK 등)을 계산기로 옮긴다. 변경 단가로 금액이 나온 조건은 확인 칸에서 뺀다
-      const r = toxFromRequest(t0, (id) => reqGet(a.payload, t0.category, id), base.recovery_per_sex ?? null);
-      data.tests.push(r.orig ? { ...r.test, orig: r.orig } : r.test);
-      checks.set(line.seq, ck.filter((c) => !r.applied.includes(c)));
+      // 독성: 회복시험·TK·조제물분석·용량설정시험은 따로 한 줄(기관의 그 표준)로 붙이고, 나머지 조건은 본시험 설계로 옮긴다
+      const parts = attachLines({ byKey, rates, requested }, t0, full, { recovery: get("recovery"), tk: get("tk"), formulation: get("formulation"), doseRange: get("doseRange") }, new Set(data.tests.map((t) => t.itemKey)));
+      const r = toxFromRequest(t0, get, base.recovery_per_sex ?? null, parts.covered);
+      const left = ck.filter((c) => !r.applied.includes(c) && !parts.covered.includes(c));
+      const host = withTodos({ ...r.test, ...(r.orig ? { orig: r.orig } : {}) }, full, a.payload, left);
+      data.tests.push(host, ...parts.tests.map((t) => followGlp(t, host.cond.glp)));
+      checks.set(line.seq, left);
     } else {
-      data.tests.push(withRequest(t0, a.payload));
+      data.tests.push(withTodos(withRequest(t0, a.payload), full, a.payload, ck));
       checks.set(line.seq, ck);
     }
   }

@@ -275,7 +275,7 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
             )}
           </nav>
           {!readOnly && <button type="button" className="qed__add" onClick={() => setPicker(true)}><Plus size={16} aria-hidden="true" />시험 추가</button>}
-          <p className="qed__railnote">시험을 추가하면 시험 목록의 <b>표준가와 포함 범위</b>로 채워져요. 달라진 곳만 추가 비용으로 계산해요.</p>
+          <p className="qed__railnote">시험을 추가하면 시험 표준의 <b>표준가와 포함 범위</b>로 채워져요. 달라진 곳만 추가 비용으로 계산해요.</p>
         </aside>
 
         {/* 가운데: 책상 위 페이지 */}
@@ -643,7 +643,7 @@ function TestEdit({ t, idx, count, head, style, set, onRemove, onMove, pageNo, t
             );
           })}
         </ul>
-      ) : <p className="qed__muted">시험 목록에 표준가에 든 항목이 없어요.</p>}
+      ) : <p className="qed__muted">시험 표준에 표준가에 든 항목이 없어요.</p>}
       {!readOnly && <EvalAdder onAdd={(name) => set({ evals: [...t.evals, { name, on: true, base: true }] })} />}
       {!readOnly && (
         <RuleAdder
@@ -656,9 +656,9 @@ function TestEdit({ t, idx, count, head, style, set, onRemove, onMove, pageNo, t
               try {
                 const cur = await fetch(`/api/cro/rates?itemKey=${encodeURIComponent(t.itemKey)}`).then((x) => (x.ok ? x.json() : Promise.reject(new Error("read"))));
                 const res = await fetch("/api/cro/rates", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemKey: t.itemKey, prices: [], rates: [...((cur as { rates?: Rate[] }).rates ?? []), r] }) });
-                if (!res.ok) { const j = (await res.json().catch(() => ({}))) as { error?: string }; return j.error ?? "시험 목록에 저장하지 못했어요. 이 견적에만 넣으려면 적용 범위를 바꿔 주세요."; }
+                if (!res.ok) { const j = (await res.json().catch(() => ({}))) as { error?: string }; return j.error ?? "시험 표준에 저장하지 못했어요. 이 견적에만 넣으려면 적용 범위를 바꿔 주세요."; }
               } catch {
-                return "시험 목록에 저장하지 못했어요. 이 견적에만 넣으려면 적용 범위를 바꿔 주세요.";
+                return "시험 표준에 저장하지 못했어요. 이 견적에만 넣으려면 적용 범위를 바꿔 주세요.";
               }
             }
             set(r.kind === "flat" ? { rates: [...t.rates, r], evals: [...t.evals, { name: r.label, on: true, base: false, rateId: r.id }] } : { rates: [...t.rates, r], qty: { ...t.qty, [r.id]: a.qty ?? 1 } });
@@ -669,7 +669,7 @@ function TestEdit({ t, idx, count, head, style, set, onRemove, onMove, pageNo, t
 
       {qtyRates.length > 0 && (
         <>
-          <div className="qed__h2row"><h2 className="qd__h2">수량 항목</h2><span>시험 목록의 추가 비용 단가</span></div>
+          <div className="qed__h2row"><h2 className="qd__h2">수량 항목</h2><span>시험 표준의 추가 비용 단가</span></div>
           <ul className="qed__qty">
             {qtyRates.map((r) => (
               <li key={r.id}>
@@ -708,7 +708,7 @@ function BlueprintHits({ hits, onApply, onSkip, hasRow }: { hits: BpHit[]; onApp
           return (
             <li key={hitKey(h)}>
               <button type="button" className="qed__bpchip" disabled={missing} onClick={() => onApply(h)}><Plus size={14} aria-hidden="true" /> {hitLabel(h.action)}</button>
-              {missing ? <small>시험 목록에 없는 시험이에요</small> : h.mode === "auto" ? <small>기본 포함 규칙</small> : null}
+              {missing ? <small>시험 표준에 없는 시험이에요</small> : h.mode === "auto" ? <small>기본 포함 규칙</small> : null}
               {onSkip && <button type="button" className="btxt" aria-label={`${hitLabel(h.action)} 넘기기`} onClick={() => onSkip(h)}>넘기기</button>}
             </li>
           );
@@ -881,7 +881,7 @@ function RuleAdder({ onAdd, canSave }: { onAdd: (r: RuleAdd) => Promise<string |
                 <legend>적용 범위</legend>
                 <div className="chips">
                   <label className="chip" data-on={!toCatalog ? "1" : "0"}><input type="radio" name="qed-rule-scope" className="sr-only" checked={!toCatalog} onChange={() => setToCatalog(false)} />이 견적만</label>
-                  <label className="chip" data-on={toCatalog ? "1" : "0"}><input type="radio" name="qed-rule-scope" className="sr-only" checked={toCatalog} onChange={() => setToCatalog(true)} />시험 목록 규칙에도 저장</label>
+                  <label className="chip" data-on={toCatalog ? "1" : "0"}><input type="radio" name="qed-rule-scope" className="sr-only" checked={toCatalog} onChange={() => setToCatalog(true)} />시험 표준 규칙에도 저장</label>
                 </div>
               </fieldset>
             )}
@@ -939,9 +939,9 @@ function TestLedger({ t, set, readOnly, rules }: { t: DocTest; set: (p: Partial<
       <ul className="qed__ledgerrows">
         <li>
           <div><span>표준가</span>{!kindPriced && (manualPrice || t.std.price == null) ? <input aria-label="표준가" className="qed__num" inputMode="numeric" disabled={readOnly} value={t.std.price ? n(t.std.price) : ""} placeholder="금액 입력" onChange={(e) => set({ std: { ...t.std, price: e.target.value ? Number(digits(e.target.value)) : null } })} /> : <b className="tnum">{n(stdShown)}</b>}</div>
-          <small>{[t.subtitle, t.std.summary].filter(Boolean).join(" · ") || (manualPrice ? "시험 목록에 없는 시험이에요" : "")}</small>
-          {kindPriced && c.base === 0 && <small className="qed__warn">기관 표준 금액이 비어 있어요. 왼쪽 설계의 금액 칸에 넣거나 시험 목록에서 정해요.</small>}
-          {!kindPriced && !manualPrice && t.std.price == null && <small className="qed__warn">시험 목록에 {t.std.choices ? `${[t.cond.species, t.cond.route].filter(Boolean).join(" · ")} 조건의` : "이 조건의"} 표준가가 없어요. <Link href={`/cro/catalog?item=${encodeURIComponent(t.itemKey)}`}>표준가 정하기</Link></small>}
+          <small>{[t.subtitle, t.std.summary].filter(Boolean).join(" · ") || (manualPrice ? "시험 표준에 없는 시험이에요" : "")}</small>
+          {kindPriced && c.base === 0 && <small className="qed__warn">기관 표준 금액이 비어 있어요. 왼쪽 설계의 금액 칸에 넣거나 시험 표준에서 정해요.</small>}
+          {!kindPriced && !manualPrice && t.std.price == null && <small className="qed__warn">시험 표준에 {t.std.choices ? `${[t.cond.species, t.cond.route].filter(Boolean).join(" · ")} 조건의` : "이 조건의"} 표준가가 없어요. <Link href={`/cro/catalog?item=${encodeURIComponent(t.itemKey)}`}>표준가 정하기</Link></small>}
         </li>
         {c.lines.filter((l) => l.kind !== "extra").map((l, k) => (
           <li key={k}><div><span>{l.label}</span><b className="tnum">{signed(l.amount)}</b></div><small className="tnum">{l.formula}</small>{l.amount === 0 && <small className="qed__warn">단가가 비어 있어 금액이 0원이에요.</small>}</li>
@@ -1105,10 +1105,10 @@ export function TestPicker({ catalog, rates, onAdd, onClose }: { catalog: Catalo
             ))}
           </div>
         ))}
-        {!byItem.size && <p className="qed__muted">{catalog.length ? "찾는 시험이 없어요." : "시험 목록에 담은 시험이 없어요."}</p>}
+        {!byItem.size && <p className="qed__muted">{catalog.length ? "찾는 시험이 없어요." : "시험 표준에 담은 시험이 없어요."}</p>}
       </div>
       <div className="qed__dlgfoot">
-        <Link href="/cro/catalog" className="btxt">시험 목록 열기</Link>
+        <Link href="/cro/catalog" className="btxt">시험 표준 열기</Link>
         <button type="button" className="b2 bsm" onClick={() => onAdd(blankTest())}>목록에 없는 시험 직접 추가</button>
       </div>
     </dialog>

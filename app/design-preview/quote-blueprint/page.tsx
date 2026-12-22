@@ -19,7 +19,7 @@ const NAV: NavItem[] = [
   { href: "/cro/requests", label: "받은 요청", icon: "inbox" },
   { href: "/cro/quotes", label: "제출한 견적", icon: "doc" },
   { href: "/design-preview/quote-fill", label: "견적서", icon: "quote" },
-  { href: "/design-preview/catalog", label: "시험 목록", icon: "list" },
+  { href: "/design-preview/catalog", label: "시험 표준", icon: "list" },
 ];
 
 /**

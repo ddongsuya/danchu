@@ -45,7 +45,7 @@ export const SITUATIONS: Situation[] = [
 
   { id: "B1", group: "표준 시험 찾기 (독성)", level: "꼭", open: true, scenario: "gana", screen: "check", title: "기준에 있고 금액도 있는 시험", expect: "표준가가 그대로 들어가고 확인할 곳에 나오지 않음", try: "단회투여독성 4,600,000원이 확인할 곳 없이 들어갔는지 보세요." },
   { id: "B2", group: "표준 시험 찾기 (독성)", level: "꼭", open: true, scenario: "gana", screen: "check", title: "기준에 있지만 금액이 빈 시험", expect: "확인할 곳에 \"금액 없음\"으로 나오고, 그 자리에서 넣은 뒤 표준가로 저장할지 따로 물음", try: "Ames에 금액을 넣어 보세요. 표준가로 저장 칸은 꺼진 채로 시작해야 해요." },
-  { id: "B3", group: "표준 시험 찾기 (독성)", level: "꼭", open: true, scenario: "gana", screen: "check", title: "기관 시험 목록에 아예 없는 시험", expect: "새 줄로 추가되고 금액 입력을 기다림, 시험 목록에 더할지 물음", try: "hERG 줄에 금액을 넣고 시험 목록에 더하기를 골라 보세요." },
+  { id: "B3", group: "표준 시험 찾기 (독성)", level: "꼭", open: true, scenario: "gana", screen: "check", title: "기관 시험 표준에 아예 없는 시험", expect: "새 줄로 추가되고 금액 입력을 기다림, 시험 표준에 더할지 물음", try: "hERG 줄에 금액을 넣고 시험 표준에 더하기를 골라 보세요." },
   { id: "B4", group: "표준 시험 찾기 (독성)", level: "꼭", open: false, title: "동물종이나 투여 경로가 기준과 다름", expect: "조건별 표준가가 있으면 그 금액, 없으면 확인할 곳으로 표시됨" },
   { id: "B5", group: "표준 시험 찾기 (독성)", level: "가끔", open: false, title: "요청서 시험 이름이 기관 시험 이름과 다르게 적힘", expect: "가장 비슷한 기관 시험이 연결되고, 연결된 이름이 확인할 곳에 보임" },
 

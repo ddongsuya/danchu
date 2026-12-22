@@ -514,7 +514,7 @@ function ToxCard({ on, onSaved, readOnly, local }: { on: boolean; onSaved: (v: b
         <h2 id="pb-tox">독성시험 동물 단가에도 쓰기</h2>
         <button type="button" className="tgl" aria-pressed={on} aria-labelledby="pb-tox" onClick={() => void flip()} disabled={readOnly || busy}><span /></button>
       </div>
-      {msg ? <p className="fld__err" role="alert">{msg}</p> : <p className="pb__mut">시험 목록의 독성 동물·회복군 단가가 빈 칸이면 동물 분류 단가로 계산해요.</p>}
+      {msg ? <p className="fld__err" role="alert">{msg}</p> : <p className="pb__mut">시험 표준의 독성 동물·회복군 단가가 빈 칸이면 동물 분류 단가로 계산해요.</p>}
     </section>
   );
 }

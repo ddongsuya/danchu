@@ -1,5 +1,7 @@
 "use client";
 
+import { RECOVERY_KEY, isRepeatDose } from "@/lib/companions";
+import { CompanionFields } from "./StandardLinks";
 import { useToast } from "@/components/ui/Toast";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { withObj } from "@/lib/cro-due";
@@ -136,7 +138,7 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
   }
   if (view.kind === "wizard") {
     const row = rows.find((r) => r.id === view.queue[view.at]);
-    const done = () => { setView({ kind: "list" }); toast("시험 목록에 담았어요"); };
+    const done = () => { setView({ kind: "list" }); toast("시험 표준에 담았어요"); };
     if (!row) return ListView();
     return (
       <Wizard
@@ -167,7 +169,7 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
       <div className="tl">
         <div className="tl__head">
           <div>
-            <h1>시험 목록</h1>
+            <h1>시험 표준</h1>
             <p>여기 적은 조건과 표준가로 회신 초안과 견적서가 채워져요. 다른 기관과 의뢰자에게는 보이지 않아요.</p>
           </div>
           <button type="button" className="b1 tl__add" onClick={() => setView({ kind: "pick" })} disabled={readOnly}><Plus size={18} weight="bold" aria-hidden="true" />시험 추가</button>
@@ -197,7 +199,7 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
 
         {groups.length === 0 ? (
           // 첫 사용 · 검색 0건 · 분류 0건을 나눈다 (시안 검토판 c-catalog~first · ~zero · ~fz)
-          !rows.length ? <EmptyState title="아직 시험 목록이 없어요" action={<button type="button" className="b1 bsm" onClick={() => setView({ kind: "pick" })} disabled={readOnly}>시험 추가</button>} />
+          !rows.length ? <EmptyState title="아직 시험 표준이 없어요" action={<button type="button" className="b1 bsm" onClick={() => setView({ kind: "pick" })} disabled={readOnly}>시험 추가</button>} />
             : q.trim() ? <EmptyState kind="filtered" title={`'${q.trim()}'와 맞는 시험이 없어요`} action={<button type="button" className="b2 bsm" onClick={() => setQ("")}>검색 지우기</button>} />
               : <EmptyState kind="filtered" title={`${cat} 시험이 없어요`} action={<button type="button" className="b2 bsm" onClick={() => setCat("")}>필터 지우기</button>} />
         ) : groups.map((g) => (
@@ -239,7 +241,7 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
             rates={rates[open.item_key]}
             readOnly={readOnly}
             onClose={() => setOpenId(null)}
-            onSave={async (draft, r) => { await saveRow(draft, r); setOpenId(null); toast("시험 목록을 저장했어요"); }}
+            onSave={async (draft, r) => { await saveRow(draft, r); setOpenId(null); toast("시험 표준을 저장했어요"); }}
             onRemove={() => removeRow(open)}
           />
         )}
@@ -288,7 +290,7 @@ function Pick({ items, rows, orgCategories, first, readOnly, onBack, onAdd }: {
 
   return (
     <div className="tp">
-      {onBack && <button type="button" className="tp__back" onClick={onBack}><ArrowLeft size={18} aria-hidden="true" />시험 목록</button>}
+      {onBack && <button type="button" className="tp__back" onClick={onBack}><ArrowLeft size={18} aria-hidden="true" />시험 표준</button>}
       <h1>{first ? "자주 하는 시험부터 골라 주세요" : "시험 추가"}</h1>
       <p className="tp__lead">고른 시험에 조건과 표준가를 적어 두면 회신 초안과 견적서가 그 값으로 채워져요. 적은 값은 다른 기관과 의뢰자에게 보이지 않아요.</p>
 
@@ -508,8 +510,9 @@ export function DesignFields({ row, onChange, k, errors = {} }: { row: CatalogRo
       <Int id={`${k}-gc`} label="대조군" value={row.groups_ctrl} onChange={(v) => onChange({ groups_ctrl: v })} unit="군" max={20} />
       <Int id={`${k}-gt`} label="시험군" value={row.groups_test} onChange={(v) => onChange({ groups_test: v })} unit="군" max={20} />
       <Int id={`${k}-ps`} label="군당 마릿수 (암수 각)" value={row.per_sex} onChange={(v) => onChange({ per_sex: v })} unit="마리" max={200} />
-      <Int id={`${k}-rw`} label="회복 기간" value={row.recovery_weeks} onChange={(v) => onChange({ recovery_weeks: v })} unit="주" max={52} placeholder="없음" error={errors.rw} />
-      <Int id={`${k}-rp`} label="회복군 마릿수 (암수 각)" value={row.recovery_per_sex} onChange={(v) => onChange({ recovery_per_sex: v })} unit="마리" max={100} />
+      {/* 회복 기간은 회복시험 표준의 칸. 본시험에는 나누기 전에 섞어 적은 표준에서만 보인다 */}
+      {(row.item_key === RECOVERY_KEY || !isRepeatDose(row.category, row.item) || !!row.recovery_weeks || !!row.recovery_per_sex) && <Int id={`${k}-rw`} label="회복 기간" value={row.recovery_weeks} onChange={(v) => onChange({ recovery_weeks: v })} unit="주" max={52} placeholder="없음" error={errors.rw} />}
+      {row.item_key !== RECOVERY_KEY && (!isRepeatDose(row.category, row.item) || !!row.recovery_weeks || !!row.recovery_per_sex) && <Int id={`${k}-rp`} label="회복군 마릿수 (암수 각)" value={row.recovery_per_sex} onChange={(v) => onChange({ recovery_per_sex: v })} unit="마리" max={100} />}
       <div className="fld">
         <label className="fld__lab" htmlFor={`${k}-dosing`}>투여 기간·횟수</label>
         <input id={`${k}-dosing`} className="inp" value={row.dosing ?? ""} onChange={(e) => onChange({ dosing: e.target.value.slice(0, 120) || null })} placeholder="예: 28일, 1일 1회" />
@@ -665,6 +668,7 @@ function Drawer({ row, rates, readOnly, onClose, onSave, onRemove }: {
               </div>
             ) : (
               <div className="td__open">
+                <CompanionFields row={d} onChange={set} />
                 {byKind ? <KindStructure row={d} onChange={set} k={k} /> : <DesignFields row={d} onChange={set} k={k} />}
                 {!byKind && <IncludesField row={d} onChange={set} />}
                 <OptionsField row={d} onChange={set} />
@@ -726,7 +730,7 @@ function Drawer({ row, rates, readOnly, onClose, onSave, onRemove }: {
               </div>
               {d.species.length > 1 && hasGroups && <p className="td__mut">동물종마다 단가가 다르면 동물종 줄에 적어요. 비워 두면 {d.species[0]} 단가로 계산해요.</p>}
               <button type="button" className="td__link" onClick={() => { setRs([...list, { id: uid("r"), kind: "flat", label: "", unit: "시험", add: null, deduct: null, shown: "" }]); setDirty(true); }}>+ 평가항목 추가</button>
-              {/* 수량 항목 (11-06 시험 목록 통합 때 빠진 것 복구): 견적서에서 수량을 적으면 수량 × 단가로 더하거나 뺀다 */}
+              {/* 수량 항목 (11-06 시험 표준 통합 때 빠진 것 복구): 견적서에서 수량을 적으면 수량 × 단가로 더하거나 뺀다 */}
               {!byKind && <button type="button" className="td__link" onClick={() => { setRs([...list, { id: uid("r"), kind: "qty", label: "", unit: "건", add: null, deduct: null, shown: "" }]); setDirty(true); }}>+ 수량 항목 추가</button>}
             </section>
           )}

@@ -1,0 +1,48 @@
+/* 확인할 곳 (app/cro/docs/[id]/check) */
+.qc__sv, .qc__muted { font-size: 13px; color: var(--muted); }
+.qc__grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.qc__main { display: grid; gap: 16px; min-width: 0; }
+.qc__h { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.qc__h h2 { font-size: 16px; font-weight: 650; letter-spacing: -.01em; color: var(--ink); }
+.qc__h h2 span { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.qc__lk { font-size: 13px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.qc__row { display: grid; grid-template-columns: minmax(0, 1fr) 150px 160px 140px; gap: 12px; align-items: center; padding: 12px; border-top: 1px solid var(--track); }
+.qc__row--h { font-size: 12.5px; color: var(--muted); font-weight: 600; padding-block: 0 8px; border-top: 0; }
+.qc__row[data-open], .qc__item[data-open] { background: var(--sf); }
+.qc__name { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.qc__name b, .qc__item b, .qc__lines b { font-size: 14.5px; font-weight: 600; color: var(--ink); }
+.qc__name small, .qc__item small, .qc__lines small { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.qc__last { font-size: 13px; color: var(--body); }
+.qc__last i { display: none; }
+.qc__won input { width: 100%; text-align: right; padding-right: 32px; font-variant-numeric: tabular-nums; }
+.qc__keep { display: flex; gap: 8px; align-items: center; min-height: 40px; font-size: 13px; color: var(--ink); }
+.qc__keep input { width: 18px; height: 18px; accent-color: var(--ink); }
+.qc__item { display: grid; gap: 10px; padding: 14px 12px; border-radius: var(--r-md); font-size: 14px; color: var(--body); }
+.qc__item + .qc__item { margin-top: 8px; }
+.qc__opts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.qc__opts .b2 { gap: 8px; }
+.qc__opts .b2 .tnum { color: var(--muted); font-weight: 500; }
+.qc__opts .b2[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--wh); }
+.qc__opts .b2[aria-pressed="true"] .tnum { color: inherit; }
+.qc__opts .qc__won { width: 160px; }
+.qc__lines { list-style: none; margin: 0 0 14px; padding: 0; }
+.qc__lines li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--track); }
+.qc__lines li[data-part] { padding-left: 20px; }
+.qc__lines li > span { white-space: nowrap; color: var(--ink); font-size: 14px; }
+.card.qc__sum { position: sticky; top: 20px; display: grid; gap: 14px; }
+.qc__sum .qc__h { margin: 0; }
+.qc__sum dl { display: grid; grid-template-columns: 1fr auto; gap: 10px 0; margin: 0; font-size: 14px; align-items: center; }
+.qc__sum dt { color: var(--muted); }
+.qc__sum dd { margin: 0; text-align: right; color: var(--ink); }
+.qc__sum .qc__won { width: 140px; }
+.qc__sum .qc__tot { padding-top: 12px; border-top: 1px solid var(--ink); font-weight: 650; color: var(--ink); align-self: stretch; }
+.qc__sum dd.qc__tot { font-size: 18px; }
+.qc__sum .b1, .qc__sum .b2 { width: 100%; justify-content: center; }
+.qc__over { display: grid; gap: 6px; font-size: 13px; color: var(--ink); padding: 12px; border: 1px solid var(--ink); border-radius: var(--r-md); }
+.qc__err { font-size: 13px; color: var(--err); }
+@media (max-width: 1100px) { .qc__grid { grid-template-columns: minmax(0, 1fr); } .card.qc__sum { position: static; } }
+@media (max-width: 720px) {
+  .qc__row--h { display: none; }
+  .qc__row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .qc__last i { display: inline; font-style: normal; color: var(--muted); margin-right: 6px; }
+}

@@ -172,8 +172,7 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
     const r = await fetch("/api/cro/docs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ catalogIds: ids, manual, kind: kind ?? "tox", client: head.client, substance: head.substance, companyId: crm?.companyId, contactId: crm?.contactId, dealId: crm?.dealId }) }).catch(() => null);
     const d = (await r?.json().catch(() => ({}))) as { id?: string; error?: string } | undefined;
     if (!r?.ok || !d?.id) { setBusy(false); setErr(d?.error || "견적서를 만들지 못했어요. 네트워크를 확인하고 다시 시도해 주세요."); return; }
-    const nextStep = data.tests.some((t) => needsPrice(t, testKind(t))) ? "price" : "change";
-    router.replace(`/cro/docs/${d.id}/fill?step=${nextStep}`);
+    router.replace(`/cro/docs/${d.id}/check`);
   };
 
   /** 금액 단계: "시험 목록에도 저장"을 켠 시험의 표준가를 시험 목록에 적는다 */
@@ -262,9 +261,9 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
 
   if (step === "tests") {
     h = "어떤 시험을 넣을까요?";
-    lead = "시험 목록에 적어 둔 조건과 표준가로 채워져요.";
+    lead = "시험 표준에 적어 둔 조건과 표준가로 채워져요.";
     body = <TestsQ catalog={isNew && kind ? catalog.filter((c) => kindOfCategory(c.category) === kind) : catalog} kind={isNew ? kind ?? "tox" : "tox"} rates={rates} tests={data.tests} readOnly={readOnly} onChange={(tests) => setDoc({ tests })} />;
-    if (isNew && kind) lead = `시험 목록의 ${KINDS[kind].name} 시험이에요. 적어 둔 설계와 금액으로 채워져요.`;
+    if (isNew && kind) lead = `시험 표준의 ${KINDS[kind].name} 시험이에요. 적어 둔 설계와 금액으로 채워져요.`;
     nextLabel = data.tests.length ? `${data.tests.length}개 넣기` : "시험을 골라 주세요";
     canNext = canNext && data.tests.length > 0 && !busy;
     if (busy) nextLabel = "만드는 중…";
@@ -274,7 +273,7 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
     // 적는 동안 줄이 사라지지 않게, 이 단계에서 금액을 적은 시험도 함께 둔다
     const list = data.tests.filter((t) => needsPrice(t, testKind(t)) || (saveToList[t.uid] !== undefined));
     h = list.length ? `기준 금액이 없는 시험이 ${list.length}개 있어요` : "모든 시험에 금액이 있어요";
-    lead = "이 견적서에 쓸 금액을 적어 주세요. 시험 목록에도 저장하면 다음 견적서부터 바로 채워져요.";
+    lead = "이 견적서에 쓸 금액을 적어 주세요. 시험 표준에도 저장하면 다음 견적서부터 바로 채워져요.";
     body = (
       <div className="qf__list">
         {list.map((t) => testKind(t) !== "tox" ? (
@@ -285,7 +284,7 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
               {t.catalogId && (
                 <label className="qf__save">
                   <input type="checkbox" checked={saveToList[t.uid] !== false} disabled={readOnly} onChange={(e) => setSaveToList((s) => ({ ...s, [t.uid]: e.target.checked }))} />
-                  시험 목록 기준 금액으로도 저장
+                  시험 표준에도 저장
                 </label>
               )}
             </div>
@@ -299,7 +298,7 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
               {t.catalogId && canSave(t) && (
                 <label className="qf__save">
                   <input type="checkbox" checked={saveToList[t.uid] !== false} disabled={readOnly} onChange={(e) => setSaveToList((s) => ({ ...s, [t.uid]: e.target.checked }))} />
-                  시험 목록 표준가로도 저장
+                  시험 표준에도 저장
                 </label>
               )}
             </div>
@@ -340,7 +339,7 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
   if (step === "detail" && cur) {
     const c = testLines(cur, data.rules);
     h = `${cur.title}, 무엇이 다른가요?`;
-    lead = changing.length > 1 ? `바꿀 시험 ${changing.length}개 중 ${at + 1}번째예요. 바꾼 곳만 추가 비용으로 더해요.` : "바꾼 곳만 추가 비용으로 더해요. 단가는 시험 목록에 적은 값이에요.";
+    lead = changing.length > 1 ? `바꿀 시험 ${changing.length}개 중 ${at + 1}번째예요. 바꾼 곳만 추가 비용으로 더해요.` : "바꾼 곳만 추가 비용으로 더해요. 단가는 시험 표준에 적은 값이에요.";
     body = <DetailQ key={cur.uid} t={cur} readOnly={readOnly} set={(p) => setTest(cur.uid, p)} />;
     const zero = c.lines.filter((l) => l.amount === 0 && l.kind !== "extra");
     const rows = kindRows(cur, data.rules);
@@ -349,7 +348,7 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
       <div className="qf__cost" aria-live="polite">
         <span className="qf__help tnum">{rows ? (c.total !== c.base ? `기관 표준 ${n(c.base)}원에서 ${c.total > c.base ? "+" : "-"}${n(Math.abs(c.total - c.base))}원` : `기관 표준 ${n(c.base)}원과 동일`) : [`표준가 ${cur.std.price != null ? n(cur.std.price) : "없음"}`, ...c.lines.map((l) => `${l.label} ${l.amount < 0 ? `- ${n(-l.amount)}` : n(l.amount)}`)].join(" + ").replace(/\+ -/g, "-")}</span>
         <b>이 시험 금액 <mark className="tnum">{n(c.total)}원</mark></b>
-        {!rows && zero.length > 0 && <span className="qf__warn">{zero.map((l) => l.label.split(" · ")[0]).join(", ")} 단가가 비어 있어 0원이에요. <Link href={`/cro/catalog?item=${encodeURIComponent(cur.itemKey)}`}>시험 목록에서 적기</Link></span>}
+        {!rows && zero.length > 0 && <span className="qf__warn">{zero.map((l) => l.label.split(" · ")[0]).join(", ")} 단가가 비어 있어 0원이에요. <Link href={`/cro/catalog?item=${encodeURIComponent(cur.itemKey)}`}>시험 표준에서 적기</Link></span>}
       </div>
     );
     nextLabel = at < changing.length - 1 ? "다음 시험" : "다음";
@@ -475,9 +474,9 @@ function TestsQ({ catalog, kind, rates, tests, readOnly, onChange }: { catalog: 
   if (!catalog.length) {
     return (
       <div className="qf__empty">
-        <b>시험 목록에 담은 시험이 없어요</b>
+        <b>시험 표준에 담은 시험이 없어요</b>
         <span>아래에 시험 이름을 직접 적어도 돼요.</span>
-        <Link className="b2 bsm" href="/cro/catalog">시험 목록 열기</Link>
+        <Link className="b2 bsm" href="/cro/catalog">시험 표준 열기</Link>
         <Own value={own} setValue={setOwn} onAdd={(name) => onChange([...tests, blankTest(name, kind)])} disabled={readOnly} />
         {manual.length > 0 && <ManualList tests={manual} onRemove={(u) => onChange(tests.filter((t) => t.uid !== u))} />}
       </div>
@@ -515,7 +514,7 @@ function Own({ value, setValue, onAdd, disabled }: { value: string; setValue: (v
   const add = () => { const s = value.trim().slice(0, 120); if (s) { onAdd(s); setValue(""); } };
   return (
     <div className="qf__q">
-      <label className="qf__lab" htmlFor="qf-own">시험 목록에 없는 시험</label>
+      <label className="qf__lab" htmlFor="qf-own">시험 표준에 없는 시험</label>
       <div className="qf__own">
         <input id="qf-own" className="inp" value={value} placeholder="시험 이름" disabled={disabled} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
         <button type="button" className="b2" disabled={disabled || !value.trim()} onClick={add}>넣기</button>
@@ -613,8 +612,8 @@ function DetailQ({ t, readOnly, set }: { t: DocTest; readOnly: boolean; set: (p:
           <CondField label="회복 기간" value={t.cond.recovery} was={t.std.cond.recovery} disabled={readOnly} onChange={(v) => set((x) => ({ ...x, cond: { ...x.cond, recovery: v } }))} />
           <CondField label="GLP" value={t.cond.glp} was={t.std.cond.glp} opts={["GLP", "Non-GLP"]} disabled={readOnly} onChange={(v) => set((x) => ({ ...x, cond: { ...x.cond, glp: v } }))} />
           <CondField label="시험 기준" value={t.cond.guideline} was={t.std.cond.guideline} disabled={readOnly} onChange={(v) => set((x) => ({ ...x, cond: { ...x.cond, guideline: v } }))} />
-          {ch && t.std.price == null && <p className="qf__warn qf__span">시험 목록에 {[t.cond.species, t.cond.route].join(" · ")} 조건의 표준가가 없어요. <Link href={`/cro/catalog?item=${encodeURIComponent(t.itemKey)}`}>표준가 정하기</Link></p>}
-          {ch && <p className="qf__help qf__span">동물종·투여경로를 바꾸면 시험 목록의 그 조건 표준가와 동물종 단가로 다시 계산해요.</p>}
+          {ch && t.std.price == null && <p className="qf__warn qf__span">시험 표준에 {[t.cond.species, t.cond.route].join(" · ")} 조건의 표준가가 없어요. <Link href={`/cro/catalog?item=${encodeURIComponent(t.itemKey)}`}>표준가 정하기</Link></p>}
+          {ch && <p className="qf__help qf__span">동물종·투여경로를 바꾸면 시험 표준의 그 조건 표준가와 동물종 단가로 다시 계산해요.</p>}
         </div>
       )}
 

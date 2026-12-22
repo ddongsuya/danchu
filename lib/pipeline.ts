@@ -215,7 +215,7 @@ export function buildPipeline(invites: InviteWithQuote[], awards: Award[], now =
         { label: "비교표 열림", at: "", state: "next" },
       ],
       money: i.quote?.total_amount ? [["작성 중인 총액", wonFull(i.quote.total_amount)]] : [["회신 기한", ymdKst(i.reply_by)]],
-      note: undecided ? "참여하지 않으면 청구하지 않아요. 다음 참여 안내에도 영향이 없어요." : "시험 목록에 적어 둔 조건으로 초안이 채워져요.",
+      note: undecided ? "참여하지 않으면 청구하지 않아요. 다음 참여 안내에도 영향이 없어요." : "시험 표준에 적어 둔 조건으로 초안이 채워져요.",
       action: undecided ? { label: "요약 보고 참여 결정", href: `/cro/r/${i.id}` } : { label: stage === "draft" ? "이어 쓰기" : "견적 쓰기", href: `/cro/r/${i.id}/reply` },
     });
   }

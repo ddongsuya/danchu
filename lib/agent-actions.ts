@@ -590,7 +590,7 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
   },
   {
     name: "quote_doc_get", role: "cro", scope: "rfq", level: "read", area: "quote", label: "견적서 보기", feature: "quote_tool", tool: true,
-    description: "이 요청으로 만든 견적서의 시험 줄(조건·군 구성·옵션·기간), 단추가 계산한 금액, 저장 판(updatedAt)을 읽는다. source=manual 이고 금액 0인 줄은 시험 목록·단가표에 맞는 항목이 없어 담당자가 금액을 넣어야 한다.",
+    description: "이 요청으로 만든 견적서의 시험 줄(조건·군 구성·옵션·기간), 단추가 계산한 금액, 저장 판(updatedAt)을 읽는다. source=manual 이고 금액 0인 줄은 시험 표준·단가표에 맞는 항목이 없어 담당자가 금액을 넣어야 한다.",
     input: obj({}),
     run: async (c) => {
       const got = await docFor(c);
@@ -615,7 +615,7 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
   },
   {
     name: "quote_doc_set_amount", role: "cro", scope: "rfq", level: "confirm", area: "quote", label: "견적서 금액 넣기", feature: "quote_tool",
-    description: "사람이 앱 입력란에 넣은 금액을 적는다. 시험 목록·단가표에 금액이 없는 줄(uid)과 할인(discount)만. 비서 도구가 아니다.",
+    description: "사람이 앱 입력란에 넣은 금액을 적는다. 시험 표준·단가표에 금액이 없는 줄(uid)과 할인(discount)만. 비서 도구가 아니다.",
     input: obj({ updatedAt: str("quote_doc_get 의 updatedAt", 64), uid: str("시험 줄", 64), amount: { type: "integer", minimum: 0 }, label: str("금액 줄 이름", 80), discount: { type: "integer", minimum: 0 } }, ["updatedAt"]),
     run: async (c) => {
       const got = await docFor(c);
@@ -658,7 +658,7 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
       if ("status" in got) return got;
       return editDraft(c, (d) => {
         const names = new Map(d.rows.map((r) => [r.seq, r.name]));
-        const mismatched = got.head.data.tests.filter((t) => typeof t.rfqSeq === "number" && t.item && names.has(t.rfqSeq) && names.get(t.rfqSeq) !== t.item).map((t) => t.rfqSeq as number);
+        const mismatched = got.head.data.tests.filter((t) => typeof t.rfqSeq === "number" && !t.partOf && t.item && names.has(t.rfqSeq) && names.get(t.rfqSeq) !== t.item).map((t) => t.rfqSeq as number);
         const data = { ...got.head.data, tests: got.head.data.tests.filter((t) => !mismatched.includes(t.rfqSeq as number)) };
         const r = replyFromDoc(data, d.items);
         return { items: r.items, common: d.common, extra: { filled: r.filled, empty: r.empty.filter((x) => !mismatched.includes(x)), mismatched, docNo: got.head.head.docNo } };
@@ -676,7 +676,7 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
   },
   {
     name: "quote_submit", role: "cro", scope: "rfq", level: "confirm", area: "quote", label: "견적 제출",
-    description: "견적을 의뢰자에게 제출한다. 금액은 이 요청의 견적서(시험 목록 표준가·추가/차감 단가·효력 단가표 계산과 사람이 넣은 금액)에서 단추가 채운다. 본문 금액은 쓰지 않는다. 견적서가 없으면 doc_missing, 금액 없는 줄은 amount_missing, 시험 이름이 달라진 줄은 mismatched. docUpdatedAt(제출 미리보기의 판)을 넘기면 판이 바뀌었거나 본문 금액이 견적서와 다를 때 changed.",
+    description: "견적을 의뢰자에게 제출한다. 금액은 이 요청의 견적서(시험 표준 금액·추가/차감 단가·효력 단가표 계산과 사람이 넣은 금액)에서 단추가 채운다. 본문 금액은 쓰지 않는다. 견적서가 없으면 doc_missing, 금액 없는 줄은 amount_missing, 시험 이름이 달라진 줄은 mismatched. docUpdatedAt(제출 미리보기의 판)을 넘기면 판이 바뀌었거나 본문 금액이 견적서와 다를 때 changed.",
     input: passthrough("단추 회신 본문"),
     run: async (c) => {
       const got = await docFor(c);
@@ -891,8 +891,8 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
     },
   },
   {
-    name: "catalog_view", role: "cro", scope: "org", level: "read", area: "price", label: "시험 목록 보기", feature: "tests", tool: true,
-    description: "우리 기관 시험 목록(시험별 조합: 가능 여부·동물종·경로·군 구성·기간·포함 항목·표준가·옵션)을 읽는다. category 로 좁힐 수 있다.",
+    name: "catalog_view", role: "cro", scope: "org", level: "read", area: "price", label: "시험 표준 보기", feature: "tests", tool: true,
+    description: "우리 기관 시험 표준(시험별 조합: 가능 여부·동물종·경로·군 구성·기간·포함 항목·표준가·옵션)을 읽는다. category 로 좁힐 수 있다.",
     input: obj({ category: str("대분류", 60) }),
     run: async (c) => {
       const cat = typeof c.body.category === "string" ? c.body.category : "";
@@ -901,8 +901,8 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
     },
   },
   {
-    name: "catalog_preview", role: "cro", scope: "org", level: "read", area: "price", label: "시험 목록 고칠 내용 보기", feature: "tests",
-    description: "시험 목록에서 고칠 행·칸을 지금 값과 견준다(저장하지 않는다). 새 조합 만들기·지우기는 웹에서 한다.",
+    name: "catalog_preview", role: "cro", scope: "org", level: "read", area: "price", label: "시험 표준 고칠 내용 보기", feature: "tests",
+    description: "시험 표준에서 고칠 행·칸을 지금 값과 견준다(저장하지 않는다). 새 조합 만들기·지우기는 웹에서 한다.",
     input: obj({ rows: { type: "array", maxItems: 100, items: { type: "object" } } }, ["rows"]),
     run: async (c) => {
       const r = catalogPatch(await loadCatalog(c.s.org!.id), c.body.rows);
@@ -910,8 +910,8 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
     },
   },
   {
-    name: "catalog_apply", role: "cro", scope: "org", level: "confirm", area: "price", label: "시험 목록 반영", feature: "tests",
-    description: "사람이 미리보기를 확인한 시험 목록 수정을 반영한다. 틀린 칸이 하나라도 있으면 반영하지 않는다.",
+    name: "catalog_apply", role: "cro", scope: "org", level: "confirm", area: "price", label: "시험 표준 반영", feature: "tests",
+    description: "사람이 미리보기를 확인한 시험 표준 수정을 반영한다. 틀린 칸이 하나라도 있으면 반영하지 않는다.",
     input: obj({ rows: { type: "array", maxItems: 100, items: { type: "object" } } }, ["rows"]),
     run: async (c) => {
       const cur = await loadCatalog(c.s.org!.id);

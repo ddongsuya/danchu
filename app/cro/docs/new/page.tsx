@@ -32,7 +32,7 @@ export default async function NewDocPage({ searchParams }: { searchParams: Promi
     if (!r) notFound();
     const view = rfqViewOf(r, inv, [], false);
     const got = await createDocFromRequest(org.id, org.name, s.userId, { inviteId: inv.id, rfqNo: inv.rfq_no, substance: view.substance, rows: view.rows, payload: r.payload as Values });
-    if (got.id) redirect(`/cro/docs/${got.id}/fill`);
+    if (got.id) redirect(`/cro/docs/${got.id}/check`);
     return <div className="note note--err">{got.error || "견적서를 만들지 못했어요."}</div>;
   }
   const catalogP = dbReady() ? loadCatalog(org.id) : null;

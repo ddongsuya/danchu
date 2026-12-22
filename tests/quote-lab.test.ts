@@ -97,7 +97,7 @@ describe("표준 시험 찾기", () => {
     const { d, e } = run("gana");
     const herg = line(d, "hERG");
     expect(herg.stdId).toBeNull();
-    expect(e.checks.find((c) => c.lineId === herg.id)?.detail).toMatch(/시험 목록에 없는/);
+    expect(e.checks.find((c) => c.lineId === herg.id)?.detail).toMatch(/시험 표준에 없는/);
     const d2 = setAddToList(enterPrice(d, herg.id, 9_000_000), herg.id, true);
     const { list } = applySaves(STD_LIST, d2);
     expect(list.some((s) => s.name === "hERG")).toBe(true);

@@ -49,7 +49,7 @@ export const NON_GLP_METHODS: { key: NonGlpMethod; name: string; help: string }[
   { key: "none", name: "따로 계산하지 않음", help: "Non-GLP로 바꿔도 금액은 그대로예요." },
   { key: "rate", name: "정률 차감", help: "설계를 반영한 금액에서 정한 %를 빼요." },
   { key: "items", name: "항목 차감", help: "QA 점검처럼 GLP에만 드는 항목 금액을 빼요." },
-  { key: "price", name: "별도 가격", help: "시험 목록에 적은 비GLP 표준가를 써요." },
+  { key: "price", name: "별도 가격", help: "시험 표준에 적은 비GLP 표준가를 써요." },
 ];
 export const ROUND_UNITS: { key: RoundUnit; name: string }[] = [
   { key: 0, name: "안 함" },

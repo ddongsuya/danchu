@@ -1,5 +1,6 @@
 "use client";
 
+import { PRICE_LINE } from "@/lib/quote-checks";
 import { useState } from "react";
 import { Minus, Plus, X } from "@phosphor-icons/react";
 import {
@@ -167,7 +168,7 @@ function PdPlanQ({ pd, std, readOnly, setPd, set }: { pd: PdDesign; std?: PdDesi
           <input className="inp" aria-label="평가 지표 추가" placeholder="예: 대장 길이" value={ep} disabled={readOnly} onChange={(e) => setEp(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && ep.trim()) { e.preventDefault(); setPd((x) => ({ ...x, endpoints: [...new Set([...x.endpoints, ep.trim().slice(0, 80)])] })); setEp(""); } }} />
           <button type="button" className="b2" disabled={readOnly || !ep.trim()} onClick={() => { setPd((x) => ({ ...x, endpoints: [...new Set([...x.endpoints, ep.trim().slice(0, 80)])] })); setEp(""); }}>넣기</button>
         </div>
-        <span className="qf__help">금액이 드는 선택 지표는 시험 목록의 &quot;따로 받는 항목&quot;으에서 추가해요.</span>
+        <span className="qf__help">금액이 드는 선택 지표는 시험 표준의 &quot;따로 받는 항목&quot;으에서 추가해요.</span>
       </div>
     </>
   );
@@ -192,7 +193,7 @@ function PdCostQ({ pd, std, readOnly, setPd, uid }: { pd: PdDesign; std?: PdDesi
           <div className={`numin${p.changed ? " is-ch" : ""}`}><input type="text" inputMode="numeric" aria-label={`${p.label} 금액`} disabled={readOnly} value={n(p.amount)} onChange={(e) => { const v = digits(e.target.value); setOv(p.key, v ? Number(v) : 0); }} /><span>원</span></div>
         </div>
       ))}
-      <span className="qf__help" id={`${uid}-cst`}>기준가는 시험 목록에 적은 이 모델의 값이에요. 군이 늘거나 줄면 시험 목록의 군당 금액으로 칸이 맞춰지고, 금액을 직접 고쳐도 돼요.</span>
+      <span className="qf__help" id={`${uid}-cst`}>기준가는 시험 표준에 적은 이 모델의 값이에요. 군이 늘거나 줄면 시험 표준의 군당 금액으로 칸이 맞춰지고, 금액을 직접 고쳐도 돼요.</span>
     </div>
   );
 }
@@ -322,6 +323,8 @@ function NotesQ({ t, readOnly, set }: { t: DocTest; readOnly: boolean; set: Set 
 
 /** 표준 금액이 없는 시험인가 (금액 단계에 나온다) */
 export function needsPrice(t: DocTest, k: Kind): boolean {
+  // 확인할 곳에서 이번 견적 금액을 넣은 시험
+  if (t.extras.some((x) => x.id === PRICE_LINE && x.amount > 0)) return false;
   if (k === "tox") return t.std.price == null;
   if (k === "pd") return kindStdPrice("pd", t.std.kd) == null;
   if (k === "pk") return t.kd?.pk?.perSample == null;

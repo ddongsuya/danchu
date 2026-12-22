@@ -8,7 +8,7 @@
  *   - applyReplyFields: 회신의 금액 아닌 칸(가능 여부·사유·기간·공통 조건)만 고친다.
  * 순수 함수만 둔다(테스트 대상). DB 읽기·쓰기는 lib/agent-actions.ts.
  */
-import { docTotals, replyExtra, testKind, testLines, type DocData, type DocHead, type DocTest, type TestCond } from "./quote-doc";
+import { docTotals, replyLines, testKind, testLines, type DocData, type DocHead, type DocTest, type TestCond } from "./quote-doc";
 import type { ReplyCommon, ReplyItem } from "./cro-data";
 import { REPORT_LANGS } from "./cro-data";
 
@@ -300,12 +300,7 @@ export function replyFromDoc(data: DocData, items: ReplyItem[]): { items: ReplyI
   // 합계 절사(0055)도 할인처럼 나눠 넣어 행 금액 합이 공급가액과 같게 한다 (올림이면 0)
   const tt = docTotals(data);
   const totals = spreadDiscount(linked.map((t) => testLines(t, data.rules).total), tt.sum - tt.supply);
-  const bySeq = new Map<number, { amount: number; weeks: number | null; extra: Record<string, string | string[]> }>();
-  linked.forEach((t, i) => {
-    const prev = bySeq.get(t.rfqSeq!);
-    // 같은 회신 줄에 시험이 둘이면 더한다
-    bySeq.set(t.rfqSeq!, { amount: (prev?.amount ?? 0) + totals[i], weeks: Math.max(prev?.weeks ?? 0, t.weeks ?? 0) || null, extra: { ...(prev?.extra ?? {}), ...replyExtra(t) } });
-  });
+  const bySeq = new Map(replyLines(data, new Map(linked.map((t, i) => [t.uid, totals[i]]))).map((l) => [l.seq, l]));
   const filled: number[] = [];
   const empty: number[] = [];
   const next = items.map((it) => {
@@ -381,7 +376,7 @@ export function applyReplyFields(draft: { items: ReplyItem[]; common: ReplyCommo
 export function submitFromDoc(data: DocData, items: ReplyItem[], rowNames: Map<number, string>):
   | { ok: true; items: ReplyItem[]; overridden: number[] }
   | { ok: false; error: "amount_missing" | "mismatched"; seqs: number[] } {
-  const mismatched = data.tests.filter((t) => typeof t.rfqSeq === "number" && t.item && rowNames.has(t.rfqSeq) && rowNames.get(t.rfqSeq) !== t.item).map((t) => t.rfqSeq as number);
+  const mismatched = data.tests.filter((t) => typeof t.rfqSeq === "number" && !t.partOf && t.item && rowNames.has(t.rfqSeq) && rowNames.get(t.rfqSeq) !== t.item).map((t) => t.rfqSeq as number);
   const live = items.filter((it) => it.avail !== "불가");
   const bad = [...new Set(mismatched)].filter((s) => live.some((it) => it.seq === s));
   if (bad.length) return { ok: false, error: "mismatched", seqs: bad };
@@ -424,7 +419,7 @@ export function submitPreview(data: DocData, rowNames: Map<number, string>): Sub
   const seqs = [...rowNames.keys()];
   const r = replyFromDoc(data, seqs.map((seq) => ({ seq, avail: "가능", amount: "", weeks: "" })));
   const filled = new Set(r.filled);
-  const mismatched = [...new Set(data.tests.filter((t) => typeof t.rfqSeq === "number" && t.item && rowNames.has(t.rfqSeq) && rowNames.get(t.rfqSeq) !== t.item).map((t) => t.rfqSeq as number))];
+  const mismatched = [...new Set(data.tests.filter((t) => typeof t.rfqSeq === "number" && !t.partOf && t.item && rowNames.has(t.rfqSeq) && rowNames.get(t.rfqSeq) !== t.item).map((t) => t.rfqSeq as number))];
   const rows = r.items.map((it): SubmitPreviewRow => {
     const ex = filled.has(it.seq) && it.design?.extra && typeof it.design.extra === "object" ? (it.design.extra as Record<string, unknown>) : {};
     return {

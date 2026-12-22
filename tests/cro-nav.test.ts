@@ -35,7 +35,7 @@ describe("요금제별 기관 메뉴 (2026-11-13)", () => {
     expect(groups).toEqual(["업무", "CRM", "견적", "설정"]);
     expect(n.nav.filter((x) => x.group === "업무").map((x) => x.label)).toEqual(["오늘", "받은 요청"]);
     expect(n.nav.filter((x) => x.group === "CRM").map((x) => x.label)).toEqual(["안건", "고객사", "활동", "캘린더", "분석"]);
-    expect(n.nav.filter((x) => x.group === "견적").map((x) => x.label)).toEqual(["견적서", "단가표", "시험 목록"]);
+    expect(n.nav.filter((x) => x.group === "견적").map((x) => x.label)).toEqual(["견적서", "단가표", "시험 표준"]);
   });
   it("알림은 묶음 없이 남아 위 바의 종이 찾을 수 있다", () => {
     for (const tier of ["free", "plus", "pro"] as const) {

@@ -424,7 +424,7 @@ function RuleForm({ initial, items, species, routes, busy, onCancel, onSave }: {
             </select>
             {a.type === "eval" && <>
               <input className="inp" aria-label="평가항목 이름" value={a.name} maxLength={80} placeholder="예: TK 병행" onChange={(e) => setAct(i, { ...a, name: e.target.value })} />
-              <span className="numin"><input aria-label="평가항목 금액" inputMode="numeric" value={a.amount ? n(a.amount) : ""} placeholder="시험 목록 단가" onChange={(e) => setAct(i, { ...a, amount: Number(digits(e.target.value)) || null })} /><span>원</span></span>
+              <span className="numin"><input aria-label="평가항목 금액" inputMode="numeric" value={a.amount ? n(a.amount) : ""} placeholder="시험 표준 단가" onChange={(e) => setAct(i, { ...a, amount: Number(digits(e.target.value)) || null })} /><span>원</span></span>
             </>}
             {a.type === "test" && <>
               <select className="inp" aria-label="더할 시험" value={a.itemKey} onChange={(e) => setAct(i, { ...a, itemKey: e.target.value })}>
@@ -450,7 +450,7 @@ function RuleForm({ initial, items, species, routes, busy, onCancel, onSave }: {
           </div>
         ))}
         {acts.length < 5 && <button type="button" className="btxt" onClick={() => setActs((xs) => [...xs, { type: "eval", name: "" }])}><Plus size={14} aria-hidden="true" /> 더할 것 추가</button>}
-        <p className="fld__help">평가항목 금액을 비우면 시험 목록의 추가 비용 단가를 그대로 써요. 비용 줄은 앞에 -를 붙이면 빼는 금액이 돼요.</p>
+        <p className="fld__help">평가항목 금액을 비우면 시험 표준의 추가 비용 단가를 그대로 써요. 비용 줄은 앞에 -를 붙이면 빼는 금액이 돼요.</p>
       </fieldset>
 
       <fieldset className="fld">

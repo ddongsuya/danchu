@@ -101,7 +101,7 @@ export function ModelStandard({ row: initialRow, siblings, others, book, readOnl
     <div className="ms">
       <header className="ms__head">
         <div>
-          <span className="ms__crumb"><Link href="/cro/catalog">시험 목록</Link> / {row.category} / {row.item}</span>
+          <span className="ms__crumb"><Link href="/cro/catalog">시험 표준</Link> / {row.category} / {row.item}</span>
           <div className="ms__title">
             <h1>
               <input className="ms__h1" aria-label="모델 이름" value={pd.model} placeholder={row.item} onChange={(e) => setPd((p) => ({ ...p, model: e.target.value.slice(0, 120) }))} disabled={readOnly} />

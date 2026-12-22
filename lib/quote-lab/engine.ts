@@ -251,7 +251,7 @@ export function totals(lines: LineEval[], discount: Discount, rules: OrgRules): 
   const overLimit = rules.discountLimitPct !== null && discountPct > rules.discountLimitPct + 1e-9;
   const nonGlpNote = rules.nonGlp === null ? "규칙 없음" : rules.nonGlp.kind === "rate" ? `표준가의 ${rules.nonGlp.pct}%` : rules.nonGlp.kind === "deduct" ? `${fmt(rules.nonGlp.amount)}원 차감` : "별도 금액";
   const steps: Step[] = [
-    { key: "base", label: "표준가", amount: baseSum, note: "시험 목록의 표준가와 이번에 넣은 금액" },
+    { key: "base", label: "표준가", amount: baseSum, note: "시험 표준의 금액와 이번에 넣은 금액" },
     { key: "design", label: "디자인 변경", amount: design, note: rules.recoveryPerWeek === null ? "회복 기간 규칙 없음, 넣은 금액" : `회복 기간 1주 ${fmt(rules.recoveryPerWeek)}원` },
     { key: "nonGlp", label: "Non-GLP", amount: nonGlp, note: nonGlpNote },
     { key: "adjust", label: "조정률", amount: adjust, note: rules.adjustPct ? `기관 조정률 ${rules.adjustPct}%` : "기관 조정률 없음" },
@@ -285,7 +285,7 @@ export function evaluate(draft: Draft, list: StdTest[], rules: OrgRules): Eval {
     if (e.base === null) {
       checks.push({
         id: `${l.id}:price`, kind: "price", lineId: l.id, title: l.name,
-        detail: e.std ? "시험 목록에 금액 없음" : "시험 목록에 없는 시험 · 요청서 이름 그대로",
+        detail: e.std ? "시험 표준에 금액 없음" : "시험 표준에 없는 시험 · 요청서 이름 그대로",
       });
     }
     for (const a of e.adjs) {

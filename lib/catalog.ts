@@ -77,6 +77,8 @@ export function catalogItems(): CatalogItem[] {
     const names = (f?.options ?? []).filter((o) => o !== "기타");
     if (names.length === 0) names.push(cat);
     for (const item of names) out.push({ key: itemKey(cat, item), category: cat, item });
+    // 요청서에는 "회복시험 2주" 조건으로 들어오고 시험 이름으로는 고르지 않는다. 기관 표준은 따로 등록한다 (lib/companions)
+    if (cat === "일반독성") out.push({ key: itemKey(cat, "회복시험"), category: cat, item: "회복시험" });
   }
   return out;
 }

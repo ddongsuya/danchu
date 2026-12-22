@@ -218,7 +218,7 @@ function PriceFix({ l, set }: { l: LineEval; set: (f: (d: Draft) => Draft) => vo
         <label className="ql-cb"><input type="checkbox" checked={l.line.saveStd} onChange={(ev) => set((d) => setSaveStd(d, id, ev.target.checked))} /> 표준가로도 저장 <span className="ql-muted">(다음 견적부터 적용)</span></label>
       ) : (
         <>
-          <label className="ql-cb"><input type="checkbox" checked={l.line.addToList} onChange={(ev) => set((d) => setAddToList(d, id, ev.target.checked))} /> 기관 시험 목록에 더하기</label>
+          <label className="ql-cb"><input type="checkbox" checked={l.line.addToList} onChange={(ev) => set((d) => setAddToList(d, id, ev.target.checked))} /> 기관 시험 표준에 더하기</label>
           {l.line.addToList && <label className="ql-cb"><input type="checkbox" checked={l.line.saveStd} onChange={(ev) => set((d) => setSaveStd(d, id, ev.target.checked))} /> 이 금액을 표준가로도 저장</label>}
         </>
       )}
