@@ -50,7 +50,7 @@ export const pdUseKey = (u: { itemId: string; label?: string }) => `${u.itemId}|
 /** 모델 표준 머리 요약 (동물·투여·기간 한 줄씩. 유발은 induction) */
 export type PdBrief = { animal: string; dosing: string; period: string };
 /** 단가표 사용량 규칙 (lib/pd-price.ts PriceUse 와 같은 모양) */
-export type PdUse = { itemId: string; who: "all" | "induced" | "dosed" | "none"; times: number; per: number; bucket?: CostKey; label?: string };
+export type PdUse = { itemId: string; who: "all" | "induced" | "dosed" | "none"; times: number; per: number; bucket?: CostKey; label?: string; /** times 가운데 같은 날 2회째부터인 회수 (0061) */ again?: number };
 
 /** 주 단위 일정 한 줄. start 는 0부터, point 는 그 주의 한 시점(평가·부검) */
 export type Lane = { id: string; name: string; start: number; weeks: number; point?: boolean };
@@ -348,7 +348,7 @@ function cleanPdStd(o: Record<string, unknown>): Pick<PdDesign, "days" | "evals"
       const num = (v: unknown, d: number) => { const n = typeof v === "number" ? v : Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(100000, Math.round(n * 100) / 100) : d; };
       const label = s(x.label, 60);
       return [{
-        itemId, who: WHO.includes(x.who as (typeof WHO)[number]) ? (x.who as PdUse["who"]) : "all", times: num(x.times, 1), per: num(x.per, 1) || 1,
+        itemId, who: WHO.includes(x.who as (typeof WHO)[number]) ? (x.who as PdUse["who"]) : "all", times: num(x.times, 1), per: num(x.per, 1) || 1, ...(num(x.again, 0) ? { again: Math.min(num(x.again, 0), num(x.times, 1)) } : {}),
         ...(COST_KEYS.includes(x.bucket as CostKey) ? { bucket: x.bucket as CostKey } : {}), ...(label ? { label } : {}),
       }];
     });

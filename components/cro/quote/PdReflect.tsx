@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Plus, X } from "@phosphor-icons/react";
 import type { DocHead, DocTest } from "@/lib/quote-doc";
 import type { PdDesign, PdEval, PdGroup, PdUse } from "@/lib/kind-design";
-import { PRICE_UNIT_LABEL, type PriceItem, type PriceUnit } from "@/lib/price-book";
+import { unitLabel, type AnyUnit, type PriceItem } from "@/lib/price-book";
 import { pdQuote, snapFor, snapWith } from "@/lib/pd-quote";
 import { NIn, TIn, UseEdit, isNormal, nid } from "@/components/cro/catalog/ModelStandard";
 import { ReportField, SampleCell, ScaleEditor, newScale } from "@/components/cro/catalog/PdEvalParts";
@@ -19,7 +19,7 @@ import "@/components/cro/catalog/model.css";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "-" : ""}${won(Math.abs(n))}`;
-const USAGE: Record<PriceUnit, string> = { head: "마리", head_day: "마리·일", cage_day: "케이지·일", head_time: "마리·회", head_hour: "마리·시간", sample_item: "검체·항목", sample_panel: "검체·패널", slide: "장", lot: "식", each: "개" };
+const USAGE: Partial<Record<AnyUnit, string>> = { head: "마리", head_day: "마리·일", cage_day: "케이지·일", head_time: "마리·회", head_hour: "마리·시간", sample_item: "검체·항목", sample_panel: "검체·패널", slide: "장", lot: "식", each: "개" };
 
 type Book = { items: PriceItem[]; marginPct: number } | null;
 type Props = {
@@ -236,7 +236,7 @@ export function PdReflect({ head, t, book, readOnly, set, onNext, onPreview, nex
                     return (
                       <tr key={l.itemId} data-new={l.usageBefore === 0 ? "1" : undefined}>
                         <td colSpan={2}>
-                          <LedgerBtn name={l.name} sub={`${won(l.usageBefore)} → ${won(l.usageAfter)} ${USAGE[l.unit] ?? PRICE_UNIT_LABEL[l.unit]}`} amount={signed(Math.round(l.delta))} open={openUse === i} disabled={readOnly || i < 0} onClick={() => setOpenUse(openUse === i ? null : i)} />
+                          <LedgerBtn name={l.name} sub={`${won(l.usageBefore)} → ${won(l.usageAfter)} ${USAGE[l.unit] ?? unitLabel(l.unit)}`} amount={signed(Math.round(l.delta))} open={openUse === i} disabled={readOnly || i < 0} onClick={() => setOpenUse(openUse === i ? null : i)} />
                           {openUse === i && i >= 0 && !readOnly && <UseEdit use={uses[i]} items={items} onChange={(p) => setUse(i, p)} onRemove={() => { setPd((p) => ({ ...p, uses: (p.uses ?? []).filter((_, j) => j !== i) })); setOpenUse(null); }} />}
                         </td>
                       </tr>

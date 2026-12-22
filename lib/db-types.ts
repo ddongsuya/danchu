@@ -669,10 +669,16 @@ export type Database = {
         Relationships: [{ foreignKeyName: "cro_price_items_org_id_fkey"; columns: ["org_id"]; isOneToOne: false; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
       };
       cro_price_settings: {
-        Row: { org_id: string; margin_pct: number; apply_tox: boolean; updated_at: string };
-        Insert: Ins<Database["public"]["Tables"]["cro_price_settings"]["Row"], "margin_pct" | "apply_tox" | "updated_at">;
+        Row: { org_id: string; margin_pct: number; apply_tox: boolean; /** 단가표 모양 (0061, lib/price-sheet) */ sheet: Obj | null; updated_at: string };
+        Insert: Ins<Database["public"]["Tables"]["cro_price_settings"]["Row"], "margin_pct" | "apply_tox" | "sheet" | "updated_at">;
         Update: Partial<Database["public"]["Tables"]["cro_price_settings"]["Row"]>;
         Relationships: [{ foreignKeyName: "cro_price_settings_org_id_fkey"; columns: ["org_id"]; isOneToOne: true; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
+      };
+      cro_std_sheets: {
+        Row: { org_id: string; kind: string; key: string; data: Obj; updated_at: string };
+        Insert: Ins<Database["public"]["Tables"]["cro_std_sheets"]["Row"], "data" | "updated_at">;
+        Update: Partial<Database["public"]["Tables"]["cro_std_sheets"]["Row"]>;
+        Relationships: [{ foreignKeyName: "cro_std_sheets_org_id_fkey"; columns: ["org_id"]; isOneToOne: false; referencedRelation: "cro_orgs"; referencedColumns: ["id"] }];
       };
       cro_price_log: {
         Row: { id: number; org_id: string; item_id: string | null; item_name: string; before: number | null; after: number | null; via: string; changed_by: string | null; changed_at: string };
