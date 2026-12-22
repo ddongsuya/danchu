@@ -180,8 +180,11 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
   const saveAbort = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    // 늦게 온 응답이 견적서에서 채운 금액을 덮지 않게 한다
+    let on = true;
     (preview ? Promise.resolve(preview) : fetch(`/api/quote/${token}`).then((r) => r.json()))
       .then((d: ReplyLoaded & { error?: string }) => {
+        if (!on) return;
         if (d.error) throw new Error(d.error);
         if (d.joined === false) {
           // 참여 전 요약에는 회신 표를 채울 내용이 없다. 요청 화면으로 돌려보내 참여를 먼저 결정하게 한다
@@ -196,7 +199,8 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
         setPdfName(d.draft?.pdfName ?? "");
         if (d.draft && !d.draft.prefilled) setSaved("saved");
       })
-      .catch((e) => setError(e instanceof Error ? e.message : "불러오지 못했어요."));
+      .catch((e) => { if (on) setError(e instanceof Error ? e.message : "불러오지 못했어요."); });
+    return () => { on = false; };
   }, [token, backHref, router, preview]);
 
   // 견적서에서 "회신 보내기"로 왔으면 시험별 금액·기간을 한 번 채운다 (요청 행 번호가 같은 시험만)

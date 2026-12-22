@@ -397,7 +397,8 @@ async function seed() {
     const list: ReturnType<typeof catalogRow>[] = [];
     let sort = 0;
     for (const cat of cats) {
-      const items = all.filter((i) => i.category === cat);
+      // 회복시험은 splitStandards 가 본시험마다 만든다
+      const items = all.filter((i) => i.category === cat && i.item !== "회복시험");
       const main = cat === cats[0] || org.profile === "tox";
       const keep = items.filter((it, idx) => idx < 2 || CORE.has(it.item) || r() < (main ? org.coverage : org.coverage * 0.45));
       for (const it of keep) list.push({ ...catalogRow(org, cat, it.item, sort++, r), org_id: o.id });
