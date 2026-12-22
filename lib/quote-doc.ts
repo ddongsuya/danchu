@@ -7,6 +7,8 @@
  *
  * 이 파일은 DB·화면을 모른다. 편집 화면·PDF·엑셀이 같은 계산을 쓴다.
  */
+import { anaRows, anaTotal } from "./analysis";
+import { bundleCut, cleanDocBundle, type DocBundle } from "./doc-bundle";
 import type { CatalogRow, CondPrice } from "./catalog";
 import {
   cleanKd, cleanOrig, COST_KEYS, kdExtra, EMPTY5, emptyOther, emptyPk, kindOfCategory, kindStdPrice, pdFrom, pdLanes, pdParts, pkSamples,
@@ -197,6 +199,8 @@ export type DocData = {
   rules?: QuoteRules | null;
   /** 할인이 한도를 넘었을 때 적는 사유 (기관 내부. 의뢰자에게는 보이지 않는다) */
   discountReason?: string;
+  /** 시험 묶음으로 만든 견적서의 묶음 금액 (0061). 할인에 더해진다 */
+  bundle?: DocBundle | null;
 };
 
 export const EMPTY_TERMS: DocTerms = { pay: "", extra: "", note: "" };
@@ -577,6 +581,8 @@ function kindLines(t: DocTest, k: Kind): TestAmount {
     if (d) lines.push({ label: d > 0 ? `검체 분석 추가 · ${d}검체` : `검체 분석 차감 · ${-d}검체`, formula: `${p.groups.reduce((a, g) => a + g.n, 0)}마리 × ${p.times.length}시점${p.matrix.length > 1 ? ` × ${p.matrix.length}종` : ""} = ${n}검체, 표준 ${sn}검체 → ${Math.abs(d)}검체 × ${fmt(ps)}`, amount: d * ps, kind: "qty" });
     const dev = p.method === "dev";
     if (dev !== stdDev) lines.push({ label: dev ? "분석법 개발" : "분석법 개발 제외", formula: `1회 × ${fmt(p.dev ?? 0)}`, amount: (dev ? 1 : -1) * (p.dev ?? 0), kind: "flat" });
+  } else if (k === "other" && t.kd?.other?.ana?.use) {
+    base = anaTotal(t.kd.other.ana, t.kd.other.n);
   } else if (k === "other" && t.kd?.other) {
     // 표준가 = 접수·보고 + 표준 검체 수 × 검체당 단가. 1식 금액은 접수 칸에 있다 (kdFromCatalog)
     const o = t.kd.other, sn = t.std.kd?.other?.n ?? 0, ps = o.perSample ?? 0;
@@ -602,7 +608,7 @@ function kindLines(t: DocTest, k: Kind): TestAmount {
 /** 검체 수가 기관 표준 설계와 다른가 (표준 설계가 없으면 변경 아님) */
 function sampleChanged(t: DocTest, k: Kind): boolean {
   if (k === "pk" && t.kd?.pk && t.std.kd?.pk?.groups.length) return pkSamples(t.kd.pk) !== pkSamples(t.std.kd.pk);
-  if (k === "other" && t.kd?.other && t.std.kd?.other?.n) return t.kd.other.n !== t.std.kd.other.n;
+  if (k === "other" && t.kd?.other && !t.kd.other.ana?.use && t.std.kd?.other?.n) return t.kd.other.n !== t.std.kd.other.n;
   return false;
 }
 
@@ -621,7 +627,9 @@ export function kindRows(t: DocTest, rules?: QuoteRules | null): KindRow[] | nul
     if (p.method === "dev") rows.push({ label: "분석법 개발", note: "의뢰자 분석법 없음", amount: p.dev ?? 0, changed: true });
     rows.push({ label: "PK 파라미터 분석·보고서", note: "", amount: p.report ?? 0, changed: false });
   }
-  if (k === "other" && t.kd.other) {
+  if (k === "other" && t.kd.other?.ana?.use) {
+    for (const r of anaRows(t.kd.other.ana, t.kd.other.n)) rows.push({ ...r, changed: false });
+  } else if (k === "other" && t.kd.other) {
     const o = t.kd.other;
     if (o.perSample !== 0 || o.n) rows.push({ label: "검체 분석", note: `${o.sample ? `${o.sample} · ` : ""}${o.n}검체 × ${fmt(o.perSample ?? 0)}`, amount: o.n * (o.perSample ?? 0), changed: sampleChanged(t, k) });
     if (o.setup != null) rows.push({ label: o.perSample === 0 ? "분석 (1식)" : "시료 접수·보관", note: "", amount: o.setup, changed: false });
@@ -703,7 +711,7 @@ export function docTotals(d: DocData): DocTotals {
   const rules = d.rules ?? null;
   const tests = d.tests.map((t) => ({ uid: t.uid, total: testLines(t, rules).total }));
   const sum = tests.reduce((a, t) => a + t.total, 0);
-  const discount = Math.min(sum, Math.max(0, Math.round(n0(d.discount))));
+  const discount = Math.min(sum, Math.max(0, Math.round(n0(d.discount))) + bundleCut(d.bundle, tests));
   let supply = sum - discount;
   let rounding = 0;
   if (rules?.round.unit && rules.round.at === "total") { const r = roundWon(supply, rules.round.unit, rules.round.mode); rounding = r - supply; supply = r; }
@@ -835,6 +843,7 @@ export function cleanDocData(raw: unknown): DocData {
       }),
     };
   });
+  const bundle = cleanDocBundle(o.bundle);
   const vis = (o.visible && typeof o.visible === "object" ? o.visible : {}) as Record<string, unknown>;
   const terms = (o.terms && typeof o.terms === "object" ? o.terms : {}) as Record<string, unknown>;
   return {
@@ -847,6 +856,7 @@ export function cleanDocData(raw: unknown): DocData {
     // 계산 규칙 사본 (0055). 없던 견적서는 규칙 없이 계산한다
     ...(o.rules && typeof o.rules === "object" ? { rules: cleanRules(o.rules) } : {}),
     ...(text(o.discountReason, 300) ? { discountReason: text(o.discountReason, 300) } : {}),
+    ...(bundle ? { bundle } : {}),
   };
 }
 
@@ -996,7 +1006,7 @@ export function searchDocs(rows: DocSearchRow[], q: string, limit = 10): DocHit[
  * 다르면 견적서를 보이지 않는다 (비교표와 숫자가 어긋나지 않게)
  */
 export function docMatchesQuote(data: DocData, items: { seq: number; avail: string | null; amount: number | string | null }[]): boolean {
-  if (n0(Number(data.discount)) > 0) return false;
+  if (docTotals(data).discount > 0) return false;
   // 합계 절사(0055)도 할인처럼 행 금액과 견적서 합계를 어긋나게 한다
   if (docTotals(data).rounding !== 0) return false;
   const want = items.filter((i) => i.avail && i.avail !== "불가");

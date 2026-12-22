@@ -6,7 +6,9 @@ import { useMemo, useState } from "react";
 import { X } from "@phosphor-icons/react";
 import type { CatalogRow } from "@/lib/catalog";
 import { RECOVERY_KEY } from "@/lib/companions";
-import { directTest, priceMissing, type Common } from "@/lib/quote-checks";
+import type { AnaSheet } from "@/lib/analysis";
+import { BUNDLES, EMPTY_BUNDLE, bundlePrices, bundleTests, inBundle, type BundleSet } from "@/lib/bundles";
+import { directTest, priceMissing, withAnalysis, type Common } from "@/lib/quote-checks";
 import type { Rate } from "@/lib/quote-doc";
 import { CATS } from "@/lib/rfq-schema";
 import { kindOfCategory } from "@/lib/study-kinds";
@@ -21,9 +23,9 @@ const n = (v: number) => v.toLocaleString("ko-KR");
 const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
 
 export type DirectCompany = { id: string; name: string; contacts: { id: string; name: string }[] };
-type Props = { catalog: CatalogRow[]; rates: Record<string, Rate[]>; companies: DirectCompany[]; crm: { companyId: string | null; contactId: string | null; client: string; dealId?: string | null } | null; readOnly?: boolean };
+type Props = { catalog: CatalogRow[]; rates: Record<string, Rate[]>; /** 개별 분석 단가와 저장한 묶음 (0061) */ sheets?: Record<string, AnaSheet>; bundles?: Record<string, BundleSet>; companies: DirectCompany[]; crm: { companyId: string | null; contactId: string | null; client: string; dealId?: string | null } | null; readOnly?: boolean };
 
-export function DirectQuote({ catalog, rates, companies, crm, readOnly = false }: Props) {
+export function DirectQuote({ catalog, rates, sheets = {}, bundles = {}, companies, crm, readOnly = false }: Props) {
   const router = useRouter();
   const rows = useMemo(() => catalog.filter((c) => c.available && c.item_key !== RECOVERY_KEY), [catalog]);
   const cats = CATS.filter((k) => rows.some((c) => c.category === k));
@@ -31,7 +33,9 @@ export function DirectQuote({ catalog, rates, companies, crm, readOnly = false }
   const [contact, setContact] = useState(() => companies.find((c) => c.id === crm?.companyId)?.contacts.find((x) => x.id === crm?.contactId)?.name ?? "");
   const [substance, setSubstance] = useState("");
   const [on, setOn] = useState<string[]>(cats.slice(0, 1));
+  /** 고른 시험. 묶음에서 동물종이 정해진 시험은 "id@동물종" */
   const [ids, setIds] = useState<string[]>([]);
+  const [bundle, setBundle] = useState("");
   const [manual, setManual] = useState<string[]>([]);
   const [own, setOwn] = useState("");
   const [common, setCommon] = useState<Common>({ species: "", route: "", glp: "" });
@@ -39,8 +43,9 @@ export function DirectQuote({ catalog, rates, companies, crm, readOnly = false }
   const [err, setErr] = useState("");
 
   const shown = cats.filter((k) => on.includes(k));
-  const picked = rows.filter((c) => ids.includes(c.id));
-  const tests = picked.map((c) => directTest(c, rates[c.item_key] ?? [], common));
+  const idOf = (x: string) => x.split("@")[0];
+  const make = (c: CatalogRow, a: Common) => withAnalysis(directTest(c, rates[c.item_key] ?? [], a), sheets);
+  const tests = ids.flatMap((x) => { const c = rows.find((r) => r.id === idOf(x)); return c ? [make(c, x.includes("@") ? { ...common, species: x.slice(x.indexOf("@") + 1) } : common)] : []; });
   const none = tests.filter(priceMissing).length + manual.length;
   const total = tests.length + manual.length;
   const company = companies.find((c) => c.name.trim() === client.trim());
@@ -49,9 +54,26 @@ export function DirectQuote({ catalog, rates, companies, crm, readOnly = false }
 
   // 분야를 끄면 그 분야에서 고른 시험도 뺀다 (보이지 않는 시험이 견적서에 들어가지 않게)
   const toggleCat = (k: string) => {
-    if (on.includes(k)) setIds(ids.filter((id) => rows.find((c) => c.id === id)?.category !== k));
+    if (on.includes(k)) setIds(ids.filter((id) => rows.find((c) => c.id === idOf(id))?.category !== k));
     setOn(on.includes(k) ? on.filter((x) => x !== k) : [...on, k]);
   };
+  // 묶음을 고르면 그 시험을 체크하고, 시험 표준에 없는 시험은 이름만 넣는다
+  const pickBundle = (key: string) => {
+    setBundle(key);
+    const b = bundles[key] ?? EMPTY_BUNDLE;
+    if (!key) { setIds([]); setManual([]); return; }
+    const next: string[] = [], miss: string[] = [];
+    for (const t of bundleTests(key)) {
+      if (!inBundle(b, t)) continue;
+      for (const p of bundlePrices(t, rows, sheets)) {
+        if (!p.rowId) miss.push(p.asked ? `${t.label} (${p.asked})` : t.label);
+        else next.push(p.asked ? `${p.rowId}@${p.species}` : p.rowId);
+      }
+    }
+    setIds([...new Set(next)]); setManual(miss.slice(0, 10));
+    setOn(cats.filter((k) => next.some((x) => rows.find((r) => r.id === idOf(x))?.category === k)));
+  };
+  const usable = BUNDLES.filter((b) => bundleTests(b.key).some((t) => inBundle(bundles[b.key] ?? EMPTY_BUNDLE, t)));
   const add = () => { const s = own.trim().slice(0, 120); if (s && !manual.includes(s) && manual.length < 10) setManual([...manual, s]); setOwn(""); };
 
   const create = async () => {
@@ -61,7 +83,7 @@ export function DirectQuote({ catalog, rates, companies, crm, readOnly = false }
     const r = await fetch("/api/cro/docs", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        catalogIds: ids, manual, kind: kinds.length === 1 ? kinds[0] : "tox", common, client, substance,
+        catalogIds: ids, manual, bundle, kind: kinds.length === 1 ? kinds[0] : "tox", common, client, substance,
         memo: contact.trim() && !who ? `담당자 ${contact.trim()}` : "",
         companyId: company?.id ?? null, contactId: who?.id ?? null, dealId: company && company.id === crm?.companyId ? crm?.dealId : null,
       }),
@@ -89,6 +111,11 @@ export function DirectQuote({ catalog, rates, companies, crm, readOnly = false }
 
           <section className="card card--pad" aria-labelledby="dq-tests">
             <div className="qc__h"><h2 id="dq-tests">시험 <span>{total}건</span></h2></div>
+            {rows.length > 0 && (
+              <label className="fld dq__bundle"><span className="fld__lab">묶음</span>
+                <select className="sel" value={bundle} disabled={readOnly} onChange={(e) => pickBundle(e.target.value)}><option value="">고르지 않음</option>{usable.map((b) => <option key={b.key} value={b.key}>{b.name}</option>)}</select>
+              </label>
+            )}
             {cats.length > 0 ? (
               <>
                 <div className="chips" role="group" aria-label="시험 종류">{cats.map((k) => <button key={k} type="button" className="chip" aria-pressed={on.includes(k)} disabled={readOnly} onClick={() => toggleCat(k)}>{k}</button>)}</div>
@@ -97,12 +124,12 @@ export function DirectQuote({ catalog, rates, companies, crm, readOnly = false }
                     <caption>{k}</caption>
                     <thead><tr><th scope="col">기관 시험</th><th scope="col">기준 조건</th><th scope="col">표준가</th></tr></thead>
                     <tbody>{rows.filter((c) => c.category === k).map((c) => {
-                      const t = directTest(c, rates[c.item_key] ?? [], { species: "", route: "", glp: "" });
+                      const t = make(c, { species: "", route: "", glp: "" }), byItem = !!t.kd?.other?.ana?.use;
                       return (
                         <tr key={c.id}>
-                          <td><label><input type="checkbox" checked={ids.includes(c.id)} disabled={readOnly} onChange={(e) => setIds(e.target.checked ? [...ids, c.id] : ids.filter((x) => x !== c.id))} />{t.title}</label></td>
+                          <td><label><input type="checkbox" checked={ids.some((x) => idOf(x) === c.id)} disabled={readOnly} onChange={(e) => setIds(e.target.checked ? [...ids, c.id] : ids.filter((x) => idOf(x) !== c.id))} />{t.title}</label></td>
                           <td>{[c.species[0], routesOf(c)[0], c.glp === "both" ? "GLP·Non-GLP" : c.glp].filter((x) => x && !x.startsWith("해당 없음")).join(" · ")}</td>
-                          <td className="tnum">{priceMissing(t) || t.std.price == null ? "금액 없음" : `${n(t.std.price)}원`}</td>
+                          <td className="tnum">{byItem ? "항목별 단가" : t.std.price == null || (priceMissing(t) && c.unit !== "per_sample") ? "금액 없음" : `${n(t.std.price)}원`}</td>
                         </tr>
                       );
                     })}</tbody>

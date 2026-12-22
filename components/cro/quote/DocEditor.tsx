@@ -1,5 +1,6 @@
 "use client";
 
+import { bundleCut } from "@/lib/doc-bundle";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { saveStatus } from "@/lib/cro-due";
 import { OfflineBan, useLeaveGuard, useOnline } from "@/components/cro/leave-guard";
@@ -16,6 +17,7 @@ import { isEmptyRules, type QuoteRules } from "@/lib/quote-rules";
 import { docNoText, LOCK_TEXT, revDiff, type DocLock, type RevRow } from "@/lib/quote-revs";
 import { dropTest } from "@/lib/quote-checks";
 import type { CatalogRow } from "@/lib/catalog";
+import { RECOVERY_KEY, recoveryLine, recoveryWeeks } from "@/lib/companions";
 import { applyToTest, evaluate, hitKey, hitLabel, withAuto, type BpHit, type BpRule } from "@/lib/blueprint";
 import { memoryTarget, similarQuotes, type QuoteRecord, type RecTest, type TestMemory } from "@/lib/quote-records";
 import { todayKst } from "@/lib/crm-shape";
@@ -154,9 +156,18 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
   const applyHit = (h: BpHit) => {
     const t = data.tests.find((x) => x.uid === h.testUid);
     if (!t) return;
+    if (h.action.type === "recovery") {
+      // 회복시험은 본시험에 붙는 별도 줄. 기간은 시험 표준의 가장 짧은 회복시험에서 시작한다
+      const byKey = new Map<string, CatalogRow[]>();
+      for (const c of catalog) byKey.set(c.item_key, [...(byKey.get(c.item_key) ?? []), c]);
+      const w = recoveryWeeks(t, byKey)[0]?.w;
+      if (!w) return;
+      const at = data.tests.indexOf(t) + 1;
+      return setDoc({ tests: [...data.tests.slice(0, at), recoveryLine({ byKey, rates: new Map(Object.entries(rates)) }, t, w), ...data.tests.slice(at)] });
+    }
     if (h.action.type !== "test") {
       const next = applyToTest(t, h.action, () => uid("x"));
-      return setTest(t.uid, { evals: next.evals, extras: next.extras, groups: next.groups });
+      return setTest(t.uid, { evals: next.evals, extras: next.extras });
     }
     const row = bpRow(h.action.itemKey);
     if (!row) return;
@@ -358,6 +369,7 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
                   <td><label htmlFor="qed-discount">할인</label></td>
                   <td><input id="qed-discount" className="qed__num" inputMode="numeric" disabled={readOnly} value={data.discount ? n(data.discount) : ""} placeholder="0" onChange={(e) => setDoc({ discount: Number(digits(e.target.value) || 0) })} /></td>
                 </tr>
+                {data.bundle && <tr><td>묶음 {data.bundle.mode === "rate" ? `할인 ${data.bundle.value}%` : "고정가"} {!readOnly && <button type="button" onClick={() => setDoc({ bundle: null })}>빼기</button>}</td><td className="tnum">- {n(bundleCut(data.bundle, totals.tests))}</td></tr>}
                 {totals.overLimit && (
                   <tr className="qed__limit">
                     <td colSpan={2}>
@@ -703,7 +715,7 @@ function BlueprintHits({ hits, onApply, onSkip, hasRow }: { hits: BpHit[]; onApp
       <div className="qed__bph"><h3 id="qed-bp-h">우리 기관 설계도</h3><Link href="/cro/docs/blueprint">규칙 보기</Link></div>
       <ul>
         {hits.map((h) => {
-          const missing = h.action.type === "test" && hasRow && !hasRow(h.action.itemKey);
+          const missing = hasRow && (h.action.type === "test" ? !hasRow(h.action.itemKey) : h.action.type === "recovery" && !hasRow(RECOVERY_KEY));
           return (
             <li key={hitKey(h)}>
               <button type="button" className="qed__bpchip" disabled={missing} onClick={() => onApply(h)}><Plus size={14} aria-hidden="true" /> {hitLabel(h.action)}</button>
@@ -1035,7 +1047,7 @@ function ClientView({ data, rfqNo }: { data: DocData; rfqNo: string }) {
         <tbody>
           {data.tests.map((x) => {
             const c = testLines(x, data.rules);
-            return <tr key={x.uid}><td><b>{x.title}</b>{x.rfqSeq == null && <small className="qed__warn"> 요청에 없는 시험이라 비교표에는 들어가지 않아요</small>}</td><td>{condLine(x)}</td><td className="r tnum">{x.weeks ? `${x.weeks}주` : "-"}</td><td className="r tnum">{n(c.total)}</td></tr>;
+            return <tr key={x.uid}><td><b>{x.title}</b>{x.rfqSeq == null && !x.partOf && <small className="qed__warn"> 요청에 없는 시험이라 비교표에는 들어가지 않아요</small>}</td><td>{condLine(x)}</td><td className="r tnum">{x.weeks ? `${x.weeks}주` : "-"}</td><td className="r tnum">{n(c.total)}</td></tr>;
           })}
         </tbody>
         <tfoot><tr><td colSpan={3}>공급가액</td><td className="r tnum">{n(t.supply)}</td></tr></tfoot>

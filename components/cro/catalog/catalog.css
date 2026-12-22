@@ -7,6 +7,7 @@
 .tl__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 28px; }
 .tl__head p, .tp__lead, .tw__lead { color: var(--muted); font-size: 15px; line-height: 1.6; margin-top: 8px; max-width: 62ch; text-wrap: pretty; }
 .pt .tl__add { gap: 8px; flex: none; }
+.tl__more { display: flex; gap: 8px; margin-left: auto; flex: none; }
 
 .tl__tools { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 28px; }
 .tl__chips, .tp__cats { display: flex; gap: 8px; flex-wrap: wrap; }

@@ -83,3 +83,11 @@
   .dq__t td:nth-child(2) { width: auto; padding: 0 12px 0 28px; }
   .dq__t td:last-child { width: auto; color: var(--ink); }
 }
+
+/* 개별 분석 항목 고르기 (0061) */
+.qc__ana { padding: 16px 0; }
+:is(.qc__ana, .qc__fold) + :is(.qc__ana, .qc__fold) { border-top: 1px solid var(--track); }
+.qc__fold { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; min-height: 56px; font-size: 14px; }
+.qc__ana h3 { font-size: 15px; font-weight: 600; }
+.dq__bundle { max-width: 420px; margin-bottom: 16px; }
+.qc__ana > .b2 { margin-top: 14px; }

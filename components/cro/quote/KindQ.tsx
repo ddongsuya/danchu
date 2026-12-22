@@ -7,7 +7,9 @@ import {
   COST_KEYS, COST_LABEL, PD_ROLE, PK_MATRIX, PK_PARAMS, PK_TIMES, PK_TYPES, emptyOther, emptyPk, kindStdPrice, newPdGroup, newPkGroup, pdParts, pkSamples,
   type CostKey, type Kind, type KindDesign, type Lane, type OtherDesign, type PdDesign, type PdRole, type PkDesign,
 } from "@/lib/kind-design";
+import { anaOpen } from "@/lib/analysis";
 import type { DocTest } from "@/lib/quote-doc";
+import { AnaPickQ } from "./AnaPick";
 
 /**
  * 견적서 질문 화면의 갈래별 질문 (2026-11-07 시안 2판).
@@ -282,11 +284,16 @@ function OtherQ({ o, samples0, readOnly, setOt, uid }: { o: OtherDesign; samples
         <label className="qf__lab" htmlFor={`${uid}-smp`}>시료</label>
         <input id={`${uid}-smp`} className="inp" value={o.sample} placeholder="예: 랫드 간·신장" disabled={readOnly} onChange={(e) => setOt((x) => ({ ...x, sample: e.target.value.slice(0, 120) }))} />
       </div>
-      <div className="qf__q qf__qty">
+      {o.ana && (
+        <div className="seg an__mode" role="group" aria-label="금액 방식">
+          {([[true, "항목별 단가"], [false, "시험 표준 금액"]] as const).map(([v, l]) => <button key={l} type="button" aria-pressed={o.ana!.use === v} disabled={readOnly} onClick={() => setOt((x) => (x.ana ? { ...x, ana: { ...x.ana, use: v } } : x))}>{l}</button>)}
+        </div>
+      )}
+      {o.ana?.use ? <AnaPickQ use={o.ana} n={o.n} uid={uid} samples0={samples0} readOnly={readOnly} onChange={(ana, n) => setOt((x) => ({ ...x, n, ana }))} /> : <div className="qf__q qf__qty">
         <span className="qf__lab">검체 수 {samples0 ? <span className="qf__opt">원안 {samples0}개</span> : null}</span>
         <Stepper label="검체 수" value={o.n} was={samples0} unit="검체" disabled={readOnly} onChange={(v) => setOt((x) => ({ ...x, n: v }))} />
         <p className="qf__calc tnum">{o.n}검체 × {n(o.perSample ?? 0)}원 = <mark>{n(o.n * (o.perSample ?? 0))}원</mark></p>
-      </div>
+      </div>}
     </>
   );
 }
@@ -328,6 +335,7 @@ export function needsPrice(t: DocTest, k: Kind): boolean {
   if (k === "tox") return t.std.price == null;
   if (k === "pd") return kindStdPrice("pd", t.std.kd) == null;
   if (k === "pk") return t.kd?.pk?.perSample == null;
+  if (t.kd?.other?.ana?.use) return anaOpen(t.kd.other.ana, t.kd.other.n);
   return t.kd?.other?.perSample == null;
 }
 
@@ -357,6 +365,7 @@ export function KindPriceQ({ t, k, readOnly, set }: { t: DocTest; k: Kind; readO
       </div>
     );
   }
+  if (k === "other" && t.kd?.other?.ana?.use) return <AnaPickQ use={t.kd.other.ana} n={t.kd.other.n} uid={t.uid} readOnly={readOnly} onChange={(ana, n) => set((x) => ({ ...x, kd: { ...x.kd, other: { ...(x.kd?.other ?? emptyOther()), n, ana } } }))} />;
   if (k === "other") {
     const o = t.kd?.other ?? emptyOther();
     const put = (f: Partial<OtherDesign>) => set((x) => { const other = { ...(x.kd?.other ?? emptyOther()), ...f }; return { ...x, kd: { ...x.kd, other }, std: { ...x.std, price: kindStdPrice("other", { other: { ...other, n: x.std.kd?.other?.n ?? 0 } }) } }; });

@@ -15,8 +15,8 @@ export async function POST(req: Request) {
   const orgId = s?.profile.cro_org_id;
   if (!s || !orgId) return NextResponse.json({ error: "권한이 없어요." }, { status: 403 });
   { const pe = featureError(s.org, "quote_tool"); if (pe) return NextResponse.json({ error: pe }, { status: 403 }); }
-  const b = (await req.json().catch(() => ({}))) as { catalogIds?: unknown; client?: unknown; substance?: unknown; manual?: unknown; kind?: unknown; common?: unknown; memo?: unknown; companyId?: unknown; contactId?: unknown; dealId?: unknown };
-  const ids = Array.isArray(b.catalogIds) ? b.catalogIds.filter((x): x is string => typeof x === "string" && UUID.test(x)).slice(0, 30) : [];
+  const b = (await req.json().catch(() => ({}))) as { catalogIds?: unknown; client?: unknown; substance?: unknown; manual?: unknown; kind?: unknown; common?: unknown; memo?: unknown; bundle?: unknown; companyId?: unknown; contactId?: unknown; dealId?: unknown };
+  const ids = Array.isArray(b.catalogIds) ? b.catalogIds.filter((x): x is string => typeof x === "string" && UUID.test(x.split("@")[0]) && x.length <= 100).slice(0, 40) : [];
   const client = typeof b.client === "string" ? b.client.trim().slice(0, 200) : "";
   const substance = typeof b.substance === "string" ? b.substance.trim().slice(0, 200) : "";
   // 시험 목록에 없는 시험 이름 (질문 화면에서 직접 적은 시험)
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   const glp = text(c.glp, 10);
   if (!ids.length && !manual.length) return NextResponse.json({ error: "시험을 하나 이상 골라 주세요." }, { status: 400 });
   const r = await createDocFromCatalog(orgId, s.org?.name ?? "", s.userId, {
-    catalogIds: ids, manual, kind, client, substance, memo: text(b.memo, 200),
+    catalogIds: ids, manual, kind, client, substance, memo: text(b.memo, 200), bundle: text(b.bundle, 60),
     common: { species: text(c.species, 60), route: text(c.route, 60), glp: glp === "GLP" || glp === "Non-GLP" ? glp : "" },
   });
   if (!r.id) return NextResponse.json({ error: r.error || "견적서를 만들지 못했어요." }, { status: 500 });

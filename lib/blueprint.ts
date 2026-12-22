@@ -6,7 +6,7 @@
  *
  * - 조건은 시험 설계로만 본다: 시험(항목 키·대분류·이름 일부), 투여 기간, 동물종, 경로, GLP 여부, 함께 든 시험.
  *   의뢰자 조건(물질 종류·개발 단계)은 다음 단계에서 요청서 항목과 이어 붙인다.
- * - 하는 일은 넷: 평가항목 추가, 다른 시험 추가, 비용 줄 추가, 회복군 넣기.
+ * - 하는 일은 넷: 평가항목 추가, 다른 시험 추가, 비용 줄 추가, 회복시험 추가(별도 표준이라 견적서에 따로 한 줄).
  * - 상태가 "on"(기관이 확인함)인 규칙만 견적서에 쓴다. AI 가 만든 초안은 "draft" 로 들어와 기관이 확인해야 켜진다.
  * - mode "suggest" 는 견적서에 제안으로만 보이고 누르면 들어간다. "auto" 는 시험을 넣을 때 바로 들어간다.
  *   기본은 suggest: 틀린 규칙이 몰래 금액을 바꾸지 않게 (2026-12-12 결정).
@@ -62,7 +62,7 @@ export type BpRule = {
 };
 
 /** 규칙 대입에 쓰는 견적서 시험의 부분 */
-export type BpTest = Pick<DocTest, "uid" | "itemKey" | "category" | "item" | "evals" | "groups" | "extras"> & {
+export type BpTest = Pick<DocTest, "uid" | "itemKey" | "category" | "item" | "evals" | "groups" | "extras"> & Pick<Partial<DocTest>, "role" | "partOf"> & {
   cond: Pick<DocTest["cond"], "species" | "route" | "dosing" | "glp">;
 };
 
@@ -119,12 +119,14 @@ function recoveryTargets(t: BpTest, groups: "ctrl_high" | "all"): number[] {
 }
 
 /** 이 시험에 이미 들어 있는가 */
-export function isDone(a: BpDo, t: BpTest, docKeys: ReadonlySet<string>): boolean {
+export function isDone(a: BpDo, t: BpTest, docKeys: ReadonlySet<string>, tests: readonly BpTest[] = []): boolean {
   switch (a.type) {
     case "eval": return t.evals.some((e) => e.on && norm(e.name) === norm(a.name));
     case "test": return docKeys.has(a.itemKey);
     case "line": return t.extras.some((x) => norm(x.label) === norm(a.label));
     case "recovery": {
+      // 회복시험은 별도 표준이라 본시험에 붙은 한 줄로 들어간다 (lib/companions)
+      if (tests.some((x) => x.partOf === t.uid && x.role === "recovery")) return true;
       const idx = recoveryTargets(t, a.groups);
       return idx.length > 0 && idx.every((i) => t.groups[i].rm + t.groups[i].rf > 0);
     }
@@ -153,7 +155,7 @@ export function evaluate(rules: readonly BpRule[], tests: readonly BpTest[]): Bp
           if (seenTest.has(k)) continue;
           seenTest.add(k);
         }
-        hits.push({ ruleId: r.id, testUid: t.uid, action: a, mode: r.mode, done: isDone(a, t, docKeys) });
+        hits.push({ ruleId: r.id, testUid: t.uid, action: a, mode: r.mode, done: isDone(a, t, docKeys, tests) });
       }
     }
   }
@@ -161,7 +163,7 @@ export function evaluate(rules: readonly BpRule[], tests: readonly BpTest[]): Bp
 }
 
 /**
- * 시험 하나에 규칙의 일을 넣는다 (평가항목·비용 줄·회복군). "다른 시험 추가"는 시험 목록에서 만들어야 해서
+ * 시험 하나에 규칙의 일을 넣는다 (평가항목·비용 줄). "다른 시험 추가"와 회복시험은 시험 표준에서 만들어야 해서
  * 여기서는 바꾸지 않는다 (견적서 편집기가 시험 목록 행으로 만든다). 이미 들어 있으면 그대로 돌려준다.
  * 평가항목에 금액이 있으면 평가항목과 같은 이름의 비용 줄을 함께 넣는다. 이미 단가(rateId)가 붙은 평가항목은 켜기만 한다.
  */
@@ -181,11 +183,7 @@ export function applyToTest<T extends BpTest>(t: T, a: BpDo, newId: () => string
     case "line":
       if (t.extras.some((x) => norm(x.label) === norm(a.label))) return t;
       return { ...t, extras: [...t.extras, { id: newId(), label: a.label, amount: a.amount }] };
-    case "recovery": {
-      const idx = new Set(recoveryTargets(t, a.groups));
-      if (idx.size === 0) return t;
-      return { ...t, groups: t.groups.map((g, i) => (idx.has(i) && g.rm + g.rf === 0 ? { ...g, rm: a.perSex, rf: a.perSex } : g)) };
-    }
+    case "recovery":
     case "test":
       return t;
   }
@@ -216,7 +214,7 @@ export function describeDo(a: BpDo): string {
     case "eval": return `평가항목 ${a.name} 추가${a.amount ? ` (${won(a.amount)})` : ""}`;
     case "test": return `${itemName(a.itemKey)} ${a.before ? "앞 단계로 추가" : "함께 추가"}`;
     case "line": return `비용 줄 ${a.label} ${won(a.amount)}`;
-    case "recovery": return `${a.groups === "all" ? "모든 군" : "대조군·고용량군"}에 회복군 성별 ${a.perSex}마리`;
+    case "recovery": return `회복시험 추가 (${a.groups === "all" ? "모든 군" : "대조군·고용량군"} 성별 ${a.perSex}마리)`;
   }
 }
 
@@ -339,21 +337,24 @@ export function hitLabel(a: BpDo): string {
     case "eval": return `${a.name} 추가${a.amount ? ` (${won(a.amount)})` : ""}`;
     case "test": return `${itemName(a.itemKey)} ${a.before ? "앞에" : "함께"} 추가`;
     case "line": return `${a.label} ${won(a.amount)} 넣기`;
-    case "recovery": return `회복군 넣기 (${a.groups === "all" ? "모든 군" : "대조군·고용량군"} 성별 ${a.perSex}마리)`;
+    case "recovery": return `회복시험 추가 (${a.groups === "all" ? "모든 군" : "대조군·고용량군"} 성별 ${a.perSex}마리)`;
   }
 }
+
+/** 견적서에 시험 줄이 늘어나는 일인가. 기본 포함이어도 칩으로만 보인다 */
+const addsLine = (a: BpDo) => a.type === "test" || a.type === "recovery";
 
 /** 칩을 구분하는 열쇠 (넘기기를 기억할 때) */
 export const hitKey = (h: BpHit) => `${h.ruleId}|${h.testUid}|${JSON.stringify(h.action)}`;
 
 /**
- * 시험을 견적서에 넣을 때 "기본 포함" 규칙을 바로 대입한다 (평가항목·비용 줄·회복군).
- * "다른 시험 추가"는 기본 포함이어도 칩으로만 보여 준다: 시험이 몰래 늘지 않게.
+ * 시험을 견적서에 넣을 때 "기본 포함" 규칙을 바로 대입한다 (평가항목·비용 줄).
+ * "다른 시험 추가"와 회복시험은 기본 포함이어도 칩으로만 보여 준다: 시험이 몰래 늘지 않게.
  */
 export function withAuto<T extends BpTest>(rules: readonly BpRule[], others: readonly BpTest[], t: T, newId: () => string): T {
   let out = t;
   for (const h of evaluate(rules, [...others, t])) {
-    if (h.testUid !== t.uid || h.mode !== "auto" || h.done || h.action.type === "test") continue;
+    if (h.testUid !== t.uid || h.mode !== "auto" || h.done || addsLine(h.action)) continue;
     out = applyToTest(out, h.action, newId);
   }
   return out;
@@ -367,7 +368,7 @@ export function applyAutoRules<T extends BpTest & { title?: string }>(rules: rea
   const applied: { test: string; label: string }[] = [];
   const done: T[] = [];
   for (const t of data.tests) {
-    const hits = evaluate(rules, [...done, t]).filter((h) => h.testUid === t.uid && h.mode === "auto" && !h.done && h.action.type !== "test");
+    const hits = evaluate(rules, [...done, t]).filter((h) => h.testUid === t.uid && h.mode === "auto" && !h.done && !addsLine(h.action));
     let out = t;
     for (const h of hits) {
       const next = applyToTest(out, h.action, newId);
@@ -386,7 +387,7 @@ const autoId = () => `r${Date.now().toString(36)}${(++autoSeq).toString(36)}`;
 export function pendingChips<T extends BpTest & { title?: string }>(rules: readonly BpRule[], tests: readonly T[]): { test: string; label: string }[] {
   const name = new Map(tests.map((t) => [t.uid, t.title || t.item]));
   return evaluate(rules, tests)
-    .filter((h) => !h.done && (h.mode === "suggest" || h.action.type === "test"))
+    .filter((h) => !h.done && (h.mode === "suggest" || addsLine(h.action)))
     .map((h) => ({ test: name.get(h.testUid) ?? "", label: hitLabel(h.action) }));
 }
 

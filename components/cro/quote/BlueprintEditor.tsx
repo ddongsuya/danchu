@@ -51,7 +51,7 @@ const DO_KIND: { key: BpDo["type"]; name: string }[] = [
   { key: "eval", name: "평가항목" },
   { key: "test", name: "다른 시험" },
   { key: "line", name: "비용 줄" },
-  { key: "recovery", name: "회복군" },
+  { key: "recovery", name: "회복시험" },
 ];
 const blankDo = (type: BpDo["type"], items: BpItem[]): BpDo =>
   type === "eval" ? { type, name: "" } : type === "test" ? { type, itemKey: items[0]?.key ?? "", before: true } : type === "line" ? { type, label: "", amount: 0 } : { type, groups: "ctrl_high", perSex: 5 };
@@ -459,11 +459,11 @@ function RuleForm({ initial, items, species, routes, busy, onCancel, onSave }: {
           <button type="button" role="radio" className="chip" aria-checked={mode === "suggest"} onClick={() => setMode("suggest")}>제안</button>
           <button type="button" role="radio" className="chip" aria-checked={mode === "auto"} onClick={() => setMode("auto")}>기본 포함</button>
         </div>
-        <p className="fld__help">{mode === "suggest" ? "시험 카드에 칩으로 보이고, 눌러야 들어가요." : "시험을 견적서에 넣을 때 바로 들어가요. 다른 시험을 더하는 규칙은 기본 포함이어도 칩으로 보여요."}</p>
+        <p className="fld__help">{mode === "suggest" ? "시험 카드에 칩으로 보이고, 눌러야 들어가요." : "시험을 견적서에 넣을 때 바로 들어가요. 다른 시험이나 회복시험을 더하는 규칙은 기본 포함이어도 칩으로 보여요."}</p>
       </fieldset>
 
       <label className="fld"><span className="fld__lab">메모 <small>우리 기관만 봐요</small></span>
-        <input className="inp" value={note} maxLength={300} placeholder="예: 13주 이상은 회복군을 늘 넣어요" onChange={(e) => setNote(e.target.value)} />
+        <input className="inp" value={note} maxLength={300} placeholder="예: 13주 이상은 회복시험을 늘 넣어요" onChange={(e) => setNote(e.target.value)} />
       </label>
 
       {err && <p className="fld__err" role="alert">{err}</p>}

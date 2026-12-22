@@ -12,14 +12,16 @@ import {
   type DocData, type DocHit, type RequestPrice, type DocTest, type DocHead, type QuoteStyle, isLayout, type Rate, type Supplier,
 } from "./quote-doc";
 import type { QuoteLineDef } from "./quote-items";
-import { cleanKd, COST_KEYS, firstInt, kindOfCategory, newPdGroup, parseCount, parseGroups, parseTimeList, parseTimes, pkGroupsFromRequest, PK_MATRIX, PK_TYPES, type Kind, type Orig } from "./kind-design";
+import { cleanKd, COST_KEYS, emptyOther, firstInt, kindOfCategory, newPdGroup, parseCount, parseGroups, parseTimeList, parseTimes, pkGroupsFromRequest, PK_MATRIX, PK_TYPES, type Kind, type Orig } from "./kind-design";
 import type { Values } from "./rfq-schema";
 import { loadPriceBook } from "./price-book-db";
 import { toxBookRates } from "./tox-price";
 import { snapFor } from "./pd-quote";
 import { featureError } from "./plan-usage";
 import { attachLines } from "./companions";
-import { directTest, followGlp, openChecks, withTodos, type Common } from "./quote-checks";
+import { directTest, followGlp, openChecks, withAnalysis, withTodos, type Common } from "./quote-checks";
+import { loadAnalyses, loadBundles } from "./std-sheets-db";
+import { BUNDLES, bundleTests, inBundle } from "./bundles";
 import { mergeRound2 } from "./quote-round2";
 import { rfqViewOf } from "./quote-load";
 import { cleanRules, isEmptyRules } from "./quote-rules";
@@ -264,6 +266,11 @@ async function insertDoc(orgId: string, userId: string | null, fields: { client:
  * 단가표를 못 읽으면 붙이지 않는다 (예전 다섯 칸 방식으로 보인다)
  */
 async function attachPrices(orgId: string, data: DocData): Promise<void> {
+  // 개별 분석은 기관이 정한 항목 단가 사본을 붙인다 (0061). 요청 글에 나온 항목을 미리 고른다
+  if (data.tests.some((t) => testKind(t) === "other")) {
+    const sheets = await loadAnalyses(orgId);
+    if (Object.keys(sheets).length) data.tests = data.tests.map((t) => withAnalysis(t, sheets, (t.orig?.lines ?? []).map(([, v]) => v).join(" ")));
+  }
   if (!data.tests.some((t) => t.std.kd?.pd?.uses?.length)) return;
   const sb = getSupabaseAdmin();
   if (!sb) return;
@@ -278,16 +285,26 @@ function emptyData(style: QuoteStyle): DocData {
 }
 
 /** 카탈로그 조합으로 새 견적서 */
-export async function createDocFromCatalog(orgId: string, orgName: string, userId: string | null, a: { catalogIds: string[]; manual: string[]; kind: Kind; client: string; substance: string; memo: string; common: Common }): Promise<{ id?: string; error?: string }> {
+export async function createDocFromCatalog(orgId: string, orgName: string, userId: string | null, a: { catalogIds: string[]; manual: string[]; kind: Kind; client: string; substance: string; memo: string; common: Common; bundle?: string }): Promise<{ id?: string; error?: string }> {
   const [rows, rates, style] = await loadBase(orgId, orgName);
   const byId = new Map(rows.map((r) => [r.id, r]));
   const data = emptyData(style);
-  for (const id of a.catalogIds.slice(0, 30)) {
+  // "id@동물종": 묶음에서 동물종이 정해진 시험
+  for (const x of a.catalogIds.slice(0, 40)) {
+    const [id, species] = x.split("@");
     const c = byId.get(id);
-    if (c) data.tests.push(directTest(c, rates.get(c.item_key) ?? [], a.common));
+    if (c) data.tests.push(directTest(c, rates.get(c.item_key) ?? [], species ? { ...a.common, species } : a.common));
   }
   for (const name of a.manual) data.tests.push(blankTest(name, a.kind));
   await attachPrices(orgId, data);
+  const b = a.bundle ? (await loadBundles(orgId))[a.bundle] : undefined;
+  if (b && b.mode !== "sum") {
+    // 묶음 금액은 시험 금액이 정해진 시험에만 쓴다. 검체 수로 계산하는 시험은 따로 더한다
+    const keys = new Set(bundleTests(a.bundle!).filter((t) => inBundle(b, t)).map((t) => t.itemKey));
+    const uids = data.tests.filter((t) => keys.has(t.itemKey) && byId.get(t.catalogId ?? "")?.unit !== "per_sample" && !t.kd?.other?.ana?.use).map((t) => t.uid);
+    const value = b.mode === "rate" ? b.rate : b.fixed ?? 0;
+    if (uids.length && value > 0) data.bundle = { name: BUNDLES.find((x) => x.key === a.bundle)?.name ?? "", mode: b.mode, value, uids };
+  }
   return insertDoc(orgId, userId, { client: a.client, substance: a.substance, memo: a.memo, data });
 }
 
@@ -408,7 +425,8 @@ async function requestData(orgId: string, orgName: string, a: RequestInput, rule
     if (!picked) {
       const [category, item] = [line.category, line.name];
       const kind = kindOfCategory(category);
-      data.tests.push({ ...blankTest(item, kind === "pk" ? "other" : kind), category, item, itemKey: rowKey(line), rfqSeq: line.seq });
+      const t = { ...blankTest(item, kind === "pk" ? "other" : kind), category, item, itemKey: rowKey(line), rfqSeq: line.seq };
+      data.tests.push(kind === "other" ? withRequest({ ...t, kd: { other: emptyOther() } }, a.payload) : t);
       continue;
     }
     const ck = prefillRow(line, picked, a.payload).checks;

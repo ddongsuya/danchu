@@ -1,0 +1,72 @@
+/* ── 시험 표준 · 개별 분석과 묶음 (0061). 배치와 표는 단가표(prices.css .pb)를 같이 쓴다 ── */
+.ss__crumb { display: inline-block; margin-bottom: 4px; font-size: 13px; color: var(--muted); text-decoration: none; }
+.ss .ss__h { margin-bottom: 12px; font-size: 17px; letter-spacing: -0.01em; }
+.ss__two { grid-template-columns: 236px minmax(0, 1fr); }
+.ss__cols { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 28px; align-items: start; }
+.ss__steps { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--iline); }
+.ss__steps button { padding: 9px 10px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.ss__steps button[aria-selected="true"] { border-bottom-color: var(--ink); color: var(--ink); font-weight: 600; }
+.ss :is(.ss__steps button, .ss__side button, .ss__crumb):focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.ss__body { min-height: 380px; padding-top: 16px; }
+.ss__areas { margin-bottom: 12px; }
+.ss__scroll { max-height: 420px; overflow-y: auto; }
+.ss__t thead th { position: sticky; top: 0; z-index: 1; background: var(--sf); }
+.ss__t td:has(> input[type="checkbox"]) { width: 96px; }
+.ss tr[data-off="1"] td { color: var(--muted); }
+.ss__u { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.ss input[type="checkbox"] { width: 17px; height: 17px; flex: none; accent-color: var(--ink); }
+.ss__ck { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; cursor: pointer; }
+.ss__pr { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; }
+.ss .ss__pr .inp { width: 116px; height: 38px; padding: 0 10px; font-size: 14px; text-align: right; }
+.ss__panel { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--track); font-size: 14px; }
+.ss__panel small { display: block; color: var(--muted); font-size: 12px; }
+.ss__add { display: flex; gap: 8px; margin-top: 12px; }
+.ss .ss__add .inp { max-width: 220px; }
+.ss .btxt { font-size: 13px; }
+.ss__f { margin: 0 0 20px; padding: 0; border: 0; }
+.ss__f legend { margin-bottom: 8px; padding: 0; font-size: 13px; font-weight: 600; color: var(--body); }
+.ss__count { margin-bottom: 20px; }
+.ss__animal { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 20px; margin-bottom: 12px; font-size: 14px; }
+.ss__animal .sel { min-width: 180px; }
+.ss__animal p { padding-bottom: 10px; }
+.ss__side { padding-left: 20px; border-left: 1px solid var(--iline); }
+.ss__side h3 { font-size: 14px; font-weight: 600; }
+.ss__side h3 span { font-weight: 400; color: var(--muted); }
+.ss__side ul { max-height: 460px; margin: 10px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.ss__side li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid var(--track); font-size: 13px; }
+.ss__side li > span { white-space: nowrap; }
+.ss__side li > span[data-off] { color: var(--muted); }
+.ss__side li button { flex: 1; min-width: 0; padding: 7px 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.ss__side li small { display: block; font-size: 12px; color: var(--muted); }
+.ss__side .ss__had { margin-top: 20px; line-height: 1.6; }
+.ss__foot > span { display: flex; gap: 8px; }
+
+.bd__two { grid-template-columns: 264px minmax(0, 1fr); }
+.bd__li { flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 12px; }
+.bd__li .pb__mut { white-space: normal; }
+.bd__t small { color: var(--muted); font-size: 12px; }
+.bd__p { display: flex; justify-content: flex-end; align-items: center; gap: 8px; min-height: 26px; white-space: nowrap; }
+.ss .bd__p .inp { width: 128px; height: 36px; text-align: right; }
+.bd__foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 12px; padding: 12px 0; border-top: 1px solid var(--iline); background: var(--wh); }
+.bd__mode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ss .ss__pr .bd__pct { width: 64px; }
+.ss .bd__sum { margin-left: auto; text-align: right; font-size: 17px; }
+.bd__sum small { display: block; color: var(--muted); font-size: 12px; }
+
+@media (max-width: 1180px) { .ss__cols { grid-template-columns: minmax(0, 1fr); } .ss__side { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--iline); } .ss__body { min-height: 0; } }
+@media (max-width: 899px) {
+  .ss__two, .bd__two { grid-template-columns: minmax(0, 1fr); }
+  .ss .ss__t { display: table; }
+  .ss .ss__t thead { display: table-header-group; }
+  .ss .ss__t tbody { display: table-row-group; }
+  .ss .pb__sheet .ss__t tr, .ss .pb__sheet .bd__t tr { display: table-row; }
+  .ss .pb__sheet .ss__t td, .ss .pb__sheet .bd__t td { display: table-cell; padding: 6px 4px; border-bottom: 1px solid var(--track); }
+  .ss .bd__t { display: table; }
+  .ss .bd__t tbody { display: table-row-group; }
+  .ss .pb__sheet .ss__t .ss__u { display: none; }
+  .ss .ss__pr .inp { width: 96px; }
+  .ss__scroll { max-height: 46dvh; }
+  .ss__side { display: none; }
+  .bd__foot { bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .ss .bd__sum { margin-left: 0; flex: 1; text-align: left; }
+}

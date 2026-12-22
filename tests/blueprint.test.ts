@@ -100,9 +100,13 @@ describe("시험에 넣기", () => {
     expect(out.evals).toEqual([{ name: "TK 병행", on: true, base: false, rateId: "r1" }]);
     expect(out.extras).toEqual([]);
   });
-  it("회복군은 대조군·고용량군(첫 군과 마지막 군)에만, 이미 있는 군은 그대로", () => {
-    const out = applyToTest(t(R13), { type: "recovery", groups: "ctrl_high", perSex: 5 }, id);
-    expect(out.groups.map((g) => g.rm)).toEqual([5, 0, 0, 5]);
+  it("회복시험은 별도 표준: 본시험 군은 그대로, 붙은 줄이 있으면 끝난 일", () => {
+    const host = t(R13), rec = { type: "recovery", groups: "ctrl_high", perSex: 5 } as const;
+    expect(applyToTest(host, rec, id)).toBe(host);
+    const rule: BpRule = { id: "r", when: { match: "반복투여" }, do: [rec], mode: "auto", status: "on", origin: "manual" };
+    expect(evaluate([rule], [host]).map((h) => h.done)).toEqual([false]);
+    const line = { ...t(R4), uid: "rec", item: "회복시험", itemKey: "일반독성::회복시험", partOf: host.uid, role: "recovery" as const };
+    expect(evaluate([rule], [host, line]).map((h) => h.done)).toEqual([true]);
   });
   it("다시 넣어도 바뀌지 않는다 (두 번 눌러도 한 번)", () => {
     const once = applyToTest(t(R4), { type: "line", label: "정맥 투여", amount: 2_000_000 }, id);
@@ -175,9 +179,9 @@ describe("견적서 편집기 칩과 기본 포함", () => {
     expect(evals).toContain("안과검사");
     expect(evals).not.toContain("TK 병행");
     expect(beagle.extras.map((x) => x.label)).toContain("정맥 투여");
-    expect(beagle.groups.some((g) => g.rm > 0)).toBe(true);
+    expect(beagle.groups.every((g) => g.rm === 0)).toBe(true);
     const left = evaluate(EXAMPLE_RULES, [beagle]).filter((h) => !h.done).map((h) => h.ruleId).sort();
-    expect(left).toEqual(["ex-drf", "ex-tk"]);
+    expect(left).toEqual(["ex-drf", "ex-recovery", "ex-tk"]);
   });
   it("요청서로 만든 초안: 시험마다 차례로 기본 포함 규칙을 넣고, 편집기에서 하나씩 넣은 것과 같다", () => {
     const a = t(R13, { species: "비글", route: "정맥(IV)" }), b = t(AMES, {}, 0);
@@ -185,7 +189,7 @@ describe("견적서 편집기 칩과 기본 포함", () => {
     const applied = applyAutoRules(EXAMPLE_RULES, data, id);
     const one = withAuto(EXAMPLE_RULES, [], a, id);
     expect(data.tests[0].evals.filter((e) => e.on).map((e) => e.name)).toEqual(one.evals.filter((e) => e.on).map((e) => e.name));
-    expect(data.tests[0].groups.some((g) => g.rm > 0)).toBe(true);
+    expect(data.tests[0].groups).toEqual(a.groups);
     expect(applied.length).toBeGreaterThan(0);
     expect(applied.every((x) => x.test === "반복투여 13주")).toBe(true);
     expect(applied.map((x) => x.label)).toContain("심전도 추가");

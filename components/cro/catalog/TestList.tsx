@@ -172,6 +172,7 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
             <h1>시험 표준</h1>
             <p>여기 적은 조건과 표준가로 회신 초안과 견적서가 채워져요. 다른 기관과 의뢰자에게는 보이지 않아요.</p>
           </div>
+          <nav className="tl__more" aria-label="시험 표준"><Link className="b2" href="/cro/catalog/analysis">개별 분석</Link><Link className="b2" href="/cro/catalog/bundle">묶음</Link></nav>
           <button type="button" className="b1 tl__add" onClick={() => setView({ kind: "pick" })} disabled={readOnly}><Plus size={18} weight="bold" aria-hidden="true" />시험 추가</button>
         </div>
 

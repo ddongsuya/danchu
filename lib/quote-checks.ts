@@ -6,7 +6,8 @@
 import type { CatalogRow } from "./catalog";
 import { isInVitroItem } from "./quote-items";
 import { isRepeatDose, mixedIn } from "./companions";
-import { kindStdPrice } from "./kind-design";
+import { anaFor, anaOpen, type AnaSheet } from "./analysis";
+import { emptyOther, kindStdPrice } from "./kind-design";
 import { pdQuote } from "./pd-quote";
 import { docTotals, switchCond, testFromCatalog, testKind, testLines, type DocData, type DocTest, type Rate, type Todo } from "./quote-doc";
 import type { QuoteRules } from "./quote-rules";
@@ -47,7 +48,7 @@ export function withTodos(t: DocTest, src: CatalogRow, payload: Values, left: re
   if (animal && asked.length > 1) todos.push({ kind: "diff", key: "species", label: "동물종", asked: asked.join(", "), std: t.cond.species });
   // 금액 칸으로 따로 나오는 것(동물종·경로별 금액, 비GLP)은 빼고 적는다
   for (const c of left) {
-    if (/금액 확인$|^(Non-)?GLP 수행$/.test(c) || (c === "동물종" && asked.length > 1)) continue;
+    if (/금액 확인$|^(Non-)?GLP 수행$/.test(c) || (c === "동물종" && (!animal || asked.length > 1))) continue;
     const value: Record<string, [string, string]> = {
       동물종: [get("species"), t.cond.species], 투여경로: [str(payload, "route"), t.cond.route], 시험법: [get("method"), t.cond.guideline], "질환 모델": [get("method"), t.cond.guideline],
       조직병리: ["포함", "미포함"], 노출증명: ["포함", "미포함"],
@@ -82,8 +83,19 @@ export function priceMissing(t: DocTest): boolean {
   if (t.extras.some((x) => x.id === PRICE_LINE && x.amount > 0)) return false;
   if (k === "tox") return !(t.std.price && t.std.price > 0);
   if (k === "pd") { const q = pdQuote(t); return q ? q.cur.missing > 0 || q.cur.total <= 0 : !(kindStdPrice("pd", t.std.kd) ?? 0); }
+  const o = k === "other" ? t.kd?.other : undefined;
+  if (o?.ana?.use && anaOpen(o.ana, o.n)) return true;
   return testLines(t).total <= 0;
 }
+
+/** 개별 분석 시험에 기관의 항목 단가를 붙인다 (0061). text 는 의뢰자가 적은 분석 내용 */
+export function withAnalysis(t: DocTest, sheets: Readonly<Record<string, AnaSheet>>, text = "", n = t.kd?.other?.n ?? 0): DocTest {
+  if (testKind(t) !== "other") return t;
+  const o = t.kd?.other ?? emptyOther();
+  const ana = anaFor(sheets, t.itemKey, text, n, testLines({ ...t, kd: { ...t.kd, other: { ...o, n: Math.max(1, n) } } }).total > 0);
+  return ana ? { ...t, kd: { ...t.kd, other: { ...o, n, ana } } } : t;
+}
+
 /** 확인할 곳에서 넣은 이번 견적 금액 줄 (약동학·개별 분석·효력의 1식 금액) */
 export const PRICE_LINE = "price";
 
@@ -98,6 +110,8 @@ export function docChecks(data: DocData): Check[] {
   for (const t of data.tests) {
     const add = (kind: CheckKind, key: string, label: string, done: boolean, asked = "", std = "") => out.push({ id: `${t.uid}:${kind}:${key}`, uid: t.uid, kind, key, label, asked, std, done });
     if (priceMissing(t)) add("price", "price", "금액", false);
+    // 분석 항목은 요청 글에서 고른 값이라 금액이 다 있어도 기관이 한 번 확인한다
+    else if (t.kd?.other?.ana?.use) add("price", "ana", "분석 항목", !!t.kd.other.ana.ok);
     const todos = t.todos ?? [];
     if (nonGlpOpen(t, data.rules)) {
       const line = t.extras.some((x) => x.label === NONGLP_LABEL);
@@ -138,15 +152,20 @@ export function enterPrice(data: DocData, uid: string, amount: number | null): D
 }
 
 /** 기준과 다른 조건을 금액으로 처리한다 (더하기·빼기). null 이면 다시 연다 */
-export function settleAmount(data: DocData, uid: string, c: Pick<Check, "key" | "label" | "asked">, amount: number | null): DocData {
+export function settleAmount(data: DocData, uid: string, c: Pick<Check, "key" | "label" | "asked"> & { std?: string }, amount: number | null): DocData {
   const id = `d:${c.key}`.slice(0, 40);
   const label = c.key === "nonglp" ? NONGLP_LABEL : [c.label, c.asked].filter(Boolean).join(" ").slice(0, 80);
   return patch(data, uid, (t) => {
     const rest = t.extras.filter((x) => x.id !== id);
     const next = mark(t, c.key, amount != null, { kind: "diff", key: c.key, label: c.label, asked: c.asked, std: "" });
-    return { ...next, why: dropMemo(t.why, c.label), extras: amount ? [...rest, { id, label, amount }] : rest };
+    const out = { ...next, why: dropMemo(t.why, c.label), extras: amount ? [...rest, { id, label, amount }] : rest };
+    return amount != null ? withModel(out, c.label, c.asked, c.std ?? "") : withModel(out, c.label, c.std ?? "", c.asked);
   });
 }
+
+/** 질환 모델을 요청대로(또는 기관 기준으로) 바꾸면 시험 이름과 설계의 모델도 같이 바뀐다. 이름을 직접 고친 시험은 이름을 그대로 둔다 */
+const withModel = (t: DocTest, label: string, to: string, from: string): DocTest =>
+  label !== "질환 모델" || !to || !t.kd?.pd ? t : { ...t, title: t.title === `${from} 효력시험` ? `${to} 효력시험` : t.title, kd: { ...t.kd, pd: { ...t.kd.pd, model: to } } };
 
 const memoOf = (label: string, asked: string, std: string) => `${label}: 요청 ${asked || "없음"}, 견적 ${std || "기관 기준"}`;
 const dropMemo = (why: string | undefined, label: string) => (why ?? "").split("\n").filter((x) => x && !x.startsWith(`${label}: 요청 `)).join("\n");
@@ -156,11 +175,11 @@ export function settleStandard(data: DocData, uid: string, c: Pick<Check, "key" 
   const id = `d:${c.key}`.slice(0, 40);
   return patch(data, uid, (t) => {
     const next = mark(t, c.key, true, { kind: "diff", key: c.key, label: c.label, asked: c.asked, std: c.std });
-    return {
+    return withModel({
       ...next, extras: t.extras.filter((x) => x.id !== id),
       ...(c.key === "nonglp" ? { cond: { ...t.cond, glp: "GLP" } } : {}),
       why: [dropMemo(t.why, c.label), memoOf(c.label, c.asked, c.std)].filter(Boolean).join("\n"),
-    };
+    }, c.label, c.std, c.asked);
   });
 }
 

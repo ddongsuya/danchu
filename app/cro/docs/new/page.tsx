@@ -4,6 +4,7 @@ import { requireSession } from "@/lib/auth";
 import { dbReady, getInviteById } from "@/lib/data";
 import { loadCatalog } from "@/lib/catalog-db";
 import { createDocFromRequest, loadQuoteRates } from "@/lib/quote-doc-db";
+import { loadAnalyses, loadBundles } from "@/lib/std-sheets-db";
 import { rfqViewOf } from "@/lib/quote-load";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { PendingOrg } from "@/components/cro/PendingOrg";
@@ -38,7 +39,7 @@ export default async function NewDocPage({ searchParams }: { searchParams: Promi
     return <div className="note note--err">{got.error || "견적서를 만들지 못했어요."}</div>;
   }
   const catalogP = dbReady() ? loadCatalog(org.id) : null;
-  const [catalog, rates] = catalogP ? await Promise.all([catalogP, loadQuoteRates(org.id, catalogP)]) : [[], new Map()];
+  const [catalog, rates, sheets, bundles] = catalogP ? await Promise.all([catalogP, loadQuoteRates(org.id, catalogP), loadAnalyses(org.id), loadBundles(org.id)]) : [[], new Map(), {}, {}];
   // 고객사 화면의 "견적서 만들기" (0038)
   let crm: { companyId: string | null; contactId: string | null; client: string; dealId?: string | null } | null = null;
   const sbc = dbReady() ? getSupabaseAdmin() : null;
@@ -61,5 +62,5 @@ export default async function NewDocPage({ searchParams }: { searchParams: Promi
     ? await Promise.all([sbc.from("cro_crm_companies").select("id, name").eq("org_id", org.id).order("name").limit(1000), sbc.from("cro_crm_contacts").select("id, name, company_id").eq("org_id", org.id).limit(3000)])
     : [{ data: null }, { data: null }];
   const companies = (cos ?? []).map((c) => ({ ...c, contacts: (cts ?? []).filter((x) => x.company_id === c.id).map((x) => ({ id: x.id, name: x.name })) }));
-  return <DirectQuote crm={crm} companies={companies} catalog={catalog} rates={Object.fromEntries(rates)} readOnly={!!s.demo} />;
+  return <DirectQuote crm={crm} companies={companies} catalog={catalog} sheets={sheets} bundles={bundles} rates={Object.fromEntries(rates)} readOnly={!!s.demo} />;
 }

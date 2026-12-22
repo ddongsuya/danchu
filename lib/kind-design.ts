@@ -11,6 +11,7 @@
  * 숫자 기본값은 두지 않는다. 기관이 적은 값만 쓴다.
  * 이 파일은 DB·화면을 모른다.
  */
+import { cleanAnaUse, type AnaUse } from "./analysis";
 import { kindOfCategory, type Kind } from "./study-kinds";
 
 export { kindOfCategory, type Kind };
@@ -113,6 +114,8 @@ export type OtherDesign = {
   /** 시료 접수·보관 */
   setup: number | null;
   report: number | null;
+  /** 기관이 정한 분석 항목 단가로 낸 견적 (0061, lib/analysis). use 가 켜져 있으면 위 금액 칸은 쓰지 않는다 */
+  ana?: AnaUse;
 };
 
 /* ── 독성 표준 설계 (2026-11-26) ────────────────────── */
@@ -381,7 +384,8 @@ function cleanPk(v: unknown): PkDesign | undefined {
 function cleanOther(v: unknown): OtherDesign | undefined {
   if (!v || typeof v !== "object") return undefined;
   const o = v as Record<string, unknown>;
-  return { sample: s(o.sample, 120), n: cnt(o.n, 99999), perSample: won(o.perSample), setup: won(o.setup), report: won(o.report) };
+  const ana = cleanAnaUse(o.ana);
+  return { sample: s(o.sample, 120), n: cnt(o.n, 99999), perSample: won(o.perSample), setup: won(o.setup), report: won(o.report), ...(ana ? { ana } : {}) };
 }
 
 function cleanTox(v: unknown): ToxDesign | undefined {

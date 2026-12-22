@@ -23,7 +23,7 @@ describe("견적 이력에서 다시 세기 (4단계)", () => {
   it("예시 기록 8건에서 기간 문턱 규칙과 함께 넣는 시험을 찾는다", () => {
     expect(text).toContain("일반독성 · 4주 이상이면 평가항목 TK 병행 추가 (제안)");
     expect(text).toContain("일반독성 · 4주 이상이면 비용 줄 조제물 분석 3,300,000원 (제안)");
-    expect(text).toContain("일반독성 · 13주 이상이면 대조군·고용량군에 회복군 성별 5마리 (제안)");
+    expect(text).toContain("일반독성 · 13주 이상이면 회복시험 추가 (대조군·고용량군 성별 5마리) (제안)");
     expect(text).toContain("복귀돌연변이(Ames, TG 471)이면 염색체이상 in vitro(TG 473) 함께 추가 (제안)");
     expect(r.drafts).toHaveLength(4);
     expect(r.records).toEqual({ upload: 8, danchu: 0 });

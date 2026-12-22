@@ -68,6 +68,12 @@ function line(ctx: Ctx, host: DocTest, role: TestRole, key: string, weeks?: numb
   };
 }
 
+/** 기관이 가진 회복시험 표준의 회복 기간과 금액 (이 본시험에 맞는 것) */
+export const recoveryWeeks = (host: DocTest, byKey: Map<string, CatalogRow[]>) => {
+  const rows = byKey.get(RECOVERY_KEY) ?? [];
+  return [...new Set(rows.flatMap((r) => (r.recovery_weeks ? [r.recovery_weeks] : [])))].sort((a, b) => a - b)
+    .flatMap((w) => { const r = pickStandard(rows, { host: host.itemKey, species: host.cond.species, weeks: w }); return r ? [{ w, price: r.std_price ?? null }] : []; });
+};
 /** 회복시험 줄 하나 (견적서에서 회복시험을 붙일 때도 쓴다) */
 export const recoveryLine = (ctx: Omit<Ctx, "requested">, host: DocTest, weeks: number) => line({ ...ctx, requested: new Set() }, host, "recovery", RECOVERY_KEY, weeks);
 /** TK 줄. 분석법 검증은 견적서에 없을 때만 함께 붙인다 */

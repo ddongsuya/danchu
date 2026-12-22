@@ -7,6 +7,7 @@
  * 견적 내역 표(kindRows)·시험 상세(독성 군 구성, 효력·약동학·개별 분석 KindDetail)·일정표·시험 안내의 내용은
  * 모든 판이 같은 컴포넌트를 쓰므로, 네 갈래가 어느 판에서나 빠짐없이 나온다.
  */
+import { anaLines } from "@/lib/analysis";
 import { docStyle, docTotals, inkOn, kindRows, kindSummary, mainAnimals, recoveryAnimals, scheduleWeeks, testKind, testLines, wonKorean, type DocData, type DocHead, type DocTest, type QuoteLayout, type QuoteStyle } from "@/lib/quote-doc";
 import { PD_ROLE, pkSamples } from "@/lib/kind-design";
 import { docGuides, GUIDES_PER_PAGE, type TestGuide } from "@/lib/test-guide";
@@ -606,6 +607,15 @@ function KindDetail({ t }: { t: DocTest }) {
       )}
       {ot && (ot.sample || ot.n > 0) && (
         <dl className="qd__cond">{ot.sample && <div><dt>시료</dt><dd>{ot.sample}</dd></div>}{ot.n > 0 && <div><dt>검체 수</dt><dd className="qd__num">{ot.n}검체</dd></div>}</dl>
+      )}
+      {ot?.ana?.use && anaLines(ot.ana, ot.n).length > 0 && (
+        <>
+          <h2 className="qd__h2">분석 항목</h2>
+          <table className="qd__groups">
+            <thead><tr><th>항목</th><th>단위</th><th className="r">수량</th></tr></thead>
+            <tbody>{anaLines(ot.ana, ot.n).map((l) => <tr key={l.id}><td>{l.label}</td><td>{l.unit}</td><td className="r qd__num">{l.qty}</td></tr>)}</tbody>
+          </table>
+        </>
       )}
       {t.why && <><h2 className="qd__h2">요청과 다르게 설계한 이유</h2><p className="qd__desc">{t.why}</p></>}
       {t.asks && t.asks.length > 0 && <><h2 className="qd__h2">확인이 필요한 사항</h2><ol className="qd__evals">{t.asks.map((a) => <li key={a}>{a}</li>)}</ol></>}

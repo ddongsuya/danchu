@@ -2,6 +2,7 @@
  * 견적서 → 엑셀 시트 (견적서 · 시험 상세 · 일정표 · 시험 안내). PDF 와 같은 계산(lib/quote-doc)과 같은 "의뢰자에게 보이는 항목"을 따른다.
  * 내부 메모는 넣지 않는다.
  */
+import { anaLines } from "./analysis";
 import { docTotals, kindRows, kindSummary, mainAnimals, recoveryAnimals, scheduleWeeks, testKind, testLines, type DocData, type DocHead, type QuoteStyle } from "./quote-doc";
 import { PD_ROLE, pkSamples } from "./kind-design";
 import type { Cell, Sheet } from "./xlsx";
@@ -93,7 +94,7 @@ export function docSheets(head: DocHead, data: DocData, style: QuoteStyle): Shee
       if (pk.method) d.push(["분석법", pk.method === "dev" ? "분석법 개발 포함" : "의뢰자 분석법 사용"]);
       if (pk.params.length) d.push(["파라미터", pk.params.join(", ")]);
     }
-    if (ot) { if (ot.sample) d.push(["시료", ot.sample]); if (ot.n) d.push(["검체 수", ot.n]); }
+    if (ot) { if (ot.sample) d.push(["시료", ot.sample]); if (ot.n) d.push(["검체 수", ot.n]); if (ot.ana?.use) { d.push([], [b("분석 항목"), b("단위"), b("수량")]); for (const l of anaLines(ot.ana, ot.n)) d.push([l.label, l.unit, l.qty]); } }
     if (x.why) d.push([], ["요청과 다르게 설계한 이유", x.why]);
     if (x.asks?.length) d.push(["확인이 필요한 사항", x.asks.join(" / ")]);
     const ev = x.evals.filter((e) => e.on).map((e) => e.name);

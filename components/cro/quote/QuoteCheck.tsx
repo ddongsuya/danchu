@@ -6,9 +6,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { OfflineBan, useOnline } from "@/components/cro/leave-guard";
 import { saveStatus } from "@/lib/cro-due";
 import { catalogItems, newVariant, type CatalogRow } from "@/lib/catalog";
-import { RECOVERY_KEY, isRepeatDose, pickStandard, recoveryLine, tkLines } from "@/lib/companions";
+import { RECOVERY_KEY, isRepeatDose, recoveryLine, recoveryWeeks, tkLines } from "@/lib/companions";
+import { bundleCut } from "@/lib/doc-bundle";
+import type { AnaUse } from "@/lib/analysis";
+import { AnaPickQ } from "./AnaPick";
 import {
-  NONGLP_LABEL, PRICE_LINE, addParts, adoptStd, blockers, docChecks, enterPrice, settleAmount, settleBlank, settleStandard, stdMoved, swapRecovery, type Check,
+  NONGLP_LABEL, PRICE_LINE, addParts, adoptStd, blockers, docChecks, enterPrice, priceMissing, settleAmount, settleBlank, settleStandard, stdMoved, swapRecovery, type Check,
 } from "@/lib/quote-checks";
 import { docTotals, testKind, testLines, type DocData, type DocHead, type DocTest, type Rate } from "@/lib/quote-doc";
 import type { DetailLine } from "@/lib/detail-quote";
@@ -69,16 +72,23 @@ export function QuoteCheck({ head, initial, catalog, rates, prev = null, asked =
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [saved]);
+  /** 펼쳐 둔 분석 시험. 비우면 아직 확인하지 않은 첫 시험 */
+  const [anaAt, setAnaAt] = useState<string | null>(null);
   const online = useOnline();
 
   const checks = useMemo(() => docChecks(data), [data]);
   const totals = useMemo(() => docTotals(data), [data]);
   const byUid = new Map(data.tests.map((t) => [t.uid, t]));
+  // 이름이 같은 시험이 둘 이상이면 동물종을 붙여 구분한다
+  const nameOf = (t: DocTest) => (t.cond.species && data.tests.some((x) => x.uid !== t.uid && x.title === t.title) ? `${t.title} · ${t.cond.species}` : t.title);
   const byKey = useMemo(() => { const m = new Map<string, CatalogRow[]>(); for (const c of catalog) m.set(c.item_key, [...(m.get(c.item_key) ?? []), c]); return m; }, [catalog]);
   const ctx = useMemo(() => ({ byKey, rates: new Map(Object.entries(rates)) }), [byKey, rates]);
 
-  const priced = data.tests.filter((t) => seen.has(t.uid) || checks.some((c) => c.uid === t.uid && c.kind === "price"));
-  const priceLeft = checks.filter((c) => c.kind === "price").length;
+  const priceSeen = data.tests.filter((t) => seen.has(t.uid) || checks.some((c) => c.uid === t.uid && c.kind === "price"));
+  // 개별 분석을 항목 단가로 내는 시험은 금액 한 칸 대신 항목과 수량을 고른다 (0061)
+  const byItem = priceSeen.filter((t) => t.kd?.other?.ana?.use), priced = priceSeen.filter((t) => !t.kd?.other?.ana?.use);
+  const openPrice = (ts: DocTest[]) => ts.filter((t) => checks.some((c) => c.uid === t.uid && c.kind === "price" && !c.done)).length;
+  const priceLeft = checks.filter((c) => c.kind === "price" && !c.done).length;
   const diffs = checks.filter((c) => c.kind === "diff");
   const blanks = uniqBlanks(checks.filter((c) => c.kind === "blank"), byUid);
   const mixed = checks.filter((c) => c.kind === "mixed");
@@ -133,7 +143,7 @@ export function QuoteCheck({ head, initial, catalog, rates, prev = null, asked =
           )}
           {priced.length > 0 && (
             <section className="card card--pad" aria-labelledby="qc-price">
-              <Head id="qc-price" title="금액이 없는 시험" count={priced.length} left={priceLeft} unit="건" />
+              <Head id="qc-price" title="금액이 없는 시험" count={priced.length} left={openPrice(priced)} unit="건" />
               <div className="qc__rows">
                 <div className="qc__row qc__row--h" aria-hidden="true"><span>시험</span><span>지난 견적</span><span>이번 금액</span><span>다음에도 쓰기</span></div>
                 {priced.map((t) => {
@@ -161,6 +171,29 @@ export function QuoteCheck({ head, initial, catalog, rates, prev = null, asked =
             </section>
           )}
 
+          {byItem.length > 0 && (
+            <section className="card card--pad" aria-labelledby="qc-ana">
+              <Head id="qc-ana" title="분석 항목" count={byItem.length} left={openPrice(byItem)} unit="건" />
+              {byItem.map((t) => {
+                const o = t.kd!.other!, missing = priceMissing(t);
+                const setAna = (ana: AnaUse, k: number) => set((d) => ({ ...d, tests: d.tests.map((x) => (x.uid === t.uid ? { ...x, kd: { ...x.kd, other: { ...x.kd!.other!, n: k, ana } } } : x)) }));
+                // 한 번에 한 시험만 펼친다. 확인하면 다음 시험이 열린다
+                const next = byItem.find((x) => !x.kd!.other!.ana!.ok)?.uid;
+                if (t.uid !== (anaAt ?? next)) return (
+                  <div key={t.uid} className="qc__fold"><b>{t.title}</b><span className="tnum">{missing ? "금액 없음" : `${n(testLines(t, data.rules).total)}원`}</span><button type="button" className="b2 bsm" onClick={() => setAnaAt(t.uid)}>{o.ana!.ok ? "고치기" : "열기"}</button></div>
+                );
+                return (
+                  <div key={t.uid} className="qc__ana">
+                    <h3>{t.title}</h3>
+                    {(t.orig?.lines.length ?? 0) > 0 && <p className="qc__muted">{t.orig!.lines.map(([, v]) => v).join(" · ")}</p>}
+                    <AnaPickQ use={o.ana!} n={o.n} uid={t.uid} samples0={t.orig?.samples} readOnly={readOnly} onChange={(ana, k) => setAna({ ...ana, ok: false }, k)} />
+                    <button type="button" className="b2 bsm" disabled={readOnly || missing} onClick={() => { setAna({ ...o.ana!, ok: true }, o.n); setAnaAt(null); }}>항목 확인</button>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
           {diffs.length > 0 && (
             <section className="card card--pad" aria-labelledby="qc-diff">
               <Head id="qc-diff" title="기준과 다른 조건" count={diffs.length} left={diffs.filter((c) => !c.done).length} unit="건" />
@@ -175,8 +208,8 @@ export function QuoteCheck({ head, initial, catalog, rates, prev = null, asked =
                 const t = byUid.get(c.uid)!;
                 return (
                   <div key={c.id} className="qc__item" data-open={c.done ? undefined : "1"}>
-                    <p>{c.key === "route" ? null : <b>{t.title}</b>} {c.label}</p>
-                    <div className="qc__opts" role="group" aria-label={`${t.title} ${c.label}`}>{blankOptions(c, t, data, byKey).map((o) => (
+                    <p>{c.key === "route" ? null : <b>{nameOf(t)}</b>} {c.label}</p>
+                    <div className="qc__opts" role="group" aria-label={`${nameOf(t)} ${c.label}`}>{blankOptions(c, t, data, byKey).map((o) => (
                       <button key={o.label} type="button" className="b2 bsm" aria-pressed={o.on} disabled={readOnly} onClick={() => set((d) => pickBlank(d, c, o.value, ctx))}>{o.label}{o.price != null && <span className="tnum">{n(o.price)}원</span>}</button>
                     ))}</div>
                   </div>
@@ -217,6 +250,7 @@ export function QuoteCheck({ head, initial, catalog, rates, prev = null, asked =
             <dt>시험 금액</dt><dd className="tnum">{n(totals.sum - adjust)}</dd>
             <dt>조정</dt><dd className="tnum">{signed(adjust)}</dd>
             <dt><label htmlFor="qc-disc">할인</label></dt><dd><Won id="qc-disc" value={data.discount || null} disabled={readOnly} onChange={(v) => set((d) => ({ ...d, discount: v ?? 0 }))} /></dd>
+            {data.bundle && <><dt>묶음 {data.bundle.mode === "rate" ? `할인 ${data.bundle.value}%` : "고정가"}</dt><dd className="tnum">{signed(-bundleCut(data.bundle, totals.tests))}</dd></>}
             {round?.unit ? <><dt>절사 ({ROUND_UNITS.find((u) => u.key === round.unit)?.name} 단위{round.at === "test" ? ", 시험마다" : ""})</dt><dd className="tnum">{round.at === "total" ? signed(totals.rounding) : "반영됨"}</dd></> : null}
             <dt>공급가액</dt><dd className="tnum">{n(totals.supply)}</dd>
             <dt>부가세 10%</dt><dd className="tnum">{n(totals.vat)}</dd>
@@ -321,11 +355,6 @@ async function keepPrice(t: DocTest, amount: number, byKey: Map<string, CatalogR
   })] });
 }
 
-const recoveryWeeks = (host: DocTest, byKey: Map<string, CatalogRow[]>) => {
-  const rows = byKey.get(RECOVERY_KEY) ?? [];
-  return [...new Set(rows.flatMap((r) => (r.recovery_weeks ? [r.recovery_weeks] : [])))].sort((a, b) => a - b)
-    .flatMap((w) => { const r = pickStandard(rows, { host: host.itemKey, species: host.cond.species, weeks: w }); return r ? [{ w, price: r.std_price ?? null }] : []; });
-};
 function otherRecovery(t: DocTest, host: DocTest | undefined, byKey: Map<string, CatalogRow[]>): number[] {
   if (!host || t.catalogId) return [];
   return recoveryWeeks(host, byKey).filter((x) => x.price != null && `${x.w}주` !== t.cond.recovery).map((x) => x.w);
