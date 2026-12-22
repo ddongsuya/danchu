@@ -67,6 +67,6 @@
   .ss .ss__pr .inp { width: 96px; }
   .ss__scroll { max-height: 46dvh; }
   .ss__side { display: none; }
-  .bd__foot { bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .bd__foot { background: var(--sf); bottom: calc(64px + env(safe-area-inset-bottom)); }
   .ss .bd__sum { margin-left: 0; flex: 1; text-align: left; }
 }
