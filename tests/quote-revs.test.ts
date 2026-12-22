@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testFromCatalog, type DocData, type DocTest, type Rate } from "@/lib/quote-doc";
-import { docNoFile, docNoText, revDiff, revLock } from "@/lib/quote-revs";
+import { docNoText, revDiff, revLock } from "@/lib/quote-revs";
 import type { CatalogRow } from "@/lib/catalog";
 
 // 계산 확인용 가상의 값 (어느 기관의 실제 단가도 아니다)
@@ -42,11 +42,9 @@ describe("판 번호 표기", () => {
   it("처음 판은 견적번호만", () => {
     expect(docNoText({ docNo: "Q-2612-003", rev: 0 })).toBe("Q-2612-003");
     expect(docNoText({ docNo: "Q-2612-003" })).toBe("Q-2612-003");
-    expect(docNoFile({ docNo: "Q-2612-003" })).toBe("Q-2612-003");
   });
-  it("수정본은 Rev 를 붙인다", () => {
-    expect(docNoText({ docNo: "Q-2612-003", rev: 2 })).toBe("Q-2612-003 Rev.2");
-    expect(docNoFile({ docNo: "Q-2612-003", rev: 2 })).toBe("Q-2612-003_Rev2");
+  it("수정 견적은 -2 부터 붙인다", () => {
+    expect(docNoText({ docNo: "Q-2612-003", rev: 1 })).toBe("Q-2612-003-2");
   });
 });
 

@@ -2,7 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { dbReady } from "@/lib/data";
 import { loadCatalog } from "@/lib/catalog-db";
-import { docLock, loadDoc, loadQuoteRates } from "@/lib/quote-doc-db";
+import { docContext } from "@/lib/quote-doc-context";
+import { loadDoc, loadQuoteRates } from "@/lib/quote-doc-db";
 import { PendingOrg } from "@/components/cro/PendingOrg";
 import { QuoteCheck } from "@/components/cro/quote/QuoteCheck";
 import "@/components/cro/quote/quote.css";
@@ -20,7 +21,8 @@ export default async function CheckPage({ params }: { params: Promise<{ id: stri
   const catalogP = loadCatalog(org.id);
   const [got, catalog, rates] = await Promise.all([loadDoc(org.id, id), catalogP, loadQuoteRates(org.id, catalogP)]);
   if (!got) notFound();
-  // 보낸 판은 고칠 수 없다. 편집 화면에서 수정본을 만든다 (0056)
-  if ((await docLock(org.id, id, { replyClosed: false })) === "sent") redirect(`/cro/docs/${id}`);
-  return <QuoteCheck head={got.head} initial={got.data} catalog={catalog} rates={Object.fromEntries(rates)} readOnly={!!s.demo} />;
+  // 보냈거나 제출이 끝난 견적서는 고칠 수 없다. 편집 화면에서 수정 견적을 만든다 (0056)
+  const c = await docContext(org.id, got.head);
+  if (c.lock) redirect(`/cro/docs/${id}`);
+  return <QuoteCheck head={got.head} initial={got.data} catalog={catalog} rates={Object.fromEntries(rates)} prev={c.prev} asked={c.asked} readOnly={!!s.demo} />;
 }

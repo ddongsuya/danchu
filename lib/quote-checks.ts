@@ -188,3 +188,11 @@ export function swapRecovery(data: DocData, uid: string, next: DocTest): DocData
 
 /** 시험을 뺀다. 본시험을 빼면 붙은 줄도 함께 빠진다 */
 export const dropTest = (tests: readonly DocTest[], uid: string): DocTest[] => tests.filter((t) => t.uid !== uid && t.partOf !== uid);
+
+/** 견적서를 만든 뒤 기관이 시험 표준의 금액을 바꿨으면 지금 표준가. 견적서 금액은 그대로 두고 알리기만 한다 (상황 G3) */
+export function stdMoved(t: DocTest, row: CatalogRow | undefined): number | null {
+  if (!row || testKind(t) !== "tox" || !t.std.price || row.std_price == null || row.std_price === t.std.price) return null;
+  const rep = (!row.species.length || row.species[0] === t.cond.species) && (!row.route || !t.cond.route || row.route === t.cond.route);
+  return rep ? row.std_price : null;
+}
+export const adoptStd = (data: DocData, uid: string, price: number): DocData => patch(data, uid, (t) => ({ ...t, std: { ...t.std, price } }));

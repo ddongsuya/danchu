@@ -8,9 +8,11 @@ import { saveStatus } from "@/lib/cro-due";
 import { catalogItems, newVariant, type CatalogRow } from "@/lib/catalog";
 import { RECOVERY_KEY, isRepeatDose, pickStandard, recoveryLine, tkLines } from "@/lib/companions";
 import {
-  NONGLP_LABEL, PRICE_LINE, addParts, blockers, docChecks, enterPrice, settleAmount, settleBlank, settleStandard, swapRecovery, type Check,
+  NONGLP_LABEL, PRICE_LINE, addParts, adoptStd, blockers, docChecks, enterPrice, settleAmount, settleBlank, settleStandard, stdMoved, swapRecovery, type Check,
 } from "@/lib/quote-checks";
 import { docTotals, testKind, testLines, type DocData, type DocHead, type DocTest, type Rate } from "@/lib/quote-doc";
+import type { DetailLine } from "@/lib/detail-quote";
+import { docNoText, revDiff } from "@/lib/quote-revs";
 import { ROUND_UNITS } from "@/lib/quote-rules";
 
 /**
@@ -24,9 +26,9 @@ const signed = (v: number) => (v > 0 ? `+${n(v)}` : v < 0 ? `-${n(-v)}` : "0");
 const toNum = (s: string) => { const d = s.replace(/[^\d]/g, "").slice(0, 11); return d ? Number(d) : null; };
 const condText = (t: DocTest) => [t.cond.species, t.cond.route, t.cond.glp].filter((x) => x && !x.startsWith("해당 없음")).join(" · ");
 
-type Props = { head: DocHead; initial: DocData; catalog: CatalogRow[]; rates: Record<string, Rate[]>; readOnly?: boolean };
+type Props = { head: DocHead; initial: DocData; catalog: CatalogRow[]; rates: Record<string, Rate[]>; /** 수정 견적이면 앞 견적서 */ prev?: { no: string; data: DocData } | null; /** 의뢰자가 2차로 더한 조건 */ asked?: { lines: DetailLine[]; note: string } | null; readOnly?: boolean };
 
-export function QuoteCheck({ head, initial, catalog, rates, readOnly = false }: Props) {
+export function QuoteCheck({ head, initial, catalog, rates, prev = null, asked = null, readOnly = false }: Props) {
   const router = useRouter();
   const [data, setData] = useState(initial);
   const [saved, setSaved] = useState<"saved" | "saving" | "failed">("saved");
@@ -82,6 +84,8 @@ export function QuoteCheck({ head, initial, catalog, rates, readOnly = false }: 
   const mixed = checks.filter((c) => c.kind === "mixed");
   const left = priceLeft + diffs.filter((c) => !c.done).length + blanks.filter((c) => !c.done).length;
   const stop = blockers(data);
+  const diff = useMemo(() => (prev ? revDiff(prev.data, data) : null), [prev, data]);
+  const no = docNoText(head);
   const adjust = data.tests.reduce((a, t) => a + changesOf(t, data).reduce((x, l) => x + l.amount, 0), 0);
   const round = data.rules?.round;
   const toSave = priced.filter((t) => keep[t.uid] && canKeep(t, byKey) && amountOf(t));
@@ -99,14 +103,34 @@ export function QuoteCheck({ head, initial, catalog, rates, readOnly = false }: 
     <div className="qc">
       <header className="ph">
         <div>
-          <h1>{left ? `확인할 곳 ${left}곳` : "확인할 곳 없음"}</h1>
-          <p>{[head.client, head.substance, head.docNo].filter(Boolean).join(" · ")}</p>
+          <h1>{prev ? "수정 견적 " : ""}{left ? `확인할 곳 ${left}곳` : "확인할 곳 없음"}</h1>
+          <p>{[head.client, head.substance, no].filter(Boolean).join(" · ")}</p>
         </div>
         <span role="status" className="qc__sv">{readOnly ? "읽기 전용" : saveStatus(saved, savedAt)}</span>
       </header>
       {!readOnly && (saved === "failed" || !online) && <OfflineBan savedAt={savedAt} onRetry={() => void save(data)} />}
       <div className="qc__grid">
         <div className="qc__main">
+          {asked && (asked.lines.length > 0 || asked.note) && (
+            <section className="card card--pad" aria-labelledby="qc-asked">
+              <Head id="qc-asked" title="의뢰자가 더한 조건" count={asked.lines.length} left={0} unit="건" />
+              <dl className="qc__asked">
+                {asked.lines.map((x) => <div key={x.key}><dt>{[x.group, x.label].filter(Boolean).join(" ")}</dt><dd>{x.was && <s>{x.was}</s>} {x.now}</dd></div>)}
+                {asked.note && <div><dt>추가 내용</dt><dd>{asked.note}</dd></div>}
+              </dl>
+            </section>
+          )}
+          {prev && diff && (
+            <section className="card card--pad" aria-labelledby="qc-rev">
+              <Head id="qc-rev" title={`${prev.no}에서 바뀐 시험`} count={diff.rows.length} left={0} unit="건" />
+              {diff.rows.length > 0 ? (
+                <table className="qc__rev tnum">
+                  <thead><tr><th>시험</th><th>이전</th><th>이번</th></tr></thead>
+                  <tbody>{diff.rows.map((r) => <tr key={r.key}><td>{r.title}{r.before === null ? <small>추가</small> : r.after === null ? <small>제외</small> : null}</td><td>{r.before === null ? "없음" : n(r.before)}</td><td>{r.after === null ? "없음" : r.after > 0 ? n(r.after) : "금액 없음"}</td></tr>)}</tbody>
+                </table>
+              ) : <p className="qc__muted">금액 차이 없음</p>}
+            </section>
+          )}
           {priced.length > 0 && (
             <section className="card card--pad" aria-labelledby="qc-price">
               <Head id="qc-price" title="금액이 없는 시험" count={priced.length} left={priceLeft} unit="건" />
@@ -173,9 +197,11 @@ export function QuoteCheck({ head, initial, catalog, rates, readOnly = false }: 
             <ul className="qc__lines">
               {data.tests.map((t) => {
                 const l = testLines(t, data.rules);
+                const now = stdMoved(t, rowOf(t, byKey));
                 return (
                   <li key={t.uid} data-part={t.partOf ? "1" : undefined}>
-                    <div><b>{t.title}</b><small>{condText(t)}</small>{changesOf(t, data).map((x, i) => <small key={i} className="tnum">{x.label} {signed(x.amount)}원</small>)}</div>
+                    <div><b>{t.title}</b><small>{condText(t)}</small>{changesOf(t, data).map((x, i) => <small key={i} className="tnum">{x.label} {signed(x.amount)}원</small>)}
+                      {now !== null && <small className="tnum">지금 표준가 {n(now)}원 <button type="button" className="qc__lk" disabled={readOnly} onClick={() => set((d) => adoptStd(d, t.uid, now))}>지금 표준가로 바꾸기</button></small>}</div>
                     <span className="tnum">{l.total > 0 ? `${n(l.total)}원` : "금액 없음"}</span>
                   </li>
                 );
@@ -196,6 +222,7 @@ export function QuoteCheck({ head, initial, catalog, rates, readOnly = false }: 
             <dt>부가세 10%</dt><dd className="tnum">{n(totals.vat)}</dd>
             <dt className="qc__tot">합계</dt><dd className="qc__tot tnum">{n(totals.grand)}원</dd>
           </dl>
+          {diff && prev && <p className="qc__muted tnum">{prev.no} 공급가액 {n(diff.before)}원, 차이 {signed(diff.after - diff.before)}원</p>}
           {totals.overLimit && (
             <div className="qc__over">
               <p>할인이 기관 한도 {data.rules?.discountLimit}%를 넘었어요.</p>

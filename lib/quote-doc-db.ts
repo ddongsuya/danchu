@@ -8,7 +8,7 @@ import { loadCatalog } from "./catalog-db";
 import { pickVariant, prefillRow, rowKey, PRICE_CHECK_ROUTE, PRICE_CHECK_SPECIES, type CatalogRow } from "./catalog";
 import { todaySeoul } from "./format";
 import {
-  blankTest, addDays, cleanDocData, cleanRates, DEFAULT_VISIBLE, docTitle, docTotals, EMPTY_SUPPLIER, EMPTY_TERMS, docMatchesQuote, nextDocNo, priceOf, searchDocs, testFromCatalog, testKind, toxFromRequest,
+  blankTest, addDays, cleanDocData, cleanRates, DEFAULT_VISIBLE, docTitle, docTotals, EMPTY_SUPPLIER, EMPTY_TERMS, docMatchesQuote, nextDocNo, priceOf, searchDocs, testFromCatalog, testKind, testLines, toxFromRequest,
   type DocData, type DocHit, type RequestPrice, type DocTest, type DocHead, type QuoteStyle, isLayout, type Rate, type Supplier,
 } from "./quote-doc";
 import type { QuoteLineDef } from "./quote-items";
@@ -19,7 +19,8 @@ import { toxBookRates } from "./tox-price";
 import { snapFor } from "./pd-quote";
 import { featureError } from "./plan-usage";
 import { attachLines } from "./companions";
-import { followGlp, withTodos } from "./quote-checks";
+import { followGlp, openChecks, withTodos } from "./quote-checks";
+import { mergeRound2 } from "./quote-round2";
 import { rfqViewOf } from "./quote-load";
 import { cleanRules, isEmptyRules } from "./quote-rules";
 import { revLock, type DocLock, type RevRow } from "./quote-revs";
@@ -226,8 +227,8 @@ export async function reviseDoc(orgId: string, id: string, userId: string | null
   const r = data as { ok?: boolean; code?: string; rev?: number } | null;
   if (!error && r?.ok && typeof r.rev === "number") return { ok: true, rev: r.rev };
   if (error) console.error("revise_quote_doc", error.code);
-  if (r?.code === "too_many") return { ok: false, error: "수정본은 Rev.99까지 만들 수 있어요. 복사해 새 견적서로 만들어 주세요." };
-  return { ok: false, error: "수정본을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요." };
+  if (r?.code === "too_many") return { ok: false, error: "수정 견적은 99번까지 만들 수 있어요. 복사해 새 견적서로 만들어 주세요." };
+  return { ok: false, error: "수정 견적을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요." };
 }
 
 /** 새 견적서 번호를 잡아 만든다. 같은 번호가 동시에 잡히면 다음 번호로 다시 */
@@ -332,13 +333,72 @@ export async function docForInvite(orgId: string, inviteId: string): Promise<{ i
   return data?.[0] ? { id: data[0].id, docNo: data[0].doc_no } : null;
 }
 
+type OrgBase = [CatalogRow[], Map<string, Rate[]>, QuoteStyle];
+async function loadBase(orgId: string, orgName: string): Promise<OrgBase> {
+  const rowsP = loadCatalog(orgId);
+  return Promise.all([rowsP, loadQuoteRates(orgId, rowsP), loadStyle(orgId, orgName)]);
+}
+
+/** 받은 요청 화면의 견적서 상태. 아직 견적서를 만들지 않은 요청은 저장하지 않고 같은 규칙으로 미리 계산한다 */
+export type DraftState = { open: number; supply: number; lines: { title: string; amount: number; open: number }[] };
+export async function draftStates(orgId: string, orgName: string, inviteIds: string[]): Promise<Record<string, DraftState>> {
+  const sb = getSupabaseAdmin();
+  const ids = inviteIds.slice(0, 30);
+  if (!sb || !ids.length) return {};
+  const [base, rules, { data: docs }] = await Promise.all([
+    loadBase(orgId, orgName), listRules(orgId, { onlyOn: true }).catch(() => [] as BpRule[]),
+    sb.from("cro_quote_docs").select("invite_id, data").eq("org_id", orgId).in("invite_id", ids).order("created_at"),
+  ]);
+  const made = new Map<string, DocData>();
+  for (const d of docs ?? []) if (d.invite_id && !made.has(d.invite_id)) made.set(d.invite_id, cleanDocData(d.data));
+  const out: Record<string, DraftState> = {};
+  await Promise.all(ids.map(async (id) => {
+    let data = made.get(id);
+    if (!data) {
+      const a = await requestInputFor(orgId, id);
+      if (!a || a === "not_joined") return;
+      data = (await requestData(orgId, orgName, a, rules, base)).data;
+    }
+    const open = openChecks(data);
+    out[id] = { open: open.length, supply: docTotals(data).supply, lines: data.tests.map((t) => ({ title: t.title, amount: testLines(t, data!.rules).total, open: open.filter((c) => c.uid === t.uid).length })) };
+  }));
+  return out;
+}
+
+/**
+ * 2차 견적서 열기: 1차로 제출한 판을 보관하고 다음 판(-2)을 열어, 2차 조건으로 달라진 줄만 다시 계산한다.
+ * 이미 연 판이 있으면 그대로 연다 (두 번 눌러 두 번 바뀌지 않게). 예전에 복사해 만든 2차 견적서가 있으면 그것을 연다.
+ */
+export async function startRound2(orgId: string, orgName: string, userId: string | null, id: string): Promise<{ id?: string; error?: string }> {
+  const sb = getSupabaseAdmin();
+  const got = await loadDoc(orgId, id);
+  if (!sb || !got) return { error: "견적서를 찾지 못했어요." };
+  const inviteId = got.head.inviteId;
+  if (!inviteId) return { error: "단추 요청으로 만든 견적서가 아니에요." };
+  const { data: old } = await sb.from("cro_quote_docs").select("id").eq("org_id", orgId).eq("invite_id", inviteId).neq("id", id).order("created_at").limit(1);
+  if (old?.[0]) return { id: old[0].id };
+  const { data: target } = await sb.from("rfq_detail_targets").select("rfq_id").eq("invite_id", inviteId).maybeSingle();
+  if (!target) return { error: "2차 견적 요청을 받지 않은 견적서예요." };
+  if ((await docLock(orgId, id, { replyClosed: true })) === null) return { id };
+  const [a, { data: d }] = await Promise.all([requestInputFor(orgId, inviteId), sb.from("rfq_details").select("detail").eq("rfq_id", target.rfq_id).maybeSingle()]);
+  if (!a || a === "not_joined") return { error: "요청서를 찾지 못했어요." };
+  const detail = (d?.detail && typeof d.detail === "object" && !Array.isArray(d.detail) ? d.detail : {}) as Values;
+  const base = await loadBase(orgId, orgName);
+  const [before, after] = await Promise.all([requestData(orgId, orgName, a, [], base), requestData(orgId, orgName, { ...a, payload: { ...a.payload, ...detail } }, [], base)]);
+  const { tests } = mergeRound2(got.data.tests, before.data.tests, after.data.tests);
+  const rev = await reviseDoc(orgId, id, userId);
+  if (!rev.ok) return { error: rev.error };
+  const head = (await loadDoc(orgId, id))!.head;
+  const saved = await saveDoc(orgId, id, { ...head, data: { ...got.data, tests } });
+  return saved.ok ? { id } : { error: saved.error };
+}
+
 /**
  * 요청 행마다 카탈로그 조합을 골라 견적서 시험을 만든다 (저장하지 않는다). 맞는 조합이 없거나 수행하지 않는 행은 빠진다.
  * checks: 회신 초안과 같은 규칙으로 본, 요청 조건이 기관 표준과 다른 칸 (행 번호별)
  */
-async function requestData(orgId: string, orgName: string, a: RequestInput, rules: readonly BpRule[] = []): Promise<{ data: DocData; checks: Map<number, string[]>; applied: AppliedRule[] }> {
-  const rowsP = loadCatalog(orgId);
-  const [rows, rates, style] = await Promise.all([rowsP, loadQuoteRates(orgId, rowsP), loadStyle(orgId, orgName)]);
+async function requestData(orgId: string, orgName: string, a: RequestInput, rules: readonly BpRule[] = [], base?: OrgBase): Promise<{ data: DocData; checks: Map<number, string[]>; applied: AppliedRule[] }> {
+  const [rows, rates, style] = base ?? (await loadBase(orgId, orgName));
   const byKey = new Map<string, CatalogRow[]>();
   for (const r of rows) byKey.set(r.item_key, [...(byKey.get(r.item_key) ?? []), r]);
   const data = emptyData(style);
@@ -509,10 +569,10 @@ export async function saveDoc(orgId: string, id: string, raw: unknown, opts: { i
   const sb = getSupabaseAdmin();
   if (!sb || !UUID.test(id)) return { ok: false, error: "저장소 미설정" };
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  // 보낸 판은 고치지 않는다. 수정본을 만든 뒤 고친다 (0056). 판 칸이 없는 DB 면 예전처럼 저장한다
+  // 보낸 판은 고치지 않는다. 수정 견적을 만든 뒤 고친다 (0056). 판 칸이 없는 DB 면 예전처럼 저장한다
   const { data: cur } = await sb.from("cro_quote_docs").select("rev, sent_at, sent_rev").eq("id", id).eq("org_id", orgId).maybeSingle();
   if (cur && revLock({ rev: cur.rev ?? 0, revAt: null, sentAt: cur.sent_at, sentRev: cur.sent_rev, submittedAt: null }) === "sent") {
-    return { ok: false, error: "보낸 견적서라 고칠 수 없어요. 수정본을 만든 뒤 고쳐 주세요.", locked: true };
+    return { ok: false, error: "보낸 견적서라 고칠 수 없어요. 수정 견적을 만든 뒤 고쳐 주세요.", locked: true };
   }
   const data = cleanDocData(o.data);
   const ymd = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
@@ -572,25 +632,11 @@ export async function listTrash(orgId: string): Promise<TrashRow[]> {
 
 /**
  * 견적서를 복제한다 (새 번호). 보통은 단추 요청·안건 연결이 풀린다.
- * keepLinks: 2차 견적서처럼 같은 요청·안건·고객사·담당자에 이어 붙일 때 (2026-11-26 시안 v7)
  */
-export async function copyDoc(orgId: string, userId: string | null, id: string, keepLinks = false): Promise<{ id?: string; error?: string }> {
+export async function copyDoc(orgId: string, userId: string | null, id: string): Promise<{ id?: string; error?: string }> {
   const got = await loadDoc(orgId, id);
   if (!got) return { error: "견적서를 찾지 못했어요." };
-  const sb = getSupabaseAdmin();
-  const { data: src } = keepLinks ? await sb!.from("cro_quote_docs").select("invite_id, rfq_no, deal_id, company_id, contact_id").eq("id", id).eq("org_id", orgId).maybeSingle() : { data: null };
-  // 2차 견적서는 요청마다 한 부: 이미 만든 것이 있으면 새로 만들지 않고 그것을 연다 (두 번 눌러 두 부가 생기지 않게)
-  if (src?.invite_id) {
-    const { data: had } = await sb!.from("cro_quote_docs").select("id").eq("org_id", orgId).eq("invite_id", src.invite_id).neq("id", id).order("created_at").limit(1);
-    if (had?.[0]) return { id: had[0].id };
-  }
-  const made = await insertDoc(orgId, userId, { client: got.head.client, substance: got.head.substance, data: got.data });
-  if (!keepLinks || !made.id) return made;
-  if (src) {
-    const { error } = await sb!.from("cro_quote_docs").update(src).eq("id", made.id).eq("org_id", orgId);
-    if (error) console.error("cro_quote_docs round2 link", error);
-  }
-  return made;
+  return insertDoc(orgId, userId, { client: got.head.client, substance: got.head.substance, data: got.data });
 }
 
 /* ── 양식 제작 요청 ── */

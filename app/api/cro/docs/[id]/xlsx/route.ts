@@ -1,6 +1,6 @@
 import { sessionOrNull } from "@/lib/auth";
 import { loadDoc, loadRev, loadStyle } from "@/lib/quote-doc-db";
-import { docNoFile } from "@/lib/quote-revs";
+import { docNoText } from "@/lib/quote-revs";
 import { docSheets } from "@/lib/quote-doc-xlsx";
 import { workbook } from "@/lib/xlsx";
 import { featureError } from "@/lib/plan-usage";
@@ -23,7 +23,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!got) return new Response("견적서를 찾지 못했어요.", { status: 404 });
   const style = await loadStyle(orgId, s.org?.name ?? "");
   const bytes = workbook(docSheets(got.head, got.data, style));
-  const no = docNoFile(got.head);
+  const no = docNoText(got.head);
   const name = `견적서_${no}.xlsx`;
   return new Response(bytes as unknown as BodyInit, {
     headers: {

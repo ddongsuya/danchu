@@ -41,7 +41,7 @@ type Props = {
   readOnly?: boolean;
   /**
    * 지금 판이 잠긴 이유 (0056). sent: 고객관리에 보낸 날이 적힌 판, submitted: 닫힌 단추 회신에 제출한 판 (시안 c-doc ro).
-   * 읽기 전용 띠와 "수정본 만들기"
+   * 읽기 전용 띠와 "수정 견적 만들기"
    */
   lock?: DocLock;
   /** 지난 판을 보는 중이면 지금 판 번호 (읽기 전용) */
@@ -74,16 +74,16 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
   const curRev = head0.rev ?? 0;
   const makeRevision = async () => {
     const ok = await confirm({
-      title: `Rev.${curRev + 1} 수정본을 만들까요?`,
-      body: `지금 판(${revName(curRev)})은 그대로 보관돼요. 새 판의 작성일은 오늘로 바뀌고, 이어서 고칠 수 있어요.`,
-      confirmLabel: "수정본 만들기",
+      title: `수정 견적 ${docNoText({ docNo: head0.docNo, rev: curRev + 1 })}을 만들까요?`,
+      body: `${docNoText(head0)}은 그대로 보관돼요. 수정 견적의 작성일은 오늘이에요.`,
+      confirmLabel: "수정 견적 만들기",
     });
     if (!ok) return;
     setRevBusy(true); setRevErr("");
     const r = await fetch(`/api/cro/docs/${head0.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "revise" }) }).catch(() => null);
     const d = (await r?.json().catch(() => ({}))) as { rev?: number; error?: string } | undefined;
-    if (!r?.ok || typeof d?.rev !== "number") { setRevBusy(false); return setRevErr(d?.error || "수정본을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요."); }
-    router.refresh();
+    if (!r?.ok || typeof d?.rev !== "number") { setRevBusy(false); return setRevErr(d?.error || "수정 견적을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요."); }
+    router.push(`/cro/docs/${head0.id}/check`);
   };
   const [copyBusy, setCopyBusy] = useState(false);
   const [copyErr, setCopyErr] = useState("");
@@ -215,13 +215,13 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
       </header>
       {!readOnly && (saved === "failed" || !online) && <OfflineBan savedAt={savedAt} onRetry={() => queue(head, data)} />}
       {oldRev ? (
-        <Ban action={<Link className="b2 bsm" href={`/cro/docs/${head.id}`}>지금 판 보기</Link>}>
-          {revName(head.rev ?? 0)} · 지난 판이라 고칠 수 없어요. 지금 판은 Rev.{oldRev.current}이에요.
+        <Ban action={<Link className="b2 bsm" href={`/cro/docs/${head.id}`}>최근 견적서 보기</Link>}>
+          {docNoText(head)} · 이전 견적서라 고칠 수 없어요. 최근 견적서: {docNoText({ docNo: head.docNo, rev: oldRev.current })}
         </Ban>
       ) : lock ? (
         <Ban action={ro0 ? undefined : (
           <span className="qed__banact">
-            <button type="button" className="b1 bsm" disabled={revBusy} onClick={makeRevision}>{revBusy ? "만드는 중" : "수정본 만들기"}</button>
+            <button type="button" className="b1 bsm" disabled={revBusy} onClick={makeRevision}>{revBusy ? "만드는 중" : "수정 견적 만들기"}</button>
             {lock === "submitted" && <button type="button" className="b2 bsm" disabled={copyBusy} onClick={copyNew}>{copyBusy ? "복사하는 중" : "복사해 새로 만들기"}</button>}
           </span>
         )}>
@@ -392,22 +392,20 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
   );
 }
 
-/** 판 이름: 처음 판, Rev.1 … */
-const revName = (rev: number) => (rev ? `Rev.${rev}` : "처음 판");
-
 /** 판 기록과 이전 판과 비교 (0056). 지금 판을 고치는 동안 비교는 고친 값으로 바로 바뀐다 */
 function RevSection({ head, data, oldRev, revs, prev, locked }: { head: DocHead; data: DocData; oldRev: { current: number } | null; revs: RevRow[]; prev: { rev: number; data: DocData } | null; locked: boolean }) {
   const cur = oldRev ? oldRev.current : head.rev ?? 0;
   const shown = head.rev ?? 0;
   const diff = prev ? revDiff(prev.data, data) : null;
+  const revName = (rev: number) => docNoText({ docNo: head.docNo, rev });
   const delta = (a: number | null, b: number | null) => (a !== null && b !== null ? b - a : null);
   return (
     <section className="qed__sec">
-      <div className="qed__sech"><h2 className="qed__h">판 기록</h2><span className="tnum">{head.docNo}</span></div>
+      <div className="qed__sech"><h2 className="qed__h">수정 견적</h2></div>
       <ol className="qed__revs">
         <li aria-current={!oldRev ? "true" : undefined}>
           {oldRev ? <Link href={`/cro/docs/${head.id}`}>{revName(cur)}</Link> : <b>{revName(cur)}</b>}
-          <span>{oldRev ? "지금 판" : <>지금 판 · <span className="tnum">{head.issuedOn}</span>{locked ? " · 잠김" : ""}</>}</span>
+          <span>{oldRev ? "최근" : <>최근 · <span className="tnum">{head.issuedOn}</span>{locked ? " · 잠김" : ""}</>}</span>
           <span className="tnum">{oldRev ? "" : n(docTotals(data).supply)}</span>
         </li>
         {revs.map((r) => (
@@ -420,9 +418,9 @@ function RevSection({ head, data, oldRev, revs, prev, locked }: { head: DocHead;
       </ol>
       {diff && prev && (
         <div className="qed__cmp">
-          <h3 className="qed__cmph">이전 판과 비교 <span>{revName(prev.rev)} → {revName(shown)}</span></h3>
+          <h3 className="qed__cmph">이전 견적서와 비교 <span>{revName(prev.rev)} → {revName(shown)}</span></h3>
           {diff.rows.length === 0 && !diff.discount && diff.before === diff.after ? (
-            <p className="qed__muted">금액은 {revName(prev.rev)}와 같아요.</p>
+            <p className="qed__muted">금액 차이 없음</p>
           ) : (
             <table className="qed__sum qed__cmpt">
               <tbody>

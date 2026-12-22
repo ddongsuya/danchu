@@ -103,7 +103,7 @@ export function PdQuotePage({ head, data, t, q, style, i }: P & { i: number }) {
   if (data.terms.extra) terms.push(["별도 비용", data.terms.extra]);
   if (t.asks?.length) terms.push(["확인할 것", t.asks.filter(Boolean).join(", ")]);
   if (data.terms.note) terms.push(["비고", data.terms.note]);
-  if (head.rev && head.revNote?.trim()) terms.push(["변경 사유", `Rev.${head.rev}: ${head.revNote.trim()}`]);
+  if (head.rev && head.revNote?.trim()) terms.push(["변경 사유", head.revNote.trim()]);
   return (
     <section className="qd qp" style={brandVars(style)}>
       <Head head={head} style={style} right={metaRight(head)} />

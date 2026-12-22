@@ -7,6 +7,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { CRO_PATHS } from "@/components/cro/Pipeline";
 import { RequestsBoard, awardLiteOf, type BoardQuery, type Tab } from "@/components/cro/RequestsBoard";
 import { canUse, inPilotPeriod, monthlyQuoteLimit } from "@/lib/plans";
+import { draftStates } from "@/lib/quote-doc-db";
 import { quotesThisMonth } from "@/lib/plan-usage";
 import { todaySeoul } from "@/lib/format";
 import { buildPipeline } from "@/lib/pipeline";
@@ -72,6 +73,8 @@ export default async function CroRequests({ searchParams }: { searchParams: Prom
   const perRfq = new Map<string, number>();
   for (const f of fileRows ?? []) perRfq.set(f.rfq_id, (perRfq.get(f.rfq_id) ?? 0) + 1);
   const attach = fileRows ? Object.fromEntries([...rfqOf].map(([inv, rfq]) => [inv, perRfq.get(rfq) ?? 0])) : undefined;
+  // 참여해 작성 중인 요청의 견적서 초안: 확인할 곳 수와 지금까지 정해진 금액 (12-17 시안 1번). 못 읽어도 목록은 연다
+  const drafts = dbReady() && canUse(org, "quote_tool", today) ? await draftStates(org.id, org.name, items.filter((x) => x.tab === "draft").map((x) => x.id)).catch(() => ({})) : {};
   // 무료 요금제(2028년 이후) 이번 달 견적 한도. 위 바 사용량과 같은 값 (app/cro/layout.tsx)
   const limit = !inPilotPeriod(today) ? monthlyQuoteLimit(org, today) : null;
   const quota = limit != null ? { used: dbReady() ? await quotesThisMonth(org.id) : 0, limit } : undefined;
@@ -87,5 +90,5 @@ export default async function CroRequests({ searchParams }: { searchParams: Prom
   }
   // 선정 탭: 선정된 요청 (선정 뒤라 의뢰자 연락처가 열려 있다, identityVisible)
   const awardLite = awards.map(awardLiteOf);
-  return <RequestsBoard items={items} awards={awardLite} query={query} paths={paths} companyOf={companyOf} today={today} attach={attach} quota={quota} />;
+  return <RequestsBoard items={items} awards={awardLite} query={query} paths={paths} companyOf={companyOf} today={today} attach={attach} drafts={drafts} quota={quota} />;
 }

@@ -363,7 +363,7 @@ function termRows(head: DocHead, data: DocData): [string, React.ReactNode][] {
   if (data.terms.pay) terms.push(["결제 조건", data.terms.pay]);
   if (data.terms.extra) terms.push(["별도 비용", data.terms.extra]);
   if (data.terms.note) terms.push(["비고", data.terms.note]);
-  if (head.rev && head.revNote?.trim()) terms.push(["변경 사유", `Rev.${head.rev}: ${head.revNote.trim()}`]);
+  if (head.rev && head.revNote?.trim()) terms.push(["변경 사유", head.revNote.trim()]);
   return terms;
 }
 

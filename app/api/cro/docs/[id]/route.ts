@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { sessionOrNull } from "@/lib/auth";
-import { copyDoc, deleteDoc, loadDoc, restoreDoc, reviseDoc, saveDoc } from "@/lib/quote-doc-db";
+import { copyDoc, deleteDoc, loadDoc, restoreDoc, reviseDoc, saveDoc, startRound2 } from "@/lib/quote-doc-db";
 import { featureError } from "@/lib/plan-usage";
 
 export const runtime = "nodejs";
@@ -36,7 +36,7 @@ export async function PUT(req: Request, { params }: Ctx) {
   return NextResponse.json({ ok: true, updatedAt: r.updatedAt });
 }
 
-/** POST { action: "revise" } — 수정본 만들기 (0056, 지금 판 보관 뒤 다음 판). { action: "copy" } — 복제. { action: "round2" } — 같은 요청·안건에 이어 붙는 2차 견적서 (시안 v7). { action: "restore" } — 지운 견적서 되살리기 (0053) */
+/** POST { action: "revise" } — 수정본 만들기 (0056, 지금 판 보관 뒤 다음 판). { action: "copy" } — 복제. { action: "round2" } — 1차 견적서의 다음 판(-2)을 열어 2차 조건으로 달라진 줄만 다시 계산. { action: "restore" } — 지운 견적서 되살리기 (0053) */
 export async function POST(req: Request, { params }: Ctx) {
   const o = await org();
   if (!o) return denied();
@@ -50,7 +50,7 @@ export async function POST(req: Request, { params }: Ctx) {
     return r.ok ? NextResponse.json({ ok: true, id: (await params).id }) : NextResponse.json({ error: r.error }, { status: 409 });
   }
   if (b.action !== "copy" && b.action !== "round2") return NextResponse.json({ error: "알 수 없는 요청이에요." }, { status: 400 });
-  const r = await copyDoc(o.orgId, o.s.userId, (await params).id, b.action === "round2");
+  const r = await (b.action === "round2" ? startRound2(o.orgId, o.s.org?.name ?? "", o.s.userId, (await params).id) : copyDoc(o.orgId, o.s.userId, (await params).id));
   if (!r.id) return NextResponse.json({ error: r.error }, { status: 500 });
   return NextResponse.json({ ok: true, id: r.id });
 }

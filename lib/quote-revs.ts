@@ -1,18 +1,13 @@
 /**
- * 견적서 수정본 (0056). 견적번호는 그대로 두고 판 번호(Rev.1, Rev.2 …)를 따로 붙인다.
- * 보낸 판은 잠기고, "수정본 만들기"로 지금 판을 보관한 뒤 다음 판을 고친다.
+ * 수정 견적 (0056). 견적번호 뒤에 판 번호(-2, -3 …)를 붙인다 (12-15 확정 상황 F3). DB 의 rev 는 0 부터 센다.
+ * 보낸 판은 잠기고, "수정 견적 만들기"로 지금 판을 보관한 뒤 다음 판을 고친다.
  * 이 파일은 DB 없이 계산만 한다 (lib/quote-doc-db.ts 가 읽고 쓴다).
  */
 import { docTotals, testLines, type DocData, type DocHead } from "./quote-doc";
 
-/** 견적서에 찍는 번호. 처음 판은 번호만, 수정본은 "Q-2612-003 Rev.1" */
+/** 견적서에 찍는 번호. 처음 판은 번호만, 다음 판은 "Q-2612-003-2" */
 export function docNoText(head: Pick<DocHead, "docNo" | "rev">): string {
-  return head.rev ? `${head.docNo} Rev.${head.rev}` : head.docNo;
-}
-
-/** 파일 이름에 쓰는 번호. "Q-2612-003_Rev1" */
-export function docNoFile(head: Pick<DocHead, "docNo" | "rev">): string {
-  return head.rev ? `${head.docNo}_Rev${head.rev}` : head.docNo;
+  return head.rev ? `${head.docNo}-${head.rev + 1}` : head.docNo;
 }
 
 /** 왜 잠겼나. sent: 고객관리에 보낸 날이 적힌 판, submitted: 단추 요청에 제출해 회신이 닫힌 판 */
@@ -40,8 +35,8 @@ export function revLock(a: LockInput): DocLock {
 }
 
 export const LOCK_TEXT: Record<Exclude<DocLock, null>, string> = {
-  sent: "보낸 견적서라 고칠 수 없어요. 수정본을 만들면 지금 판은 그대로 보관되고, 다음 판을 고칠 수 있어요.",
-  submitted: "제출한 회신에 붙인 견적서라 고칠 수 없어요. 수정본을 만들어 고쳐도 의뢰자에게는 제출한 판이 그대로 보여요.",
+  sent: "보낸 견적서라 고칠 수 없어요. 수정 견적을 만들면 지금 견적서는 그대로 보관돼요.",
+  submitted: "제출한 회신에 붙인 견적서라 고칠 수 없어요. 수정 견적을 만들어 고쳐도 의뢰자에게는 제출한 견적서가 그대로 보여요.",
 };
 
 /** 지난 판 목록 한 줄 */

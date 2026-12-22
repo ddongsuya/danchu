@@ -19,7 +19,7 @@ export function docSheets(head: DocHead, data: DocData, style: QuoteStyle): Shee
   const q: Cell[][] = [
     [{ v: "견적서", big: true }],
     ["견적번호", docNoText(head)],
-    ...(head.rev && head.revNote?.trim() ? [["변경 사유", `Rev.${head.rev}: ${head.revNote.trim()}`] as Cell[]] : []),
+    ...(head.rev && head.revNote?.trim() ? [["변경 사유", head.revNote.trim()] as Cell[]] : []),
     ["작성일", head.issuedOn],
     ["의뢰자", head.client],
     ...(head.substance ? [["시험물질", head.substance] as Cell[]] : []),
