@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pdPrice } from "@/lib/pd-price";
 import { itemFromDb, previewImport, unitLabel, type AnyUnit } from "@/lib/price-book";
-import { DEFAULT_SHEET, applyConds, cleanSheet, colVals, freqCount, readSheetRows, withGroup } from "@/lib/price-sheet";
+import { DEFAULT_SHEET, adjustPct, adjustPrice, applyConds, cleanSheet, colVals, freqCount, matrixOf, matrixVals, readSheetRows, withGroup } from "@/lib/price-sheet";
 
 const UNITS = new Map<string, AnyUnit>([["마리당", "head"], ["마리·회", "head_time"]]);
 
@@ -76,5 +76,36 @@ describe("투여 횟수 용어", () => {
     const g = [{ id: "g", role: "test" as const, n: 40 }];
     expect(pdPrice(g, use, [item("2,000")], 0).total).toBe(40 * (28 * 3000 + 28 * 2000));
     expect(pdPrice(g, use, [item()], 0).total).toBe(40 * 56 * 3000);
+  });
+});
+
+describe("행렬 모양", () => {
+  const cat = (s: typeof DEFAULT_SHEET, k: string) => s.cats.find((c) => c.k === k)!;
+  it("처음 값: 동물은 업체 탭에 계통 × 성별과 주령, 투여는 경로와 동물 구분", () => {
+    expect(matrixOf(DEFAULT_SHEET, cat(DEFAULT_SHEET, "animal"))).toEqual({ tab: "supplier", r1: "strain", r2: "sex", c: "weeks" });
+    expect(matrixOf(DEFAULT_SHEET, cat(DEFAULT_SHEET, "dosing"))).toEqual({ tab: "", r1: "route", r2: "", c: "size" });
+    expect(matrixOf(DEFAULT_SHEET, cat(DEFAULT_SHEET, "model"))).toEqual({ tab: "", r1: "method", r2: "", c: "reagent" });
+  });
+  it("기관이 정한 모양을 저장하고, 없는 칸이나 겹친 칸은 버린다", () => {
+    const mx = { tab: "group", r1: "strain", r2: "", c: "supplier" };
+    const s = cleanSheet({ mx: { animal: mx, dosing: { r1: "route", c: "route" }, housing: { r1: "x", c: "species" } } });
+    expect(s.mx).toEqual({ animal: mx });
+    expect(matrixOf(s, cat(s, "animal"))).toEqual(mx);
+    const hid = cleanSheet({ mx: { animal: mx }, cats: [{ k: "animal", label: "동물", cols: [{ k: "strain", hide: true }] }] });
+    expect(matrixOf(hid, cat(hid, "animal"))).toEqual({ tab: "", r1: "group", r2: "", c: "species" });
+  });
+  it("단가가 쓰는 값과 빈 값까지 축에 놓아 모든 단가가 보인다", () => {
+    expect(matrixVals(DEFAULT_SHEET, "animal", "sex", [{ attrs: { sex: "암수 혼합" } }, { attrs: {} }])).toEqual(["수컷", "암컷", "암수 혼합", ""]);
+    expect(matrixVals(DEFAULT_SHEET, "animal", "supplier", [])).toEqual([""]);
+  });
+});
+
+describe("일괄 조정", () => {
+  const a = { all: 3, cats: { animal: 5, dosing: 0 }, suppliers: { 가온바이오: -2 }, unit: 10 };
+  it("업체, 분류, 전체 순서로 하나만 쓴다", () => {
+    expect([adjustPct(a, "animal", "가온바이오"), adjustPct(a, "animal", "다른 곳"), adjustPct(a, "dosing", "가온바이오"), adjustPct(a, "report", "")]).toEqual([-2, 5, 0, 3]);
+  });
+  it("정한 단위로 반올림하고 0원으로 만들지 않는다", () => {
+    expect([adjustPrice(46000, 4.5, 10), adjustPrice(46000, 4.5, 1000), adjustPrice(300, 5, 1000), adjustPrice(1000, -2, 1)]).toEqual([48070, 48000, 315, 980]);
   });
 });

@@ -21,3 +21,4 @@
   .ap__t .inp { width: 54px; }
   .ap__t .ap__p { width: 88px; }
 }
+.ap__plate { margin-top: -8px; font-size: 13px; color: var(--muted); }

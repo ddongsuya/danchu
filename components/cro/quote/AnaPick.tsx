@@ -1,6 +1,6 @@
 "use client";
 
-import { ANALYSES, anaLines, anaSlots, organCount, sexes, type AnaUse } from "@/lib/analysis";
+import { ANALYSES, anaLines, anaSlots, byPlate, organCount, plateOf, sexes, type AnaUse } from "@/lib/analysis";
 import "./analysis-pick.css";
 
 /**
@@ -28,6 +28,7 @@ export function AnaPickQ({ use, n, uid, samples0, readOnly, onChange }: { use: A
   const Num = ({ k, label, value, ph, set }: { k: string; label: string; value: number | null; ph?: string; set: (v: string) => void }) => (
     <label className="fld" htmlFor={`${uid}-${k}`}><span className="fld__lab">{label}</span><input id={`${uid}-${k}`} className="inp tnum" inputMode="numeric" value={value ?? ""} placeholder={ph ?? "0"} disabled={readOnly} onChange={(e) => set(digits(e.target.value, 6))} /></label>
   );
+  const plate = byPlate(sheet) ? plateOf(n, sheet.cap) : null;
   const geneQty = sp.m !== "유전자 수" || (sheet.basis["qPCR 계산"] === "유전자 × 샘플" && has(/^측정\|qPCR/));
 
   return (
@@ -37,8 +38,10 @@ export function AnaPickQ({ use, n, uid, samples0, readOnly, onChange }: { use: A
         {sp.m && geneQty && Num({ k: "m", label: sp.m, value: pick.m || null, set: (v) => put({ m: Number(v) }) })}
         {sp.histo && Num({ k: "f", label: "암컷 수", value: pick.female, ph: String(f), set: (v) => put({ female: v ? Number(v) : null }) })}
         {sp.histo && Num({ k: "o", label: "마리당 장기 수", value: pick.organs, ph: m && f ? `수컷 ${organCount(sheet, "M")}, 암컷 ${organCount(sheet, "F")}` : String(organCount(sheet, f ? "F" : "M")), set: (v) => put({ organs: v ? Number(v) : null }) })}
-        {pick.on.includes("qc|QC") && sheet.qcCycle !== "견적 1건에 1회" && !(sheet.qcCycle === "런(측정)마다" && sheet.cap && sheet.basis["계산 기준"] === "플레이트(런)당") && Num({ k: "r", label: sheet.qcCycle === "하루 1회" ? "측정한 날 수" : "런 수", value: pick.runs || null, set: (v) => put({ runs: Number(v) }) })}
+        {pick.on.includes("qc|QC") && sheet.qcCycle !== "견적 1건에 1회" && !(sheet.qcCycle === "런(측정)마다" && sheet.cap && byPlate(sheet)) && Num({ k: "r", label: sheet.qcCycle === "하루 1회" ? "측정한 날 수" : "런 수", value: pick.runs || null, set: (v) => put({ runs: Number(v) }) })}
       </div>
+
+      {plate && <p className="ap__plate tnum">플레이트 {won(plate.plates)}장, 남는 자리 {won(plate.spare)}개</p>}
 
       <div className="ap__groups">
         {groups.map((g) => (

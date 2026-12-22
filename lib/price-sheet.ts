@@ -10,7 +10,9 @@ export type SheetCol = { k: string; label: string; hide?: boolean; own?: boolean
 export type SheetCat = { k: AnyCat; label: string; hide?: boolean; own?: boolean; cols: SheetCol[] };
 /** 칸(분류.칸)마다 숨긴 처음 값과 추가한 값 */
 export type SheetVals = Record<string, { hide: string[]; add: string[] }>;
-export type PriceSheet = { cats: SheetCat[]; vals: SheetVals; units: AnyUnit[] };
+/** 행렬로 볼 때의 모양. 칸 열쇠, 빈 글자는 없음 */
+export type Matrix = { tab: string; r1: string; r2: string; c: string };
+export type PriceSheet = { cats: SheetCat[]; vals: SheetVals; units: AnyUnit[]; /** 기관이 바꾼 분류의 행렬 모양 */ mx?: Record<string, Matrix> };
 
 export const STRAIN_GROUPS: { group: string; values: [strain: string, species: string][] }[] = [
   { group: "설치류 비근교계(outbred)", values: [["ICR(CD-1)", "마우스"], ["SD", "랫드"], ["Wistar(Han)", "랫드"], ["Hartley", "기니피그"], ["시리안", "햄스터"]] },
@@ -109,7 +111,16 @@ export function cleanSheet(v: unknown): PriceSheet {
     if (hide.length || add.length) vals[k] = { hide, add };
   }
   const units = [...new Set((Array.isArray(o.units) ? o.units : []).map((x) => ownUnit(typeof x === "string" ? x.replace(/^u:/, "") : "")).filter((x): x is AnyUnit => !!x))].slice(0, 40);
-  return { cats, vals, units };
+  const mx: Record<string, Matrix> = {};
+  for (const x of cats) {
+    const m = obj(obj(o.mx)[x.k]);
+    if (!Object.keys(m).length) continue;
+    const pick = (k: string) => (cols.has(`${x.k}.${m[k]}`) && m[k] !== "again" ? String(m[k]) : "");
+    const got = { tab: pick("tab"), r1: pick("r1"), r2: pick("r2"), c: pick("c") };
+    const used = Object.values(got).filter(Boolean);
+    if (got.r1 && got.c && new Set(used).size === used.length) mx[x.k] = got;
+  }
+  return { cats, vals, units, ...(Object.keys(mx).length ? { mx } : {}) };
 }
 /** 이름이 겹치면 뒤에 번호를 붙인다. 엑셀 시트와 머리줄은 이름으로 찾는다 */
 function uniqueLabels(xs: { label: string }[]) {
@@ -211,6 +222,39 @@ export function applyConds(sheet: PriceSheet, rows: SheetRow[], conds: NewCond[]
     sheet: next,
     rows: rows.map((r) => ({ ...r, attrs: Object.fromEntries(Object.entries(r.attrs).flatMap(([k, v]) => (k.startsWith("new:") ? (map.has(`${r.category}|${k}`) ? [[map.get(`${r.category}|${k}`)!, v]] : []) : [[k, v]]))) })),
   };
+}
+
+/* ── 행렬 입력 (시안 2번) ─────────────────────────────── */
+
+const MATRIX: Record<string, Matrix> = { animal: { tab: "supplier", r1: "strain", r2: "sex", c: "weeks" }, dosing: { tab: "", r1: "route", r2: "", c: "size" } };
+/** 행렬에 둘 수 있는 칸: 보이는 칸 중 고르는 값이 있는 것 */
+export const matrixCols = (sheet: PriceSheet, cat: SheetCat): SheetCol[] => cat.cols.filter((x) => !x.hide && x.k !== "again" && (x.k === "supplier" || colVals(sheet, cat.k, x.k).length > 0));
+/** 이 분류의 행렬 모양. 행과 열로 둘 칸이 둘이 안 되면 null */
+export function matrixOf(sheet: PriceSheet, cat: SheetCat): Matrix | null {
+  const ks = matrixCols(sheet, cat).map((x) => x.k), m = sheet.mx?.[cat.k] ?? MATRIX[cat.k];
+  const ok = (k: string) => (ks.includes(k) ? k : "");
+  if (m && ok(m.r1) && ok(m.c)) return { tab: ok(m.tab), r1: m.r1, r2: ok(m.r2), c: m.c };
+  return ks.length < 2 ? null : { tab: "", r1: ks[0], r2: "", c: ks[1] };
+}
+/** 한 축에 놓을 값: 고르는 값 + 지금 단가가 쓰는 값. 값이 빈 단가가 있으면 빈 값도 놓는다 */
+export function matrixVals(sheet: PriceSheet, cat: string, col: string, rows: { attrs: Record<string, string> }[]): string[] {
+  if (!col) return [""];
+  const known = colVals(sheet, cat, col), used = rows.map((r) => r.attrs[col] ?? "");
+  const out = [...known, ...new Set(used.filter((v) => v && !known.includes(v)))];
+  return used.includes("") || !out.length ? [...out, ""] : out;
+}
+
+/* ── 일괄 조정 (시안 7번) ────────────────────────────── */
+
+/** 조정 %. 업체에 적으면 업체가, 없으면 분류가, 없으면 전체가 쓰인다 (겹쳐 곱하지 않는다) */
+export type Adjust = { all: number | null; cats: Record<string, number>; suppliers: Record<string, number>; /** 반올림 단위 (원) */ unit: number };
+export function adjustPct(a: Adjust, category: string, supplier: string): number | null {
+  return (category === "animal" ? a.suppliers[supplier] : undefined) ?? a.cats[category] ?? a.all;
+}
+/** 반올림해서 0원이 되면 1원 단위로 맞춘다 */
+export function adjustPrice(price: number, pct: number, unit: number): number {
+  const v = Math.round(price * (100 + pct)) / 100;
+  return Math.round(v / unit) * unit || Math.round(v);
 }
 
 /* ── 투여 횟수 용어 ────────────────────────────────── */

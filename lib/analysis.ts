@@ -48,7 +48,7 @@ export const ANALYSES: Record<string, Spec> = {
     areas: [["유세포 분석", ["기본 패널", "마커 추가 1개", "면역표현형(T·B·NK)"]], ["세포 기반", ["세포 생존", "세포 독성", "증식"]]],
     unit: "항목 × 샘플", panel: true, basis: [], fixed: ["패널 셋업·검증", "시료 접수"], qc: true, n: "검체 수",
   },
-  "약물·대사체 정량": { val: "b", areas: [], unit: "샘플당", basis: [], fixed: ["분석법 개발", RECV], qc: true, n: "검체 수" },
+  "약물·대사체 정량": { val: "b", areas: [], unit: "샘플당", basis: [["계산 기준", ["샘플당", "플레이트(런)당"]]], fixed: ["분석법 개발", RECV], qc: true, n: "검체 수" },
   "영상 촬영·영상 분석": {
     areas: [["장비", ["IVIS", "micro-CT", "MRI", "초음파"]], ["분석", ["영상 정량 분석", "3D 재구성"]]],
     unit: "마리 × 회차", basis: [["계산 기준", ["마리 × 촬영 회차", "촬영 1회 고정"]], ["조영제·발광 기질", ["단가에 포함", "실비 별도"]]], fixed: ["장비 셋업"], qc: false, n: "마리 수", m: "촬영 회차",
@@ -160,9 +160,9 @@ export function anaSlots(key: string, s: AnaSheet): Slot[] {
       if (s.pre.length) add("val|pre", "validation", "validation 예비시험", "1식");
       if (s.main.length) add("val|main", "validation", "validation 본시험", "1식");
     }
-    for (const [x, u] of VAL_RUNS[sp.val]) if (!s.off.includes(`run|${x}`)) add(`run|${x}`, sp.val === "f" ? "시험 중 조제물분석" : "샘플 분석", x, u);
+    for (const [x, u] of VAL_RUNS[sp.val]) if (!s.off.includes(`run|${x}`)) add(`run|${x}`, sp.val === "f" ? "시험 중 조제물분석" : "샘플 분석", x, u === "샘플당" && byPlate(s) ? "플레이트당" : u);
   } else {
-    const plate = s.basis["계산 기준"] === "플레이트(런)당";
+    const plate = byPlate(s);
     for (const [a] of sp.areas) {
       for (const x of areaItems(key, s, a)) if (!s.off.includes(`${a}|${x}`)) add(`${a}|${x}`, a, x, plate ? "플레이트당" : sp.unit);
       if (sp.panel) add(`${a}|패널`, a, `${a} 패널`, plate ? "플레이트당" : "샘플당");
@@ -174,6 +174,15 @@ export function anaSlots(key: string, s: AnaSheet): Slot[] {
   return out;
 }
 
+const PLATE = "플레이트(런)당";
+export const byPlate = (s: AnaSheet): boolean => s.basis["계산 기준"] === PLATE;
+/** 검체 수를 플레이트(런)로: 장 수(올림), 남는 자리, 같은 금액으로 넣을 수 있는 검체 수 */
+export function plateOf(n: number, cap: number | null): { plates: number; spare: number; upto: number } | null {
+  if (!cap || n < 1) return null;
+  const plates = Math.ceil(n / cap);
+  return { plates, spare: plates * cap - n, upto: plates * cap };
+}
+
 const reps = (s: AnaSheet) => ({ "중복(2회)": 2, "삼중(3회)": 3 } as Record<string, number>)[s.basis["반복 측정"] ?? ""] ?? 1;
 /** ICH M10: 처음 1,000개의 10%, 그 뒤는 5% */
 const isr = (n: number) => Math.ceil(Math.min(n, 1000) * 0.1 + Math.max(0, n - 1000) * 0.05);
@@ -181,13 +190,16 @@ const isr = (n: number) => Math.ceil(Math.min(n, 1000) * 0.1 + Math.max(0, n - 1
 /** 고치지 않았을 때의 수량 */
 export function baseQty(u: AnaUse, id: string, n: number): number {
   const { key, sheet: s, pick: p } = u;
-  const sp = ANALYSES[key];
   const at = id.indexOf("|"), zone = id.slice(0, at), name = id.slice(at + 1);
   if (zone === "fixed" || zone === "report" || zone === "val" || zone === "pre" || zone === "main") return 1;
-  const plate = s.basis["계산 기준"] === "플레이트(런)당";
-  const plates = s.cap ? Math.ceil(n / s.cap) : 0;
+  const plate = byPlate(s);
+  const plates = plateOf(n, s.cap)?.plates ?? 0;
   if (zone === "qc") return s.qcCycle === QC_CYCLES[2] ? 1 : s.qcCycle === QC_CYCLES[1] && plates ? plates : p.runs;
-  if (zone === "run") return name === "ISR 재분석" ? isr(n) : name === "대사체 확인" || name === "PK 파라미터 계산" ? 1 : n;
+  if (zone === "run") {
+    if (name === "대사체 확인" || name === "PK 파라미터 계산") return 1;
+    const k = name === "ISR 재분석" ? isr(n) : n;
+    return plate ? plateOf(k, s.cap)?.plates ?? 0 : k;
+  }
   if (zone === "histo" || zone === "stain") {
     const [m, f] = sexes(n, p);
     if (id === "histo|read" && s.read === "animal") return n;
@@ -242,6 +254,73 @@ export function anaRows(u: AnaUse, n: number): { label: string; note: string; am
   const kit = ["키트", "조영제·발광 기질"].find((k) => u.sheet.basis[k] === "실비 별도");
   if (kit && out.length) out[0].note += `, ${kit} 실비 별도`;
   return out;
+}
+
+/** 견적서에서 새로 적은 단가 중 기관 표준에 비어 있는 것. 표준에 없는 줄과 단위가 달라진 줄은 뺀다 */
+export function newPrices(key: string, std: AnaSheet, used: AnaSheet): Record<string, number> {
+  const unit = new Map(anaSlots(key, used).map((x) => [x.id, x.unit]));
+  return Object.fromEntries(anaSlots(key, std).filter((x) => std.price[x.id] == null && !std.free.includes(x.id) && used.price[x.id] != null && unit.get(x.id) === x.unit).map((x) => [x.id, used.price[x.id]]));
+}
+
+/* ── 엑셀 (2026-12-06 시안 "엑셀로 한 번에") ── */
+
+export const ANA_HEAD = ["구분", "항목", "단위", "단가 또는 값", "무료"];
+const BASIS = "계산 기준", CAP = "한 플레이트(런) 검체 수";
+type XRow = { zone: string; group: string; label: string; unit: string; value: number | string | null; free: boolean };
+/** 분석 하나의 엑셀 줄. 지금 값이 들어 있다 */
+export function anaXlsRows(key: string, s: AnaSheet): XRow[] {
+  const sp = ANALYSES[key];
+  const out: XRow[] = sp.basis.map(([k, o]) => ({ zone: "basis", group: BASIS, label: k, unit: o.join(" / "), value: s.basis[k], free: false }));
+  if (sp.basis.some(([, o]) => o.includes(PLATE))) out.push({ zone: "cap", group: BASIS, label: CAP, unit: "개", value: s.cap, free: false });
+  for (const x of anaSlots(key, s)) out.push({ zone: x.id, group: x.group, label: x.label, unit: x.unit, value: s.price[x.id] ?? null, free: s.free.includes(x.id) });
+  if (sp.histo) out.push({ zone: "histo|special", group: "염색", label: "특수염색 추가", unit: s.make === "organ" ? "장기당" : "슬라이드당", value: s.price["histo|special"] ?? null, free: false });
+  return out;
+}
+export type AnaXlsLine = { key: string; label: string; status: "new" | "changed" | "same" | "error"; before: string; after: string; error?: string };
+/** 올린 시트 하나를 지금 설정에 얹는다. 빈 칸은 그대로 두고, 영역·고정비·염색의 모르는 이름은 새 항목으로 더한다 */
+export function readAnaXls(key: string, s0: AnaSheet, rows: (string | number)[][]): { sheet: AnaSheet; lines: AnaXlsLine[] } {
+  const sp = ANALYSES[key], s = structuredClone(s0), lines: AnaXlsLine[] = [];
+  const head = (rows[0] ?? []).map((x) => String(x).trim()), at = ANA_HEAD.map((h) => head.indexOf(h));
+  if (at[0] < 0 || at[1] < 0 || at[3] < 0) return { sheet: s, lines: [{ key, label: "머리줄", status: "error", before: "", after: "", error: `${ANA_HEAD.slice(0, 4).join(", ")} 칸이 있어야 해요.` }] };
+  const show = (v: number | null | undefined, free: boolean) => (free ? "무료" : v == null ? "" : v.toLocaleString("ko-KR"));
+  const got = rows.slice(1).map((r) => at.map((i) => (i < 0 ? "" : String(r[i] ?? "").replace(/\s+/g, " ").trim())));
+  // 계산 기준을 먼저 바꿔야 항목의 단위가 맞는다
+  for (const [group, label, , value, mark] of [...got.filter((r) => r[0] === BASIS), ...got.filter((r) => r[0] !== BASIS)]) {
+    if (!group && !label) continue;
+    const name = group === label ? label : `${group} ${label}`.trim();
+    const free = /^(o|무료|y|yes|예|v)$/i.test(mark);
+    const fail = (error: string) => lines.push({ key, label: name, status: "error", before: "", after: value, error });
+    if (group === BASIS) {
+      if (!value) continue;
+      const num = Number(value.replace(/,/g, "")), opts = sp.basis.find(([k]) => k === label)?.[1];
+      if (label === CAP) {
+        if (!Number.isInteger(num) || num < 1 || num > 9999) { fail("1부터 9,999까지 숫자로 적어 주세요."); continue; }
+        lines.push({ key, label: name, status: s.cap === num ? "same" : s.cap == null ? "new" : "changed", before: show(s.cap, false), after: show(num, false) });
+        s.cap = num;
+      } else if (!opts) fail("모르는 계산 기준이에요.");
+      else if (!opts.includes(value)) fail(`${opts.join(", ")} 중에서 적어 주세요.`);
+      else { lines.push({ key, label: name, status: s.basis[label] === value ? "same" : "changed", before: s.basis[label], after: value }); s.basis[label] = value; }
+      continue;
+    }
+    if (!value && !free) continue;
+    const price = value ? Number(value.replace(/[,원\s]/g, "")) : null;
+    if (price != null && (!Number.isFinite(price) || price < 0 || price > 99_999_999_999)) { fail("단가를 숫자로 적어 주세요."); continue; }
+    let id = sp.histo && label === "특수염색 추가" ? "histo|special" : anaSlots(key, { ...s, off: [] }).find((x) => x.group === group && x.label === label)?.id;
+    if (!id) {
+      const zone = sp.areas.some(([a]) => a === group) ? group : group === "고정비" ? "fixed" : group === "염색" && sp.histo ? "stain" : "";
+      const clean = label.replaceAll("|", "/").slice(0, 60);
+      if (!zone || !clean) { fail("이 분석에 없는 항목이에요."); continue; }
+      s.own[zone] = [...(s.own[zone] ?? []), clean];
+      id = `${zone}|${clean}`;
+    }
+    const was = s.price[id], wasFree = s.free.includes(id);
+    const next = price == null ? was : Math.round(price);
+    lines.push({ key, label: name, status: was === next && wasFree === free ? "same" : was == null && !wasFree ? "new" : "changed", before: show(was, wasFree), after: show(next, free) });
+    if (next != null) s.price[id] = next;
+    s.free = free ? [...new Set([...s.free, id])] : s.free.filter((x) => x !== id);
+    s.off = s.off.filter((x) => x !== id);
+  }
+  return { sheet: s, lines };
 }
 
 /* ── 요청과 연결 ── */

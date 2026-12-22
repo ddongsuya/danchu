@@ -8,7 +8,7 @@ import { saveStatus } from "@/lib/cro-due";
 import { catalogItems, newVariant, type CatalogRow } from "@/lib/catalog";
 import { RECOVERY_KEY, isRepeatDose, recoveryLine, recoveryWeeks, tkLines } from "@/lib/companions";
 import { bundleCut } from "@/lib/doc-bundle";
-import type { AnaUse } from "@/lib/analysis";
+import { emptySheet, newPrices, type AnaSheet, type AnaUse } from "@/lib/analysis";
 import { AnaPickQ } from "./AnaPick";
 import {
   NONGLP_LABEL, PRICE_LINE, addParts, adoptStd, blockers, docChecks, enterPrice, priceMissing, settleAmount, settleBlank, settleStandard, stdMoved, swapRecovery, type Check,
@@ -29,9 +29,9 @@ const signed = (v: number) => (v > 0 ? `+${n(v)}` : v < 0 ? `-${n(-v)}` : "0");
 const toNum = (s: string) => { const d = s.replace(/[^\d]/g, "").slice(0, 11); return d ? Number(d) : null; };
 const condText = (t: DocTest) => [t.cond.species, t.cond.route, t.cond.glp].filter((x) => x && !x.startsWith("해당 없음")).join(" · ");
 
-type Props = { head: DocHead; initial: DocData; catalog: CatalogRow[]; rates: Record<string, Rate[]>; /** 수정 견적이면 앞 견적서 */ prev?: { no: string; data: DocData } | null; /** 의뢰자가 2차로 더한 조건 */ asked?: { lines: DetailLine[]; note: string } | null; readOnly?: boolean };
+type Props = { head: DocHead; initial: DocData; catalog: CatalogRow[]; /** 기관의 개별 분석 단가 */ sheets: Record<string, AnaSheet>; rates: Record<string, Rate[]>; /** 수정 견적이면 앞 견적서 */ prev?: { no: string; data: DocData } | null; /** 의뢰자가 2차로 더한 조건 */ asked?: { lines: DetailLine[]; note: string } | null; readOnly?: boolean };
 
-export function QuoteCheck({ head, initial, catalog, rates, prev = null, asked = null, readOnly = false }: Props) {
+export function QuoteCheck({ head, initial, catalog, sheets, rates, prev = null, asked = null, readOnly = false }: Props) {
   const router = useRouter();
   const [data, setData] = useState(initial);
   const [saved, setSaved] = useState<"saved" | "saving" | "failed">("saved");
@@ -98,6 +98,9 @@ export function QuoteCheck({ head, initial, catalog, rates, prev = null, asked =
   const no = docNoText(head);
   const adjust = data.tests.reduce((a, t) => a + changesOf(t, data).reduce((x, l) => x + l.amount, 0), 0);
   const round = data.rules?.round;
+  // 분석 항목에서 새로 적은 단가는 끄지 않는 한 시험 표준에도 저장한다 (12-05 "기본 켬")
+  const anaNew = (t: DocTest) => { const a = t.kd?.other?.ana; return a?.use ? Object.keys(newPrices(a.key, sheets[a.key] ?? emptySheet(a.key), a.sheet)).length : 0; };
+  const anaSave = data.tests.filter((t) => (keep[t.uid] ?? true) && anaNew(t) > 0);
   const toSave = priced.filter((t) => keep[t.uid] && canKeep(t, byKey) && amountOf(t));
 
   const preview = async () => {
@@ -105,6 +108,11 @@ export function QuoteCheck({ head, initial, catalog, rates, prev = null, asked =
     if (!(await save(data))) { setBusy(false); setErr("견적서를 저장하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요."); return; }
     for (const t of toSave) {
       if (!(await keepPrice(t, amountOf(t)!, byKey))) { setBusy(false); setErr(`${t.title} 금액을 시험 표준에 저장하지 못했어요. 다시 시도하거나 저장 표시를 끄고 넘어가 주세요.`); return; }
+    }
+    for (const t of anaSave) {
+      const a = t.kd!.other!.ana!;
+      const r = await fetch("/api/cro/std-sheets", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "analysis-add", key: a.key, data: a.sheet }) }).catch(() => null);
+      if (!r?.ok) { setBusy(false); setErr(`${t.title} 단가를 시험 표준에 저장하지 못했어요. 다시 시도하거나 저장 표시를 끄고 넘어가 주세요.`); return; }
     }
     router.push(`/cro/docs/${head.id}/fill?step=review`);
   };
@@ -187,6 +195,7 @@ export function QuoteCheck({ head, initial, catalog, rates, prev = null, asked =
                     <h3>{t.title}</h3>
                     {(t.orig?.lines.length ?? 0) > 0 && <p className="qc__muted">{t.orig!.lines.map(([, v]) => v).join(" · ")}</p>}
                     <AnaPickQ use={o.ana!} n={o.n} uid={t.uid} samples0={t.orig?.samples} readOnly={readOnly} onChange={(ana, k) => setAna({ ...ana, ok: false }, k)} />
+                    {anaNew(t) > 0 && <label className="qc__keep"><input type="checkbox" checked={keep[t.uid] ?? true} disabled={readOnly} onChange={(e) => setKeep((k) => ({ ...k, [t.uid]: e.target.checked }))} />새 단가 {anaNew(t)}개 시험 표준에도 저장</label>}
                     <button type="button" className="b2 bsm" disabled={readOnly || missing} onClick={() => { setAna({ ...o.ana!, ok: true }, o.n); setAnaAt(null); }}>항목 확인</button>
                   </div>
                 );
@@ -264,7 +273,7 @@ export function QuoteCheck({ head, initial, catalog, rates, prev = null, asked =
               <input id="qc-why" className="inp" value={data.discountReason ?? ""} disabled={readOnly} onChange={(e) => { const v = e.target.value.slice(0, 300); set((d) => ({ ...d, discountReason: v })); }} />
             </div>
           )}
-          {toSave.length > 0 && <p className="qc__muted">시험 표준에 저장 {toSave.length}건</p>}
+          {toSave.length + anaSave.length > 0 && <p className="qc__muted">시험 표준에 저장 {toSave.length + anaSave.length}건</p>}
           {!left && stop.map((b) => <p key={b} className="qc__err">{b}</p>)}
           {err && <p role="alert" className="qc__err">{err}</p>}
           <button type="button" className="b1" disabled={readOnly || busy || stop.length > 0} onClick={() => void preview()}>{busy ? "저장 중…" : "미리보기"}</button>

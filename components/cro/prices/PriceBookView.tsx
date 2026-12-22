@@ -10,13 +10,15 @@
 import { useMemo, useRef, useState } from "react";
 import { CaretDown } from "@phosphor-icons/react";
 import { AGAIN, PRICE_UNITS, PRICE_UNIT_LABEL, parsePrice, previewImport, unitLabel, type AnyCat, type AnyUnit, type ImportRow, type PriceItem } from "@/lib/price-book";
-import { DEFAULT_SHEET, applyConds, baseVals, catLabel, colVals, newKey, ownUnit, readSheetRows, strainInfo, withGroup, type NewCond, type PriceSheet, type SheetCat, type SheetRow } from "@/lib/price-sheet";
+import { DEFAULT_SHEET, adjustPct, adjustPrice, applyConds, baseVals, catLabel, colVals, matrixOf, newKey, ownUnit, readSheetRows, strainInfo, withGroup, type Adjust, type NewCond, type PriceSheet, type SheetCat, type SheetRow } from "@/lib/price-sheet";
 import type { PriceBook, PriceLog } from "@/lib/price-book-db";
 import { workbook } from "@/lib/xlsx";
 import { readXlsx } from "@/lib/xlsx-read";
 import { useToast } from "@/components/ui/Toast";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useLeaveGuard } from "@/components/cro/leave-guard";
+import { BulkAdjust } from "./BulkAdjust";
+import { MatrixView } from "./MatrixView";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 const digits = (s: string) => s.replace(/[^\d]/g, "");
@@ -54,6 +56,9 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
   const [pop, setPop] = useState<Pop>(null);
   /** 휴대폰: 분류 목록 → 단가표 한 장 */
   const [open, setOpen] = useState(false);
+  const [bulk, setBulk] = useState(false);
+  /** 줄 보기 · 행렬 보기 */
+  const [grid, setGrid] = useState(false);
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [err, setErr] = useState<{ text: string; key?: string } | null>(loadError ? { text: "단가표를 불러오지 못했어요. 새로고침해 주세요." } : null);
   const [up, setUp] = useState<Upload | null>(null);
@@ -68,6 +73,7 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
   const hasMemo = mine.some((r) => r.memo);
   const span = cols.length + (hasMemo ? 5 : 4);
   const off = readOnly || loadError;
+  const shape = matrixOf(sheet, cat), matrix = grid && shape;
 
   const diff = useMemo(() => {
     const was = new Map(base.rows.map((r) => [r.key, r]));
@@ -91,11 +97,30 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
     const info = r.category === "animal" && k === "strain" ? strainInfo(v) : null;
     patch(r.key, { attrs: info ? { ...attrs, ...info } : attrs });
   };
-  const addRow = () => {
+  /** 새 줄. 행렬에서는 조건과 단가가 정해진 채로 들어온다 */
+  const addRow = (attrs: Record<string, string> = {}, price = "") => {
     const key = `n${Date.now()}`;
     const last = mine.at(-1);
-    setRows((xs) => [...xs, { key, id: null, category: cat.k, name: "", attrs: {}, unit: last?.unit ?? (cat.k === "dosing" || cat.k === "observe" || cat.k === "imaging" ? "head_time" : cat.k === "housing" ? "head_day" : cat.k === "molecular" ? "sample_item" : cat.k === "report" ? "lot" : "head"), price: "", memo: "", sort: (last?.sort ?? 0) + 1 }]);
-    setOpenRow(key);
+    setErr(null);
+    setRows((xs) => [...xs, { key, id: null, category: cat.k, name: "", attrs, unit: last?.unit ?? (cat.k === "dosing" || cat.k === "observe" || cat.k === "imaging" ? "head_time" : cat.k === "housing" ? "head_day" : cat.k === "molecular" ? "sample_item" : cat.k === "report" ? "lot" : "head"), price, memo: "", sort: (last?.sort ?? 0) + 1 }]);
+    if (!price) setOpenRow(key);
+  };
+
+  /* ── 일괄 조정 ── */
+  const adjusted = (a: Adjust) => rows.flatMap((r) => {
+    if (!shown.some((c) => c.k === r.category)) return [];
+    const p = parsePrice(r.price), pct = adjustPct(a, r.category, r.attrs.supplier ?? "");
+    if (p === null || !pct) return [];
+    const again = parsePrice(r.attrs[AGAIN] ?? "");
+    const next = { ...r, price: won(adjustPrice(p, pct, a.unit)), attrs: again === null ? r.attrs : { ...r.attrs, [AGAIN]: won(adjustPrice(again, pct, a.unit)) } };
+    return same(r, next) ? [] : [next];
+  });
+  const applyBulk = (a: Adjust) => {
+    const next = new Map(adjusted(a).map((r) => [r.key, r]));
+    setErr(null);
+    setRows((xs) => xs.map((r) => next.get(r.key) ?? r));
+    setBulk(false);
+    toast(`단가 ${next.size}개를 바꿨어요. 저장하면 반영돼요.`);
   };
 
   /* ── 모양 ── */
@@ -139,7 +164,7 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
     for (const r of list) {
       const c = sheet.cats.find((x) => x.k === r.category);
       const text = !nameOf(r, c) ? "항목 이름을 적어 주세요." : parsePrice(r.price) === null ? "단가를 적어 주세요." : null;
-      if (text) { if (c && !c.hide) setTab(c.k); setOpen(true); setOpenRow(r.key); setErr({ text: `${nameOf(r, c) || "새 줄"}: ${text}`, key: r.key }); return; }
+      if (text) { if (c && !c.hide) setTab(c.k); setGrid(false); setOpen(true); setOpenRow(r.key); setErr({ text: `${nameOf(r, c) || "새 줄"}: ${text}`, key: r.key }); return; }
     }
     setErr(null);
     const send = async () => {
@@ -265,7 +290,11 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
 
   return (
     <div className="pb" data-open={open ? "1" : undefined}>
-      <header className="pb__head"><h1>단가표</h1></header>
+      <header className="pb__head pb__head--act">
+        <h1>단가표</h1>
+        <button type="button" className="b2 bsm" aria-expanded={bulk} onClick={() => setBulk((x) => !x)} disabled={off || !rows.length}>일괄 조정</button>
+      </header>
+      {bulk && <BulkAdjust cats={shown.filter((c) => rows.some((r) => r.category === c.k))} suppliers={[...new Set(rows.filter((r) => r.category === "animal").map((r) => r.attrs.supplier ?? ""))].sort((a, b) => Number(!a) - Number(!b))} countOf={(a) => adjusted(a).length} onApply={applyBulk} onClose={() => setBulk(false)} />}
       {err && <p className="fld__err pb__err" role="alert">{err.text}</p>}
       <div className="pb__two">
         <nav className="pb__list" aria-label="분류">
@@ -294,6 +323,12 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
           <div className="pb__bar">
             <h2 id="pb-cat">{cat.label} 단가 <span className="pb__cnt">{mine.length}개</span></h2>
             <button type="button" className="btxt pb__edit" aria-expanded={pop?.kind === "cat"} onClick={() => toggle({ kind: "cat" })} disabled={off}>분류 고치기</button>
+            {shape && (
+              <div className="seg pb__view" role="group" aria-label="보기">
+                <button type="button" aria-pressed={!grid} onClick={() => setGrid(false)}>줄</button>
+                <button type="button" aria-pressed={grid} onClick={() => { setGrid(true); if (pop?.kind !== "cat") setPop(null); }}>행렬</button>
+              </div>
+            )}
             <span className="pb__xls">
               <button type="button" className="b2 bsm" onClick={download}>엑셀 양식 내려받기</button>
               <button type="button" className="b2 bsm" onClick={() => file.current?.click()} disabled={off}>엑셀 올리기</button>
@@ -313,7 +348,11 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
             </PopBox>
           )}
 
-          <div className="pb__cols" aria-label="칸">{cols.map((c) => <span key={c.k}>{headBtn(c)}</span>)}{addCol}</div>
+          {matrix && <MatrixView key={cat.k} cat={cat} sheet={sheet} m={matrix} rows={mine} off={off} comma={comma}
+            onShape={(m) => setSheet((s) => ({ ...s, mx: { ...s.mx, [cat.k]: m } }))} onAddVal={addVal} onAdd={addRow}
+            onPrice={(key, price) => patch(key, { price })} onAgain={(key, v) => { const r = rows.find((x) => x.key === key); if (r) setAttr(r, AGAIN, v); }}
+            onDrop={(key) => setRows((xs) => xs.filter((r) => r.key !== key))} onOpenRows={() => setGrid(false)} />}
+          {!matrix && <><div className="pb__cols" aria-label="칸">{cols.map((c) => <span key={c.k}>{headBtn(c)}</span>)}{addCol}</div>
           <div className="pb__tablewrap">
             <table className="pb__table">
               <thead>
@@ -369,9 +408,9 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
                 {!mine.length && <tr className="pb__none"><td colSpan={span}>단가 0개</td></tr>}
               </tbody>
             </table>
-          </div>
+          </div></>}
           <div className="pb__foot">
-            <button type="button" className="b2 bsm" onClick={addRow} disabled={off}>+ 줄 추가</button>
+            {matrix ? <span /> : <button type="button" className="b2 bsm" onClick={() => addRow()} disabled={off}>+ 줄 추가</button>}
             <button type="button" className="b1 pb__save" onClick={() => void save()} disabled={off || !dirty}>저장{count ? ` (바뀐 줄 ${count}개)` : ""}</button>
           </div>
         </section>

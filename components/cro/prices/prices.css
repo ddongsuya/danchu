@@ -71,6 +71,32 @@
 .pb__conds label { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .pb--up .pb__tablewrap { margin-top: 16px; }
 
+/* 줄 · 행렬 보기, 일괄 조정 */
+.pb__head--act { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.pb .pb__view { margin-left: 8px; }
+.pb .mx__tabs { margin-bottom: 4px; }
+.mx__shape { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.mx__add { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 40px; margin-bottom: 4px; font-size: 13px; }
+.pb .mx__add .inp { width: 160px; height: 36px; font-size: 14px; }
+.mx__n { margin-left: auto; }
+.mx__wrap { max-height: 60dvh; overflow: auto; border-top: 1px solid var(--iline); border-bottom: 1px solid var(--iline); }
+.mx__t { border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.mx__t th { padding: 8px; font-weight: 500; text-align: left; white-space: nowrap; background: var(--wh); }
+.mx__t thead th { color: var(--muted); }
+.mx__t thead { position: sticky; top: 0; z-index: 2; }
+.mx__t :is(thead tr:first-child th:first-child, tbody th) { position: sticky; left: 0; z-index: 1; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.mx__t td { padding: 3px; }
+.mx__t :is(td, tbody th) { border-top: 1px solid var(--track); }
+.pb .mx__t .inp { width: 88px; height: 34px; padding: 0 8px; font-size: 13px; text-align: right; }
+.ba { max-width: 640px; margin-bottom: 20px; }
+.ba__list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.ba__row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; font-size: 14px; border-bottom: 1px solid var(--track); }
+.ba__in { white-space: nowrap; }
+.pb .ba .ba__in .inp { width: 72px; text-align: right; }
+.ba__foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ba__unit { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.pb .ba__unit .sel { width: 108px; height: 36px; }
+
 /* 아래: 관리비·이익, 독성에도 쓰기, 기록 */
 .pb__side { display: grid; grid-template-columns: 240px 300px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 40px; }
 .pb__margin { display: flex; flex-direction: column; gap: 12px; padding: 20px; border: 1px solid var(--cline); border-radius: var(--r-lg); background: var(--wh); }
@@ -118,5 +144,17 @@
   .pb__side { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 24px; }
   .pb__foot .pb__save { flex: 1; }
   .pb__sheet .pb__foot { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); padding: 10px 0; background: var(--sf); }
+}
+@media (max-width: 899px) {
+  .pb[data-open="1"] .pb__head--act .b2 { display: none; }
+  .mx__shape { grid-template-columns: 1fr 1fr; }
+  .pb .mx__tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .mx__tabs .chip { flex: none; }
+  .mx__t th { background: var(--sf); }
+  .pb__foot > span:empty { display: none; }
+  .pb__sheet .pb__foot { z-index: 3; }
+  .mx__t :is(thead tr:first-child th:first-child, tbody th) { max-width: 128px; }
+  .mx__wrap { max-height: 44dvh; }
+  .ba__list { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .pb__li { transition: background-color 160ms ease; } .pb__li:active { transform: none; } }

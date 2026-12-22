@@ -5,7 +5,7 @@ import { BUNDLES, bundlePrices, bundleTests } from "@/lib/bundles";
 import { catalogItems, newVariant, type CatalogRow } from "@/lib/catalog";
 import { loadCatalog, upsertCatalog } from "@/lib/catalog-db";
 import { featureError } from "@/lib/plan-usage";
-import { loadAnalyses, saveAnalysis, saveBundle } from "@/lib/std-sheets-db";
+import { addAnalysisPrices, loadAnalyses, saveAnalysis, saveBundle } from "@/lib/std-sheets-db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
 /**
  * 시험 표준의 개별 분석 단가와 묶음 (0061).
  *   PUT {kind: "analysis", key, data}                 분석 하나 저장. 응답 {data}
+ *   PUT {kind: "analysis-add", key, data}             견적서에서 넣은 단가를 빈 칸에만 더한다. 응답 {added}
  *   PUT {kind: "bundle", key, data, prices}           묶음 하나 저장. prices [{test, asked, price}] 는 빈 금액으로, 시험 표준에 넣는다. 응답 {data, catalog}
  */
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -54,6 +55,7 @@ export async function PUT(req: Request) {
   const key = String(b.key ?? "");
   try {
     if (b.kind === "analysis" && ANALYSES[key]) return NextResponse.json({ data: await saveAnalysis(orgId, key, b.data) });
+    if (b.kind === "analysis-add" && ANALYSES[key]) return NextResponse.json({ added: await addAnalysisPrices(orgId, key, b.data) });
     if (b.kind === "bundle" && BUNDLES.some((x) => x.key === key)) {
       const [catalog, sheets] = await Promise.all([loadCatalog(orgId), loadAnalyses(orgId)]);
       const rows = fillPrices(key, catalog, sheets, b.prices);

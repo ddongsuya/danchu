@@ -6,12 +6,14 @@
  * 마지막 "계산 확인"은 견적서에서 쓰는 고르기 칸(AnaPickQ)을 그대로 써서 예시 수량으로 금액을 본다.
  */
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
-  ANALYSES, ANALYSIS_KEYS, HISTO_ANIMALS, QC_CYCLES, REPORTS, VAL_RUNS, anaSlots, areaItems, emptySheet, firstPick, fixedOf, organCount, organList, stainsOf, valItems,
-  type AnaPick, type AnaSheet, type Sex,
+  ANALYSES, ANALYSIS_KEYS, ANA_HEAD, HISTO_ANIMALS, QC_CYCLES, REPORTS, VAL_RUNS, anaSlots, anaXlsRows, areaItems, byPlate, emptySheet, firstPick, fixedOf, organCount, organList, plateOf, readAnaXls, stainsOf, valItems,
+  type AnaPick, type AnaSheet, type AnaXlsLine, type Sex,
 } from "@/lib/analysis";
 import { AnaPickQ } from "@/components/cro/quote/AnaPick";
+import { workbook } from "@/lib/xlsx";
+import { readXlsx } from "@/lib/xlsx-read";
 import { useToast } from "@/components/ui/Toast";
 import { useLeaveGuard } from "@/components/cro/leave-guard";
 
@@ -25,7 +27,7 @@ const STEP: Record<Step, string> = { items: "항목과 단가", animal: "동물�
 function stepsOf(key: string): Step[] {
   const sp = ANALYSES[key];
   if (sp.histo) return ["animal", "stain", "cost", "fixed", "report", "check"];
-  if (sp.val) return ["val", "valprice", "run", "fixed", "qc", "report", "check"];
+  if (sp.val) return ["val", "valprice", ...(sp.basis.length ? ["basis" as const] : []), "run", "fixed", "qc", "report", "check"];
   return ["items", ...(sp.basis.length ? ["basis" as const] : []), "fixed", ...(sp.qc ? ["qc" as const] : []), "report", "check"];
 }
 /** 견적서 항목을 누르면 가는 단계 */
@@ -63,16 +65,65 @@ export function AnalysisView({ initial, now, readOnly = false }: { initial: Reco
   const go = (k: string) => { setKey(k); setStep(stepsOf(k)[0]); setTrial({ n: 0, pick: null }); setOpen(true); setErr(""); };
   const set1 = (id: string, v: string) => { const price = { ...s.price }; if (v) price[id] = Number(v); else delete price[id]; put({ price }); };
 
+  /** 분석 하나 저장. 실패하면 오류 글을 돌려준다 */
+  const send = async (k: string, data: AnaSheet): Promise<string | null> => {
+    const r = await fetch("/api/cro/std-sheets", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "analysis", key: k, data }) }).catch(() => null);
+    const d = (await r?.json().catch(() => null)) as { data?: AnaSheet; error?: string } | null;
+    if (!r?.ok || !d?.data) return d?.error ?? "연결이 끊겨 저장하지 못했어요. 다시 저장해 주세요.";
+    const got = d.data;
+    setBase((x) => ({ ...x, [k]: got }));
+    setAll((x) => ({ ...x, [k]: got }));
+    return null;
+  };
   const save = async () => {
     setBusy(true); setErr("");
-    const r = await fetch("/api/cro/std-sheets", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "analysis", key, data: s }) }).catch(() => null);
-    const d = (await r?.json().catch(() => null)) as { data?: AnaSheet; error?: string } | null;
+    const e = await send(key, s);
     setBusy(false);
-    if (!r?.ok || !d?.data) { setErr(d?.error ?? "연결이 끊겨 저장하지 못했어요. 다시 저장해 주세요."); return; }
-    const got = d.data;
-    setBase((x) => ({ ...x, [key]: got }));
-    setAll((x) => ({ ...x, [key]: got }));
-    toast(`${key} 단가를 저장했어요`);
+    if (e) setErr(e); else toast(`${key} 단가를 저장했어요`);
+  };
+
+  /* ── 엑셀: 분석마다 시트 한 장 ── */
+  const file = useRef<HTMLInputElement>(null);
+  const [up, setUp] = useState<Upload | null>(null);
+  const download = () => {
+    const book = workbook(ANALYSIS_KEYS.map((k) => ({ name: k, rows: [ANA_HEAD.map((v) => ({ v, bold: true })), ...anaXlsRows(k, all[k]).map((r) => [r.group, r.label, r.unit, r.value, r.free ? "무료" : null])], widths: [22, 30, 24, 16, 8] })));
+    const url = URL.createObjectURL(new Blob([book as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "개별 분석 단가.xlsx";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const pick = async (f: File) => {
+    setErr("");
+    try {
+      if (f.size > 5_000_000) throw new Error("5MB 이하 엑셀 파일을 골라 주세요.");
+      const bytes = new Uint8Array(await f.arrayBuffer()), first = await readXlsx(bytes);
+      const next: Upload = { name: f.name, sheets: {}, lines: [], skipped: [] };
+      for (let i = 0; i < first.sheets.length; i++) {
+        const title = first.sheets[i], k = ANALYSIS_KEYS.find((x) => x === title.trim());
+        if (!k) { next.skipped.push(title); continue; }
+        const got = readAnaXls(k, all[k], (i ? await readXlsx(bytes, i) : first).sheet.rows);
+        next.lines.push(...got.lines);
+        if (got.lines.some((l) => l.status === "new" || l.status === "changed")) next.sheets[k] = got.sheet;
+      }
+      if (!next.lines.length) throw new Error("단가를 찾지 못했어요. 엑셀 양식을 내려받아 채운 파일을 골라 주세요.");
+      setUp(next);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "엑셀 파일을 읽지 못했어요.");
+    }
+  };
+  const saveUpload = async () => {
+    if (!up) return;
+    setBusy(true); setErr("");
+    const left = { ...up.sheets };
+    for (const [k, data] of Object.entries(up.sheets)) {
+      const e = await send(k, data);
+      if (e) { setBusy(false); setUp({ ...up, sheets: left }); setErr(`${k}: ${e}`); return; }
+      delete left[k];
+    }
+    setBusy(false); setUp(null);
+    toast(`분석 ${Object.keys(up.sheets).length}개 단가를 저장했어요`);
   };
 
   const ctx: Ctx = { k: key, s, put, set1, readOnly };
@@ -87,9 +138,19 @@ export function AnalysisView({ initial, now, readOnly = false }: { initial: Reco
   const done = side.filter((x) => x.ids.every(filled)).length;
   const had = now.filter((x) => x.key === key);
 
+  if (up) return <UploadResult up={up} busy={busy} err={err} onCancel={() => { setUp(null); setErr(""); }} onSave={() => void saveUpload()} />;
+
   return (
     <div className="pb ss" data-open={open ? "1" : undefined}>
-      <header className="pb__head"><Link className="ss__crumb" href="/cro/catalog">시험 표준</Link><h1>개별 분석</h1></header>
+      <header className="pb__head ss__head">
+        <div><Link className="ss__crumb" href="/cro/catalog">시험 표준</Link><h1>개별 분석</h1></div>
+        <span className="pb__xls">
+          <button type="button" className="b2 bsm" onClick={download}>엑셀 양식 내려받기</button>
+          <button type="button" className="b2 bsm" onClick={() => file.current?.click()} disabled={readOnly}>엑셀 올리기</button>
+          <input ref={file} type="file" accept=".xlsx" hidden aria-label="개별 분석 단가 엑셀" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void pick(f); }} />
+        </span>
+      </header>
+      {err && !open && <p className="fld__err pb__err" role="alert">{err}</p>}
       <div className="pb__two ss__two">
         <nav className="pb__list" aria-label="분석">
           {ANALYSIS_KEYS.map((k) => (
@@ -112,7 +173,7 @@ export function AnalysisView({ initial, now, readOnly = false }: { initial: Reco
                 {step === "cost" && <Histo c={ctx} />}
                 {step === "val" && <ValItems c={ctx} />}
                 {step === "valprice" && <ValPrice c={ctx} />}
-                {step === "run" && <PriceRows c={ctx} zone="run" names={VAL_RUNS[ANALYSES[key].val!].map(([x]) => x)} unit={(x) => VAL_RUNS[ANALYSES[key].val!].find(([y]) => y === x)![1]} head="항목" />}
+                {step === "run" && <PriceRows c={ctx} zone="run" names={VAL_RUNS[ANALYSES[key].val!].map(([x]) => x)} unit={(x) => { const u = VAL_RUNS[ANALYSES[key].val!].find(([y]) => y === x)![1]; return u === "샘플당" && byPlate(s) ? "플레이트당" : u; }} head="항목" />}
                 {step === "basis" && <Basis c={ctx} />}
                 {step === "fixed" && <PriceRows c={ctx} zone="fixed" names={fixedOf(key, s)} unit="1식" head="한 번 드는 비용" own="fixed" addLabel="비용" free />}
                 {step === "qc" && <Qc c={ctx} />}
@@ -140,7 +201,7 @@ export function AnalysisView({ initial, now, readOnly = false }: { initial: Reco
               {had.length > 0 && <p className="pb__mut tnum ss__had">지금 시험 표준 금액<br />{had.map((x) => `${x.item} ${won(x.price)}원(${x.perSample ? "검체당" : "1식"})`).join(", ")}</p>}
             </aside>
           </div>
-          {err && <p className="fld__err" role="alert">{err}</p>}
+          {err && open && <p className="fld__err" role="alert">{err}</p>}
           <div className="pb__foot ss__foot">
             <span>
               <button type="button" className="b2" disabled={at <= 0} onClick={() => setStep(steps[at - 1])}>이전</button>
@@ -149,6 +210,38 @@ export function AnalysisView({ initial, now, readOnly = false }: { initial: Reco
             <button type="button" className="b1 pb__save" disabled={readOnly || busy || !dirty} onClick={() => void save()}>{busy ? "저장 중…" : "저장"}</button>
           </div>
         </section>
+      </div>
+    </div>
+  );
+}
+
+type Upload = { name: string; /** 바뀐 분석만 */ sheets: Record<string, AnaSheet>; lines: AnaXlsLine[]; skipped: string[] };
+const UP_LABEL = { new: "새 값", changed: "바뀜", same: "같음", error: "오류" } as const;
+const UP_ORDER = { error: 0, changed: 1, new: 2, same: 3 } as const;
+function UploadResult({ up, busy, err, onCancel, onSave }: { up: Upload; busy: boolean; err: string; onCancel: () => void; onSave: () => void }) {
+  const n = (s: AnaXlsLine["status"]) => up.lines.filter((x) => x.status === s).length;
+  const count = Object.keys(up.sheets).length;
+  return (
+    <div className="pb pb--up">
+      <header className="pb__head"><h1>엑셀 올린 결과</h1></header>
+      <p className="pb__mut">{up.name}. 새 값 {n("new")}개, 바뀜 {n("changed")}개, 같음 {n("same")}개, 오류 {n("error")}개{up.skipped.length ? `. 개별 분석에 없는 시트 ${up.skipped.join(", ")}` : ""}</p>
+      <div className="pb__tablewrap">
+        <table className="pb__table pb__table--read">
+          <thead><tr><th scope="col">상태</th><th scope="col">분석</th><th scope="col">항목</th><th scope="col" className="r">지금</th><th scope="col" className="r">올린 값</th></tr></thead>
+          <tbody>
+            {[...up.lines].sort((a, b) => UP_ORDER[a.status] - UP_ORDER[b.status]).map((l, i) => (
+              <tr key={i} data-err={l.status === "error" ? "1" : undefined}>
+                <td>{UP_LABEL[l.status]}</td><td>{l.key}</td><td>{l.label}{l.error && <span className="pb__mut"> {l.error}</span>}</td>
+                <td className="r tnum">{l.before}</td><td className="r tnum">{l.after}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {err && <p className="fld__err" role="alert">{err}</p>}
+      <div className="pb__foot">
+        <button type="button" className="b2" onClick={onCancel} disabled={busy}>취소</button>
+        <button type="button" className="b1 pb__save" onClick={onSave} disabled={busy || !count}>{busy ? "저장 중…" : `분석 ${count}개 저장`}</button>
       </div>
     </div>
   );
@@ -210,7 +303,7 @@ function PriceRows({ c, zone, names, unit, head, own, addLabel, free }: { c: Ctx
 function Items({ c }: { c: Ctx }) {
   const sp = ANALYSES[c.k], [i, setI] = useState(0), area = sp.areas[i][0], names = areaItems(c.k, c.s, area);
   const on = (a: string) => areaItems(c.k, c.s, a).filter((x) => !c.s.off.includes(`${a}|${x}`)).length;
-  const plate = c.s.basis["계산 기준"] === "플레이트(런)당";
+  const plate = byPlate(c.s);
   return (
     <>
       {sp.areas.length > 1 && <div className="chips ss__areas" role="group" aria-label="영역">{sp.areas.map(([a], j) => <button key={a} type="button" className="chip" aria-pressed={i === j} onClick={() => setI(j)}>{a} <span className="tnum">{on(a)}개</span></button>)}</div>}
@@ -235,8 +328,36 @@ function Basis({ c }: { c: Ctx }) {
   return (
     <>
       {ANALYSES[c.k].basis.map(([k, opts]) => <Choice key={k} label={k} value={c.s.basis[k]} opts={opts.map((o) => [o, o])} disabled={c.readOnly} on={(v) => c.put({ basis: { ...c.s.basis, [k]: v } })} />)}
-      {c.s.basis["계산 기준"] === "플레이트(런)당" && <Count id="an-cap" label="한 플레이트(런)에 올리는 검체 수" value={c.s.cap} unit="개" disabled={c.readOnly} on={(cap) => c.put({ cap })} />}
+      {byPlate(c.s) && <Count id="an-cap" label="한 플레이트(런)에 올리는 검체 수" value={c.s.cap} unit="개" disabled={c.readOnly} on={(cap) => c.put({ cap })} />}
+      {byPlate(c.s) && c.s.cap && <PlateCalc c={c} cap={c.s.cap} />}
     </>
+  );
+}
+/** 플레이트 계산기 (시안 8번). 검체 수를 바꿔 보며 장 수와 금액을 본다. 저장하지 않는다 */
+function PlateCalc({ c, cap }: { c: Ctx; cap: number }) {
+  const priced = anaSlots(c.k, c.s).filter((x) => x.unit === "플레이트당" && c.s.price[x.id] != null);
+  const [n, setN] = useState(cap + 1), [id, setId] = useState("");
+  const item = priced.find((x) => x.id === id) ?? priced[0];
+  const p = plateOf(n, cap), max = Math.max(200, cap * 5);
+  const sum = p && item ? p.plates * c.s.price[item.id] : null;
+  return (
+    <section className="ss__calc" aria-labelledby="an-calc">
+      <h3 id="an-calc">플레이트 계산기</h3>
+      <div className="ss__calcin">
+        <Count id="an-calcn" label="검체 수" value={n || null} unit="개" disabled={false} on={(v) => setN(v ?? 0)} />
+        <input type="range" min={1} max={max} value={Math.min(max, Math.max(1, n))} aria-label="검체 수 바꿔 보기" onChange={(e) => setN(Number(e.target.value))} />
+        {priced.length > 1 && <label className="fld"><span className="fld__lab">항목</span><select className="sel" value={item?.id} onChange={(e) => setId(e.target.value)}>{priced.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>}
+      </div>
+      {p && (
+        <dl className="ss__calcout tnum" aria-live="polite">
+          <div><dt>플레이트</dt><dd>{won(p.plates)}장</dd></div>
+          <div><dt>남는 자리</dt><dd>{won(p.spare)}개</dd></div>
+          <div><dt>{item ? item.label : "금액"}</dt><dd>{sum == null ? "단가 미입력" : `${won(sum)}원`}</dd></div>
+          {sum != null && <div><dt>검체당</dt><dd>{won(Math.round(sum / n))}원</dd></div>}
+          <div><dt>{won(p.upto + 1)}개부터</dt><dd>{won(p.plates + 1)}장{sum != null && item ? `, ${won(sum + c.s.price[item.id])}원` : ""}</dd></div>
+        </dl>
+      )}
+    </section>
   );
 }
 function Qc({ c }: { c: Ctx }) {

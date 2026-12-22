@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANALYSES, ANALYSIS_KEYS, anaFor, anaLines, anaOpen, anaRows, anaSlots, anaTotal, baseQty, cleanAnaSheet, cleanAnaUse, emptySheet, firstPick, organCount, type AnaSheet, type AnaUse } from "@/lib/analysis";
+import { ANALYSES, ANALYSIS_KEYS, ANA_HEAD, anaFor, anaLines, anaOpen, anaRows, anaSlots, anaTotal, anaXlsRows, baseQty, cleanAnaSheet, cleanAnaUse, emptySheet, firstPick, newPrices, organCount, plateOf, readAnaXls, type AnaSheet, type AnaUse } from "@/lib/analysis";
 import { catalogItems, itemKey, newVariant } from "@/lib/catalog";
 import { kindRows, testFromCatalog, testLines } from "@/lib/quote-doc";
 import { withAnalysis } from "@/lib/quote-checks";
@@ -100,4 +100,54 @@ describe("요청 글에서 고르는 처음 값", () => {
   it("유전자 수를 읽는다", () => {
     expect(firstPick("유전자·분자 분석", sheet("유전자·분자 분석"), "염증 유전자 qPCR 3개").m).toBe(3);
   });
+});
+
+describe("견적서에서 넣은 단가를 시험 표준에도 저장", () => {
+  const k = "임상병리";
+  it("표준에 비어 있는 단가만 고른다. 있는 단가·무료·표준에 없는 항목은 뺀다", () => {
+    const std = { ...emptySheet(k), price: { "혈액학적검사|RBC": 1000 }, free: ["report|raw data"] };
+    const used = { ...std, own: { 혈액학적검사: ["새 항목"] }, price: { "혈액학적검사|RBC": 1200, "혈액학적검사|HGB": 900, "report|raw data": 5, "혈액학적검사|새 항목": 7 } };
+    expect(newPrices(k, std, used)).toEqual({ "혈액학적검사|HGB": 900 });
+  });
+  it("계산 단위가 그 사이 바뀐 줄은 넣지 않는다", () => {
+    const e = emptySheet("단백질·면역 분석");
+    const used = { ...e, basis: { ...e.basis, "계산 기준": "플레이트(런)당" }, price: { "방법|ELISA": 500000, "report|정식 보고서": 100 } };
+    expect(newPrices("단백질·면역 분석", e, used)).toEqual({ "report|정식 보고서": 100 });
+  });
+});
+
+describe("플레이트", () => {
+  it("장 수는 올림, 남는 자리와 다음 장이 되는 검체 수", () => {
+    expect(plateOf(40, 40)).toEqual({ plates: 1, spare: 0, upto: 40 });
+    expect(plateOf(41, 40)).toEqual({ plates: 2, spare: 39, upto: 80 });
+    expect(plateOf(0, 40)).toBeNull();
+    expect(plateOf(10, null)).toBeNull();
+  });
+  it("약물·대사체 정량도 런당으로 낼 수 있다. ISR 은 재분석 검체 수로 따로 올림", () => {
+    const u = use("약물·대사체 정량", { cap: 40, basis: { "계산 기준": "플레이트(런)당" } }, []);
+    expect([baseQty(u, "run|샘플 분석", 96), baseQty(u, "run|ISR 재분석", 96), baseQty(u, "run|PK 파라미터 계산", 96)]).toEqual([3, 1, 1]);
+    expect(baseQty(use("약물·대사체 정량", { cap: 40 }, []), "run|샘플 분석", 96)).toBe(96);
+  });
+});
+
+describe("개별 분석 엑셀", () => {
+  const cells = (k: string, s: AnaSheet) => [ANA_HEAD, ...anaXlsRows(k, s).map((r) => [r.group, r.label, r.unit, r.value ?? "", r.free ? "무료" : ""])];
+  it("내려받은 양식을 그대로 올리면 15개 모두 바뀐 것이 없다", () => {
+    for (const k of ANALYSIS_KEYS) {
+      const e = emptySheet(k), id = anaSlots(k, e)[0].id, s = { ...e, price: { [id]: 1234 }, free: ["report|raw data"] };
+      const got = readAnaXls(k, s, cells(k, s));
+      expect(got.lines.filter((l) => l.status !== "same"), k).toEqual([]);
+      expect(got.sheet, k).toEqual(s);
+    }
+  });
+  it("새 값·바뀜·새 항목·오류를 가르고 빈 칸은 그대로 둔다", () => {
+    const k = "단백질·면역 분석", s = { ...emptySheet(k), price: { "방법|ELISA": 1000, "방법|Multiplex": 5 } };
+    const { sheet, lines } = readAnaXls(k, s, [ANA_HEAD, ["방법", "ELISA", "", "2,000", ""], ["방법", "Multiplex", "", "", ""], ["방법", "MSD", "", 3000, ""], ["계산 기준", "계산 기준", "", "플레이트(런)당", ""], ["계산 기준", "한 플레이트(런) 검체 수", "", 40, ""], ["보고서", "raw data", "", "", "O"], ["없는 구분", "x", "", 1, ""], ["방법", "Western blot", "", "약 3만", ""]]);
+    expect(lines.map((l) => l.status)).toEqual(["changed", "new", "changed", "new", "new", "error", "error"]);
+    expect(sheet.price).toEqual({ "방법|ELISA": 2000, "방법|Multiplex": 5, "방법|MSD": 3000 });
+    expect(sheet.own.방법).toEqual(["MSD"]);
+    expect([sheet.basis["계산 기준"], sheet.cap, sheet.free]).toEqual(["플레이트(런)당", 40, ["report|raw data"]]);
+    expect(cleanAnaSheet(k, sheet)).toEqual(sheet);
+  });
+  it("머리줄이 다르면 읽지 않는다", () => { expect(readAnaXls("임상병리", emptySheet("임상병리"), [["a", "b"]]).lines[0].status).toBe("error"); });
 });
