@@ -4,17 +4,18 @@ import { PRICE_LINE } from "@/lib/quote-checks";
 import { useState } from "react";
 import { Minus, Plus, X } from "@phosphor-icons/react";
 import {
-  COST_KEYS, COST_LABEL, PD_ROLE, PK_MATRIX, PK_PARAMS, PK_TIMES, PK_TYPES, emptyOther, emptyPk, kindStdPrice, newPdGroup, newPkGroup, pdParts, pkSamples,
+  COST_KEYS, COST_LABEL, PD_ROLE, PK_MATRIX, PK_PARAMS, PK_TIMES, PK_TYPES, emptyOther, emptyPk, kindStdPrice, newPdGroup, newPkGroup, pdParts, pkAnimals, pkSamples, pkSampleText,
   type CostKey, type Kind, type KindDesign, type Lane, type OtherDesign, type PdDesign, type PdRole, type PkDesign,
 } from "@/lib/kind-design";
 import { anaOpen } from "@/lib/analysis";
 import type { DocTest } from "@/lib/quote-doc";
+import { PkCollectFields } from "@/components/cro/catalog/KindDesignEdit";
 import { AnaPickQ } from "./AnaPick";
 
 /**
  * 견적서 질문 화면의 갈래별 질문 (2026-11-07 시안 2판).
  * 효력: 군 구성 · 일정 · 비용 다섯 칸 / 약동학: 채혈 · 분석 / 개별 분석: 검체 / 모든 갈래: 의뢰자에게 남길 말.
- * 노란 칸은 기관 표준(시험 목록)과 달라진 곳. 의뢰자 원안은 위에 따로 보여 준다.
+ * 표시한 칸은 기관 표준(시험 표준)과 달라진 곳. 의뢰자 원안은 위에 따로 보여 준다.
  */
 
 const n = (v: number) => v.toLocaleString("ko-KR");
@@ -76,8 +77,8 @@ export function KindTab({ tab, t, readOnly, set }: { tab: KTab; t: DocTest; read
     if (tab === "pd-plan") return <PdPlanQ pd={t.kd.pd} std={t.std.kd?.pd} readOnly={readOnly} setPd={setPd} set={set} />;
     return <PdCostQ pd={t.kd.pd} std={t.std.kd?.pd} readOnly={readOnly} setPd={setPd} uid={t.uid} />;
   }
-  if (tab === "pk-groups") return <PkSampleQ part="groups" pk={t.kd?.pk ?? emptyPk()} std={t.std.kd?.pk} times0={t.orig?.times} readOnly={readOnly} setPk={setPk} />;
-  if (tab === "pk-sample") return <PkSampleQ part="times" pk={t.kd?.pk ?? emptyPk()} std={t.std.kd?.pk} times0={t.orig?.times} readOnly={readOnly} setPk={setPk} />;
+  if (tab === "pk-groups") return <PkSampleQ part="groups" uid={t.uid} pk={t.kd?.pk ?? emptyPk()} std={t.std.kd?.pk} times0={t.orig?.times} readOnly={readOnly} setPk={setPk} />;
+  if (tab === "pk-sample") return <PkSampleQ part="times" uid={t.uid} pk={t.kd?.pk ?? emptyPk()} std={t.std.kd?.pk} times0={t.orig?.times} readOnly={readOnly} setPk={setPk} />;
   if (tab === "pk-assay") return <PkAssayQ pk={t.kd?.pk ?? emptyPk()} readOnly={readOnly} setPk={setPk} uid={t.uid} />;
   if (tab === "other") return <OtherQ o={t.kd?.other ?? emptyOther()} samples0={t.orig?.samples} readOnly={readOnly} setOt={setOt} uid={t.uid} />;
   return null;
@@ -170,7 +171,6 @@ function PdPlanQ({ pd, std, readOnly, setPd, set }: { pd: PdDesign; std?: PdDesi
           <input className="inp" aria-label="평가 지표 추가" placeholder="예: 대장 길이" value={ep} disabled={readOnly} onChange={(e) => setEp(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && ep.trim()) { e.preventDefault(); setPd((x) => ({ ...x, endpoints: [...new Set([...x.endpoints, ep.trim().slice(0, 80)])] })); setEp(""); } }} />
           <button type="button" className="b2" disabled={readOnly || !ep.trim()} onClick={() => { setPd((x) => ({ ...x, endpoints: [...new Set([...x.endpoints, ep.trim().slice(0, 80)])] })); setEp(""); }}>넣기</button>
         </div>
-        <span className="qf__help">금액이 드는 선택 지표는 시험 표준의 &quot;따로 받는 항목&quot;으에서 추가해요.</span>
       </div>
     </>
   );
@@ -202,7 +202,7 @@ function PdCostQ({ pd, std, readOnly, setPd, uid }: { pd: PdDesign; std?: PdDesi
 
 /* ── 약동학 ── */
 
-function PkSampleQ({ part, pk, std, times0, readOnly, setPk }: { part: "groups" | "times"; pk: PkDesign; std?: PkDesign; times0?: number; readOnly: boolean; setPk: (f: (p: PkDesign) => PkDesign) => void }) {
+function PkSampleQ({ part, uid, pk, std, times0, readOnly, setPk }: { part: "groups" | "times"; uid: string; pk: PkDesign; std?: PkDesign; times0?: number; readOnly: boolean; setPk: (f: (p: PkDesign) => PkDesign) => void }) {
   const [own, setOwn] = useState("");
   const stdById = new Map((std?.groups ?? []).map((g) => [g.id, g]));
   const setG = (id: string, p: Partial<PkDesign["groups"][number]>) => setPk((x) => ({ ...x, groups: x.groups.map((g) => (g.id === id ? { ...g, ...p } : g)) }));
@@ -238,6 +238,7 @@ function PkSampleQ({ part, pk, std, times0, readOnly, setPk }: { part: "groups" 
   );
   return (
     <>
+      <PkCollectFields pk={pk} set={(p) => setPk(() => p)} k={uid} disabled={readOnly} />
       <div className="qf__q">
         <span className="qf__lab">채혈 시점 {times0 ? <span className="qf__opt">원안 {times0}시점</span> : null}</span>
         <div className="chips">{times.map((x) => <button key={x} type="button" className="chip" aria-pressed={pk.times.includes(x)} disabled={readOnly} onClick={() => setPk((p) => ({ ...p, times: toggle(p.times, x) }))}>{x}</button>)}</div>
@@ -245,7 +246,7 @@ function PkSampleQ({ part, pk, std, times0, readOnly, setPk }: { part: "groups" 
           <input className="inp" aria-label="채혈 시점 추가" placeholder="예: 72시간" value={own} disabled={readOnly} onChange={(e) => setOwn(e.target.value)} />
           <button type="button" className="b2" disabled={readOnly || !own.trim()} onClick={() => { setPk((p) => ({ ...p, times: [...new Set([...p.times, own.trim().slice(0, 20)])] })); setOwn(""); }}>넣기</button>
         </div>
-        <p className="qf__calc tnum">{pk.groups.reduce((a, g) => a + g.n, 0)}마리 × {pk.times.length}시점{pk.matrix.length > 1 ? ` × 검체 ${pk.matrix.length}종` : ""} = <mark>{N}검체</mark>{pk.perSample != null ? ` × ${n(pk.perSample)}원 = ${n(N * pk.perSample)}원` : ""}</p>
+        <p className="qf__calc tnum">동물 {pkAnimals(pk)}마리, {N ? <mark>{pkSampleText(pk)}</mark> : "검체 0개"}{N > 0 && pk.perSample != null ? ` × ${n(pk.perSample)}원 = ${n(N * pk.perSample)}원` : ""}</p>
       </div>
     </>
   );
@@ -277,7 +278,7 @@ function PkAssayQ({ pk, readOnly, setPk, uid }: { pk: PkDesign; readOnly: boolea
 
 /* ── 개별 분석 ── */
 
-function OtherQ({ o, samples0, readOnly, setOt, uid }: { o: OtherDesign; samples0?: number; readOnly: boolean; setOt: (f: (p: OtherDesign) => OtherDesign) => void; uid: string }) {
+export function OtherQ({ o, samples0, readOnly, setOt, uid }: { o: OtherDesign; samples0?: number; readOnly: boolean; setOt: (f: (p: OtherDesign) => OtherDesign) => void; uid: string }) {
   return (
     <>
       <div className="qf__q">

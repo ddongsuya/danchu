@@ -13,7 +13,7 @@ import { RfqField } from "@/components/RfqField";
 import { Chevron } from "@/components/Chevron";
 import { EXTRA_FIELDS, INCLUDE_KEYS, OPTION_SUGGEST, PER_SAMPLE_CATS, ROUTES, SPECIES, isNewId, methodOptions, newVariant, type CatalogItem, type CatalogRow, type CondPrice } from "@/lib/catalog";
 import { PRESETS, presetItems, standardDesign } from "@/lib/presets";
-import { defaultRates, standardGroups, uid, type Rate } from "@/lib/quote-doc";
+import { defaultRates, kindOfRow, pkRates, standardGroups, uid, type Rate } from "@/lib/quote-doc";
 import type { Cat, Values } from "@/lib/rfq-schema";
 import { won, ymd } from "@/lib/format";
 import { kindOfCategory, type Kind } from "@/lib/kind-design";
@@ -583,7 +583,7 @@ function Drawer({ row, rates, readOnly, onClose, onSave, onRemove }: {
   const set = (p: Partial<CatalogRow>) => { setD((s) => ({ ...s, ...p })); setDirty(true); };
   const perSample = d.unit === "per_sample";
 
-  const kind = kindOfCategory(d.category);
+  const kind = kindOfRow(d);
   const byKind = kind !== "tox";
   /** 효력은 저장된 줄이면 모델 표준 화면에서 설계·표준가를 고친다 (0047) */
   const modelPage = kind === "pd" && !isNewId(d.id);
@@ -591,7 +591,7 @@ function Drawer({ row, rates, readOnly, onClose, onSave, onRemove }: {
   const toxPage = kind === "tox" && !isNewId(d.id);
   // 효력·약동학·개별 분석은 군·동물 수 금액을 설계 칸(군당·마리당·검체당)에서 받는다. 여기는 한 번 더하는 항목만
   const hasGroups = !byKind && standardGroups(d).length > 0;
-  const list = (rs ?? defaultRates(hasGroups)).filter((r) => !byKind || r.kind === "flat" || r.kind === "qty");
+  const list = kind === "pk" ? pkRates(rs ?? []) : (rs ?? defaultRates(hasGroups)).filter((r) => !byKind || r.kind === "flat" || r.kind === "qty");
   const setRate = (id: string, p: Partial<Rate>) => { setRs(list.map((r) => (r.id === id ? { ...r, ...p } : r))); setDirty(true); };
   // 효력·약동학·개별 분석은 갈래 설계가 추가 조건(유발·비용 칸)을 대신한다
   const extras = byKind ? [] : EXTRA_FIELDS[d.category as Cat] ?? [];
@@ -721,10 +721,10 @@ function Drawer({ row, rates, readOnly, onClose, onSave, onRemove }: {
               효력·약동학·개별 분석은 설계 칸이 금액을 받으므로 저장된 추가 항목이 있을 때만 */}
           {(!byKind || list.length > 0) && (
             <section className="td__blk">
-              <h3>추가 비용 단가 <span>선택</span></h3>
-              <p className="td__mut">의뢰자 조건이 설계와 다르면 견적서 금액을 이 단가로 맞춰요. 차감을 비우면 추가와 같은 금액을 빼고, 0을 적으면 빼지 않아요.</p>
+              <h3>추가·차감 단가</h3>
+              
               <div className="td__rates">
-                {list.length > 0 && <><span aria-hidden="true" /><span className="td__rh" aria-hidden="true">1{list[0]?.unit ?? "마리"}당 추가</span><span className="td__rh" aria-hidden="true">차감</span></>}
+                {list.length > 0 && <><span aria-hidden="true" /><span className="td__rh" aria-hidden="true">추가</span><span className="td__rh" aria-hidden="true">차감</span></>}
                 {list.map((r) => (
                   <RateRow key={r.id} r={r} species={d.species} onChange={(p) => setRate(r.id, p)} />
                 ))}
@@ -766,11 +766,11 @@ function Drawer({ row, rates, readOnly, onClose, onSave, onRemove }: {
 }
 
 /** 규칙 종류 이름 (시안 c-test-rates 종류 칸) */
-const RATE_KIND_LABEL: Record<Rate["kind"], string> = { animal: "동물 수", recovery: "회복군", group: "투여군", qty: "수량", flat: "평가항목" };
+const RATE_KIND_LABEL: Record<Rate["kind"], string> = { animal: "동물 수", recovery: "회복군", group: "투여군", draw: "채혈", qty: "수량", flat: "평가항목" };
 
 export function RateRow({ r, species, onChange, addHint, spHints, end, wide = false }: { r: Rate; species: string[]; onChange: (p: Partial<Rate>) => void; /** 종류 · 단위 · 견적서 표시명 칸도 보인다 (표준 시험 추가·차감 단가 표) */ wide?: boolean; /** 빈 추가 단가 칸에 보일 값 (예: 단가표 단가) */ addHint?: string; /** 동물종 줄의 빈 추가 단가 칸에 보일 값 */ spHints?: Record<string, string>; /** 넷째 칸 (표준 시험 추가·차감 단가의 삭제). 주면 동물종 줄에도 빈 칸을 둔다 */ end?: React.ReactNode }) {
-  const auto = r.kind === "animal" || r.kind === "recovery" || r.kind === "group";
-  const name = r.kind === "animal" ? "본시험 동물" : r.kind === "recovery" ? "회복군 동물" : r.kind === "group" ? "투여군" : r.label;
+  const auto = r.kind === "animal" || r.kind === "recovery" || r.kind === "group" || r.kind === "draw";
+  const name = r.kind === "draw" ? "채혈" : r.kind === "animal" ? "본시험 동물" : r.kind === "recovery" ? "회복군 동물" : r.kind === "group" ? "투여군" : r.label;
   const others = auto ? species.slice(1) : [];
   const setSp = (sp: string, key: "add" | "deduct", raw: string) => {
     const v = digits(raw, 12);
@@ -816,7 +816,7 @@ function Wizard({ row, index, total, rates, readOnly, onSave, onNext, onClose }:
   const set = (p: Partial<CatalogRow>) => setD((s) => ({ ...s, ...p }));
   const perSample = d.unit === "per_sample";
   const k = d.id;
-  const kind = kindOfCategory(d.category);
+  const kind = kindOfRow(d);
   const steps = ["조건", "설계", "금액"];
 
   const finish = async () => {

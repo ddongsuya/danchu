@@ -158,3 +158,19 @@
   .ba__list { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .pb__li { transition: background-color 160ms ease; } .pb__li:active { transform: none; } }
+
+/* 네 갈래 단가표 (2026-12-23) */
+.pt4 { margin-bottom: 24px; }
+.pt4 a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px; border-radius: var(--r-md); font-size: 14px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.pt4 a[aria-current="page"] { background: var(--wh); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(27, 27, 25, 0.1); }
+.pt4 a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.rv__two { grid-template-columns: 280px minmax(0, 1fr); gap: 32px; }
+.rv__list { max-height: calc(100dvh - 240px); overflow-y: auto; }
+.rv__list .pb__li { width: 100%; text-align: left; }
+.rv__cat { padding: 12px 12px 4px; }
+.rv__std { margin-left: auto; }
+.rv__cond { margin: 0 0 20px; padding: 0; list-style: none; font-size: 13.5px; color: var(--muted); }
+.rv__cond li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--track); }
+.rv__cond b { font-weight: 500; color: var(--ink); white-space: nowrap; }
+.rv__add { display: flex; gap: 8px; margin: 16px 0; }
+@media (max-width: 899px) { .rv__two { grid-template-columns: minmax(0, 1fr); } .rv__list { max-height: none; } .pt4 { display: flex; } .pt4 a { flex: 1; justify-content: center; padding: 0 6px; } }

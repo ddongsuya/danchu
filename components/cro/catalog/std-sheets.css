@@ -82,3 +82,6 @@
 .ss__calcout { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 16px 0 0; }
 .ss__calcout dt { font-size: 12px; color: var(--muted); }
 .ss__calcout dd { margin: 2px 0 0; font-size: 16px; font-weight: 600; }
+
+/* 기관 표준 구성 (2026-12-23) */
+.ss__std { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--track); }

@@ -243,7 +243,7 @@ export function ToxStandard({ row: initial, siblings, linked = [], rates, book, 
                 <p className="ms__mut">차감을 비우면 추가와 같은 금액을 빼고, 0을 적으면 빼지 않아요.</p>
                 {bookUsed && (
                   <p className="tx__book">
-                    비워 둔 동물 단가는 <Link href="/cro/prices">단가표</Link> 금액으로 계산해요. {fromBook.map((x) => `${x.sp} ${won(x.price)}원`).join(", ")}
+                    비워 둔 동물 단가는 <Link href="/cro/prices?k=pd">단가표</Link> 금액으로 계산해요. {fromBook.map((x) => `${x.sp} ${won(x.price)}원`).join(", ")}
                   </p>
                 )}
               </div>
@@ -262,7 +262,7 @@ export function ToxStandard({ row: initial, siblings, linked = [], rates, book, 
               <div><dt>효력시험 견적</dt><dd>켬</dd></div>
               <div><dt>독성 동물 수·평가항목</dt><dd>{book?.applyTox ? "켬" : "꺼짐"}</dd></div>
             </dl>
-            <p className="ms__mut">기관이 켜는 설정이고 기본은 꺼짐이에요. <Link href="/cro/prices">단가표</Link></p>
+            <p className="ms__mut">기관이 켜는 설정이고 기본은 꺼짐이에요. <Link href="/cro/prices?k=pd">단가표</Link></p>
           </section>
 
           {extras.length > 0 && (

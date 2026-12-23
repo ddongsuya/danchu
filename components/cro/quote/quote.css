@@ -8,9 +8,9 @@
 
 /* ── 문서 페이지 ── */
 /* 종이 팔레트: 문서와 편집 화면의 문서 쪽이 같이 쓴다 (화면 테마를 따르지 않는다) */
-.qd, .qed, .qrate, .qsty, .qnew, .qlist, .qprint {
+.qd, .qed, .qrate, .qsty, .qnew, .qlist, .qprint, .qc__draw {
   --d-ink: #1b1b19; --d-body: #33332f; --d-mut: #61615c; --d-faint: #8a8a83; --d-line: #d9d9d3; --d-line2: #e6e6e0;
-  --d-paper: #fdfdfb; --d-mark: #edef5c; --d-mark-edge: #c9cb3d; --d-mark-soft: #f5f6b4; --d-sheet: #f4f4f0; --d-dash: #a3a39c;
+  --d-paper: #fdfdfb; --d-mark: #dfe0d9; --d-mark-edge: #a3a39c; --d-mark-soft: #ebece5; --d-sheet: #f4f4f0; --d-dash: #a3a39c;
   --d-field: #fbfbf8; --d-hover: #e9e9e4;
 }
 .qd {
@@ -945,7 +945,7 @@
 .qp__t .qp__tot th, .qp__t .qp__tot td { font-weight: 700; color: var(--d-ink); border-bottom: 1px solid var(--d-ink); }
 .qp__t .qp__mid { vertical-align: middle; }
 .qp__mut { color: var(--d-mut); }
-.qp__hl { background: var(--d-mark-soft); color: var(--d-ink); padding: 0 2px; }
+.qp__hl { background: var(--d-mark-soft); color: var(--d-ink); font-weight: 700; padding: 0 3px; }
 .qp__grand { display: flex; justify-content: space-between; align-items: flex-start; padding: 8px 0 12px; border-bottom: 1px solid var(--d-ink); }
 .qp__grand b { color: var(--d-ink); }
 .qp__grand > span { display: flex; flex-direction: column; align-items: flex-end; color: var(--d-ink); }
@@ -1223,3 +1223,34 @@
 .qbp__look .qbp__lookq { color: inherit; opacity: .85; }
 .qbp__lookn { font-size: 13px; font-weight: 600; line-height: 1.5; }
 .qbp__lookq { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+/* ── 네 갈래 공통 견적서 (2026-12-23, KindPages): 표지의 시험 표, 시험별 금액 묶음, 채혈 일정 ── */
+.qd.qp .qp__cover--list { margin-top: 96px; }
+.qp__ctests { margin-top: 44px; }
+.qp__ctests tr[data-sub="1"] th { padding-left: 14px; font-weight: 400; color: var(--d-mut); }
+.qp__tb { break-inside: avoid; }
+.qp__t .qp__tt th, .qp__t .qp__tt td { font-weight: 600; color: var(--d-ink); padding-top: 12px; }
+.qp__t .qp__tt td:nth-child(2) { font-weight: 400; color: var(--d-mut); }
+.qp__tb .qp__sub td { padding: 4px 8px 4px 0; border-bottom: 0; }
+.qp__tb .qp__sub td:last-child { padding-right: 0; }
+.qp__tb .qp__tt th, .qp__tb .qp__tt td { border-bottom: 0; padding-bottom: 4px; }
+.qp__tb tr:last-child > * { border-bottom: 1px solid var(--d-line2); padding-bottom: 10px; }
+.qp__t thead th.r, .qp__t td.r + td.r, .qp__t th.r + th.r { padding-left: 8px; }
+.qp__t th[rowspan] { border-bottom: 1px solid var(--d-line2); }
+.qp__sign { margin-top: auto; padding-top: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.qp__sign span { padding: 10px 0 40px; border-top: 1px solid var(--d-ink); font-size: 11px; color: var(--d-mut); }
+.qp__pk { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px; }
+.qp__pk th { font-weight: 400; color: var(--d-mut); padding: 6px 2px; text-align: center; border-bottom: 1px solid var(--d-ink); white-space: nowrap; }
+.qp__pk th:first-child { width: 128px; text-align: left; }
+.qp__pk tbody th { color: var(--d-ink); border-bottom: 1px solid var(--d-line2); overflow: hidden; text-overflow: ellipsis; }
+.qp__pk td { text-align: center; border-bottom: 1px solid var(--d-line2); }
+.qp__pk i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--d-ink); vertical-align: middle; }
+.qp__pk i[data-k="end"] { border-radius: 0; }
+.qp__scells[data-dense="1"] { gap: 0; }
+@media (max-width: 599px) {
+  .qp__sec { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .qp__cover--list, .qp__sb { overflow-x: auto; }
+}
+.qp__t td.r { white-space: nowrap; }
+.qp__tt small { display: block; font-size: 11px; line-height: 1.5; }
+.qp__t .qp__tt th { width: 34%; }

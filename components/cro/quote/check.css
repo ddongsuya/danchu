@@ -91,3 +91,40 @@
 .qc__ana h3 { font-size: 15px; font-weight: 600; }
 .dq__bundle { max-width: 420px; margin-bottom: 16px; }
 .qc__ana > .b2 { margin-top: 14px; }
+
+/* 직접 만들기: 갈래와 갈래별 설계 (2026-12-23) */
+.dq__kinds { margin-bottom: 16px; }
+.dq__pick { margin: 0; padding: 0; border: 0; min-width: 0; }
+.dq__pick legend { padding: 0; margin-bottom: 8px; }
+.qc__sum .dq__picked { margin: 0; max-height: 260px; overflow-y: auto; }
+.qc__sum .dq__two { gap: 10px; }
+.qc__sum .numin { width: 100%; }
+
+/* 확인할 곳: 효력·PK 설계와 추가·차감 단가 (2026-12-23) */
+.qc__kind { display: grid; gap: 14px; padding: 16px 0; }
+.qc__kind + .qc__kind { border-top: 1px solid var(--track); }
+.qc__kindh { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--ink); }
+.qc__kindh > div { flex: 1; min-width: 0; }
+.qc__kindh b { font-size: 15px; font-weight: 600; }
+.qc__kindh small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.qc__draw { overflow-x: auto; padding: 12px; border: 1px solid var(--track); border-radius: var(--r-md); }
+.qc__draw > * { min-width: 460px; }
+.qc__groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 24px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--ink); }
+.qc__groups li, .qc__cost > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--track); }
+.qc__cost { margin: 0; font-size: 13.5px; }
+.qc__cost dt { color: var(--muted); }
+.qc__cost dd { margin: 0; color: var(--ink); }
+.qc__lump { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); }
+.qc__lump .qc__won { width: 180px; }
+.qc__form { display: grid; gap: 18px; }
+.qc__rate { display: grid; grid-template-columns: minmax(0, 1fr) 210px 120px 130px; gap: 12px; align-items: center; padding: 12px; border-top: 1px solid var(--track); font-size: 14px; }
+.qc__rate[data-open] { background: var(--sf); }
+.qc__amt { text-align: right; color: var(--ink); white-space: nowrap; }
+.qc__unit { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.qc__unit .qc__won { flex: 1; }
+@media (max-width: 720px) {
+  .qc__kindh { flex-wrap: wrap; }
+  .qc__kindh > div { flex-basis: 100%; }
+  .qc__rate { grid-template-columns: minmax(0, 1fr) auto; }
+  .qc__rate .qc__name, .qc__rate .qc__keep { grid-column: 1 / -1; }
+}

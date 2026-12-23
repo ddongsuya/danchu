@@ -12,14 +12,14 @@ import {
   type DocData, type DocHit, type RequestPrice, type DocTest, type DocHead, type QuoteStyle, isLayout, type Rate, type Supplier,
 } from "./quote-doc";
 import type { QuoteLineDef } from "./quote-items";
-import { cleanKd, COST_KEYS, emptyOther, firstInt, kindOfCategory, newPdGroup, parseCount, parseGroups, parseTimeList, parseTimes, pkGroupsFromRequest, PK_MATRIX, PK_TYPES, type Kind, type Orig } from "./kind-design";
+import { cleanKd, COST_KEYS, emptyOther, firstInt, kindOfCategory, fitPdGroups, parseCount, parseGroups, parseTimeList, parseTimes, pkGroupsFromRequest, PK_MATRIX, PK_TYPES, type Kind, type Orig } from "./kind-design";
 import type { Values } from "./rfq-schema";
 import { loadPriceBook } from "./price-book-db";
 import { toxBookRates } from "./tox-price";
 import { snapFor } from "./pd-quote";
 import { featureError } from "./plan-usage";
 import { attachLines } from "./companions";
-import { directTest, followGlp, openChecks, withAnalysis, withTodos, type Common } from "./quote-checks";
+import { directDesign, followGlp, openChecks, withAnalysis, withTodos, type Common, type DirectDesign } from "./quote-checks";
 import { loadAnalyses, loadBundles } from "./std-sheets-db";
 import { BUNDLES, bundleTests, inBundle } from "./bundles";
 import { mergeRound2 } from "./quote-round2";
@@ -285,15 +285,16 @@ function emptyData(style: QuoteStyle): DocData {
 }
 
 /** 카탈로그 조합으로 새 견적서 */
-export async function createDocFromCatalog(orgId: string, orgName: string, userId: string | null, a: { catalogIds: string[]; manual: string[]; kind: Kind; client: string; substance: string; memo: string; common: Common; bundle?: string }): Promise<{ id?: string; error?: string }> {
+export async function createDocFromCatalog(orgId: string, orgName: string, userId: string | null, a: { catalogIds: string[]; manual: string[]; kind: Kind; client: string; substance: string; memo: string; common: Common; design?: DirectDesign; bundle?: string }): Promise<{ id?: string; error?: string }> {
   const [rows, rates, style] = await loadBase(orgId, orgName);
+  const sheets = await loadAnalyses(orgId);
   const byId = new Map(rows.map((r) => [r.id, r]));
   const data = emptyData(style);
   // "id@동물종": 묶음에서 동물종이 정해진 시험
   for (const x of a.catalogIds.slice(0, 40)) {
     const [id, species] = x.split("@");
     const c = byId.get(id);
-    if (c) data.tests.push(directTest(c, rates.get(c.item_key) ?? [], species ? { ...a.common, species } : a.common));
+    if (c) data.tests.push(directDesign(c, rates.get(c.item_key) ?? [], species ? { ...a.common, species } : a.common, a.design ?? {}, sheets));
   }
   for (const name of a.manual) data.tests.push(blankTest(name, a.kind));
   await attachPrices(orgId, data);
@@ -534,13 +535,7 @@ function withRequest(t: DocTest, payload: Values): DocTest {
     const groupsText = get("groups");
     const { groups, perGroup } = parseGroups(groupsText);
     const pd = structuredClone(t.kd.pd);
-    if (perGroup) pd.groups = pd.groups.map((g) => ({ ...g, n: perGroup }));
-    if (groups && groups > pd.groups.length) {
-      for (let i = pd.groups.length; i < groups; i++) pd.groups.push({ ...newPdGroup("test", perGroup ?? pd.groups[0]?.n ?? 0), treat: pd.groups.find((g) => g.role === "test")?.treat ?? "" });
-    } else if (groups && groups < pd.groups.length) {
-      // 줄일 때는 뒤쪽 시험물질군부터 뺀다
-      while (pd.groups.length > groups && pd.groups.some((g) => g.role === "test")) { const i = pd.groups.map((g) => g.role).lastIndexOf("test"); pd.groups.splice(i, 1); }
-    }
+    pd.groups = fitPdGroups(pd.groups, groups, perGroup);
     const ends = get("endpoints").split(/[,·\n]/).map((x) => x.trim()).filter(Boolean);
     for (const e of ends) if (!pd.endpoints.includes(e)) pd.endpoints.push(e.slice(0, 80));
     // 0047 모델 표준: 의뢰자가 적은 평가 지표 중 표준에 없는 것을 평가항목 줄로 (시점·방법은 기관이 채운다)

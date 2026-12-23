@@ -100,7 +100,10 @@ export type AnaSheet = {
   pre: string[]; main: string[]; split: boolean;
   animal: string; organsOff: Record<string, string[]>;
   make: "organ" | "slide"; read: "organ" | "animal"; perSlide: number | null;
+  /** 기관 표준 구성 (2026-12-23): 보통 이 항목으로 이 검체 수를 견적한다. 견적서의 기준가가 된다 */
+  std?: AnaStd;
 };
+export type AnaStd = { on: string[]; n: number; m: number };
 
 export function emptySheet(key: string): AnaSheet {
   const sp = ANALYSES[key];
@@ -234,6 +237,21 @@ export function anaLines(u: AnaUse, n: number): AnaLine[] {
   });
 }
 export const anaTotal = (u: AnaUse, n: number): number => anaLines(u, n).reduce((a, l) => a + l.amount, 0);
+/** 이 견적서 사본의 기관 표준 구성. 정하지 않았으면 null */
+export function anaStd(u: AnaUse): { use: AnaUse; n: number } | null {
+  const s = u.sheet.std;
+  return s?.on.length ? { n: s.n, use: { ...u, pick: { on: s.on, m: s.m, runs: 1, female: null, organs: null, qty: {} } } } : null;
+}
+/** 표준 구성과 달라진 줄: 더한 항목, 뺀 항목, 수량이 다른 항목 */
+export function anaDiff(u: AnaUse, n: number, std: { use: AnaUse; n: number }): { label: string; was: string; now: string; amount: number }[] {
+  const a = new Map(anaLines(std.use, std.n).map((l) => [l.id, l])), b = new Map(anaLines(u, n).map((l) => [l.id, l]));
+  const qty = (l: AnaLine) => (l.unit === "1식" || l.unit === "1부" ? l.unit : `${l.qty.toLocaleString("ko-KR")}회`);
+  return anaSlots(u.key, u.sheet).flatMap((x) => {
+    const s = a.get(x.id), c = b.get(x.id);
+    if (!s && !c || s && c && s.qty === c.qty && s.amount === c.amount) return [];
+    return [{ label: x.label, was: s ? qty(s) : "미포함", now: c ? qty(c) : "제외", amount: (c?.amount ?? 0) - (s?.amount ?? 0) }];
+  });
+}
 const MEASURED = (id: string) => !/^(fixed|qc|report)\|/.test(id);
 /** 견적을 낼 수 없는 까닭이 있는가: 잰 항목이 없거나, 단가·수량이 빈 줄이 있다 */
 export function anaOpen(u: AnaUse, n: number): boolean {
@@ -371,6 +389,8 @@ export function firstPick(key: string, s: AnaSheet, text: string, focus?: string
     const asked = organList(s, s.animal, "M").filter((o) => (o === "간" ? /(^|[\s,·/])간([과와,·/\s]|$)/.test(text) : norm(o).length >= 2 && t.includes(norm(o)))).length;
     if (asked) pick.organs = asked;
   }
+  // 요청 글에 항목이 없으면 기관 표준 구성으로 시작한다
+  if (s.std && !on.length) return { ...pick, m: s.std.m, on: s.std.on.filter((id) => ids.has(id)) };
   const genes = sp.m === "유전자 수" ? /유전자[^\d.,]{0,12}(\d{1,4})\s*(?:개|종)/.exec(text) : null;
   if (genes) pick.m = Number(genes[1]);
   const priced = (id: string) => s.price[id] != null || s.free.includes(id);
@@ -414,6 +434,7 @@ export function cleanAnaSheet(key: string, v: unknown): AnaSheet {
     animal: HISTO_ANIMALS.includes(String(o.animal)) ? String(o.animal) : e.animal,
     organsOff: Object.fromEntries(Object.entries(obj(o.organsOff)).filter(([k]) => HISTO_ANIMALS.some((a) => k === `${a}|M` || k === `${a}|F`)).map(([k, x]) => [k, names(x, 80)])),
     make: o.make === "slide" ? "slide" : "organ", read: o.read === "animal" ? "animal" : "organ", perSlide: num(o.perSlide, 99) || null,
+    ...(ids(obj(o.std).on).length ? { std: { on: ids(obj(o.std).on), n: num(obj(o.std).n, 99999) || 1, m: num(obj(o.std).m, 9999) || 1 } } : {}),
   };
 }
 export function cleanAnaUse(v: unknown): AnaUse | undefined {

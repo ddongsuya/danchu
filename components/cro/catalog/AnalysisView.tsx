@@ -11,13 +11,13 @@ import {
   ANALYSES, ANALYSIS_KEYS, ANA_HEAD, HISTO_ANIMALS, QC_CYCLES, REPORTS, VAL_RUNS, anaSlots, anaXlsRows, areaItems, byPlate, emptySheet, firstPick, fixedOf, organCount, organList, plateOf, readAnaXls, stainsOf, valItems,
   type AnaPick, type AnaSheet, type AnaXlsLine, type Sex,
 } from "@/lib/analysis";
+import type { NowPrice } from "@/lib/analysis-now";
 import { AnaPickQ } from "@/components/cro/quote/AnaPick";
 import { workbook } from "@/lib/xlsx";
 import { readXlsx } from "@/lib/xlsx-read";
 import { useToast } from "@/components/ui/Toast";
 import { useLeaveGuard } from "@/components/cro/leave-guard";
 
-export type NowPrice = { key: string; line: string | null; item: string; price: number; perSample: boolean };
 const won = (v: number) => v.toLocaleString("ko-KR");
 const digits = (s: string, max = 11) => s.replace(/[^\d]/g, "").slice(0, max);
 const flip = (xs: string[], v: string) => (xs.includes(v) ? xs.filter((x) => x !== v) : [...xs, v]);
@@ -39,7 +39,7 @@ function stepOf(key: string, id: string): Step {
   return z === "val" || z === "pre" || z === "main" ? "valprice" : "items";
 }
 
-export function AnalysisView({ initial, now, readOnly = false }: { initial: Record<string, AnaSheet>; now: NowPrice[]; readOnly?: boolean }) {
+export function AnalysisView({ initial, now, inPrices = false, readOnly = false }: { /** 단가표의 개별 분석 탭에서 열었는가 */ inPrices?: boolean; initial: Record<string, AnaSheet>; now: NowPrice[]; readOnly?: boolean }) {
   // 시험 표준에 검체당 금액이 있는 조제물 항목은 그 금액으로 시작한다
   const start = (k: string): AnaSheet => {
     const s = initial[k] ?? emptySheet(k), price = { ...s.price };
@@ -53,7 +53,7 @@ export function AnalysisView({ initial, now, readOnly = false }: { initial: Reco
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [trial, setTrial] = useState<{ n: number; pick: AnaPick | null }>({ n: 0, pick: null });
+  const [trial, setTrial] = useState<{ n: number | null; pick: AnaPick | null }>({ n: null, pick: null });
   const toast = useToast();
   const isDirty = (k: string) => JSON.stringify(all[k]) !== JSON.stringify(base[k]);
   const dirty = isDirty(key);
@@ -62,7 +62,7 @@ export function AnalysisView({ initial, now, readOnly = false }: { initial: Reco
   const s = all[key], steps = stepsOf(key), at = steps.indexOf(step);
   const put = (p: Partial<AnaSheet>) => { setAll((x) => ({ ...x, [key]: { ...x[key], ...p } })); setErr(""); };
   const slots = useMemo(() => anaSlots(key, s), [key, s]);
-  const go = (k: string) => { setKey(k); setStep(stepsOf(k)[0]); setTrial({ n: 0, pick: null }); setOpen(true); setErr(""); };
+  const go = (k: string) => { setKey(k); setStep(stepsOf(k)[0]); setTrial({ n: null, pick: null }); setOpen(true); setErr(""); };
   const set1 = (id: string, v: string) => { const price = { ...s.price }; if (v) price[id] = Number(v); else delete price[id]; put({ price }); };
 
   /** 분석 하나 저장. 실패하면 오류 글을 돌려준다 */
@@ -143,7 +143,7 @@ export function AnalysisView({ initial, now, readOnly = false }: { initial: Reco
   return (
     <div className="pb ss" data-open={open ? "1" : undefined}>
       <header className="pb__head ss__head">
-        <div><Link className="ss__crumb" href="/cro/catalog">시험 표준</Link><h1>개별 분석</h1></div>
+        <div>{!inPrices && <Link className="ss__crumb" href="/cro/catalog">시험 표준</Link>}{inPrices ? <h2>개별 분석</h2> : <h1>개별 분석</h1>}</div>
         <span className="pb__xls">
           <button type="button" className="b2 bsm" onClick={download}>엑셀 양식 내려받기</button>
           <button type="button" className="b2 bsm" onClick={() => file.current?.click()} disabled={readOnly}>엑셀 올리기</button>
@@ -179,8 +179,18 @@ export function AnalysisView({ initial, now, readOnly = false }: { initial: Reco
                 {step === "qc" && <Qc c={ctx} />}
                 {step === "report" && <PriceRows c={ctx} zone="report" names={REPORTS} unit="1부" head="보고서" free />}
                 {step === "check" && (() => {
-                  const pick = trial.pick ?? firstPick(key, s, "");
-                  return <AnaPickQ use={{ key, use: true, sheet: s, pick }} n={trial.n} uid="trial" readOnly={false} onChange={(u, n) => { setTrial({ n, pick: u.pick }); if (!readOnly && u.sheet !== s) put(u.sheet); }} />;
+                  // 여기서 고른 항목과 검체 수를 기관 표준 구성으로 저장한다. 견적서는 이 구성의 금액에서 시작한다
+                  const pick = trial.pick ?? firstPick(key, s, ""), n = trial.n ?? s.std?.n ?? 0;
+                  const same = !!s.std && s.std.n === n && s.std.m === pick.m && [...s.std.on].sort().join() === [...pick.on].sort().join();
+                  return (
+                    <>
+                      <AnaPickQ use={{ key, use: true, sheet: s, pick }} n={n} uid="trial" readOnly={false} onChange={(u, v) => { setTrial({ n: v, pick: u.pick }); if (!readOnly && u.sheet !== s) put(u.sheet); }} />
+                      <div className="ss__std">
+                        <span className="pb__mut tnum">{s.std ? `기관 표준 구성: ${s.std.on.length}개 항목, 검체 ${won(s.std.n)}개` : "기관 표준 구성 없음"}</span>
+                        <button type="button" className="b2 bsm" disabled={readOnly || same || !pick.on.length || !n} onClick={() => put({ std: { on: pick.on, n, m: pick.m || 1 } })}>이 구성을 기관 표준으로</button>
+                      </div>
+                    </>
+                  );
                 })()}
               </div>
             </div>

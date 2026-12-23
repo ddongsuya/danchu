@@ -16,7 +16,7 @@ import {
 import { dropTest } from "@/lib/quote-checks";
 import type { CatalogRow } from "@/lib/catalog";
 import { KINDS } from "@/lib/study-kinds";
-import { Cover, DetailPage, DocPages, QuotePage, pageCount } from "./DocPages";
+import { Cover, DetailPage, DocPages, QuotePage, pageAt } from "./DocPages";
 import { PdReflect } from "./PdReflect";
 import type { PriceItem } from "@/lib/price-book";
 import { KindPriceQ, KindTab, OrigBox, Stepper, kdForCatalog, kindTabs, needsPrice, type KTab } from "./KindQ";
@@ -43,19 +43,21 @@ type Props = {
   rates: Record<string, Rate[]>;
   replyHref: string | null;
   start?: string;
+  /** ?test= 로 연 시험 (확인할 곳의 "설계 고치기") */
+  startTest?: string;
   readOnly?: boolean;
   /** 기관 단가표 (0047). 효력 모델 표준에 사용량 규칙이 있으면 바꾸기 단계가 요청 반영 화면이 된다 */
   book?: { items: PriceItem[]; marginPct: number } | null;
 };
 
-export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHref, start, readOnly = false, book = null }: Props) {
+export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHref, start, startTest, readOnly = false, book = null }: Props) {
   const router = useRouter();
   const [head, setHead] = useState<DocHead>(head0);
   const [data, setData] = useState<DocData>(initial);
   const first: StepId = ORDER.includes(start as StepId) ? (start as StepId) : head0.rfqNo ? "tests" : "client";
   const [step, setStep] = useState<StepId>(first);
   // ?step=detail 로 바로 열면 첫 시험을, 받은 요청에서 만든 견적서는 원안이 있는 효력·약동학·개별 분석 시험을 바꿀 시험으로 잡는다
-  const [changeIds, setChangeIds] = useState<string[]>(() => (first === "detail" && initial.tests[0] ? [initial.tests[0].uid] : initial.tests.filter((t) => t.orig && testKind(t) !== "tox").map((t) => t.uid)));
+  const [changeIds, setChangeIds] = useState<string[]>(() => (first === "detail" && initial.tests[0] ? [(initial.tests.find((t) => t.uid === startTest) ?? initial.tests[0]).uid] : initial.tests.filter((t) => t.orig && testKind(t) !== "tox").map((t) => t.uid)));
   const [at, setAt] = useState(0);
   const [saveToList, setSaveToList] = useState<Record<string, boolean>>({});
   const [saved, setSaved] = useState<"saved" | "saving" | "failed">("saved");
@@ -335,9 +337,9 @@ export function QuoteFill({ head: head0, initial, style, catalog, rates, replyHr
   const savedLabel = readOnly ? "읽기 전용" : saveStatus(saved, savedAt);
   const curIdx = cur ? data.tests.findIndex((t) => t.uid === cur.uid) : -1;
   const ds = docStyle(style, data);
-  const preview = step === "client" ? <Cover head={head} data={data} style={ds} i={1} total={pageCount(data)} />
-    : step === "detail" && cur && curIdx >= 0 && testKind(cur) !== "tox" ? <DetailPage head={head} t={cur} idx={curIdx} count={data.tests.length} style={ds} i={3 + curIdx} total={pageCount(data)} data={data} />
-    : <QuotePage head={head} data={data} style={ds} i={2} total={pageCount(data)} />;
+  const preview = step === "client" ? <Cover head={head} data={data} style={ds} {...pageAt(data, ds, "cover")} />
+    : step === "detail" && cur && curIdx >= 0 && testKind(cur) !== "tox" ? <DetailPage head={head} t={cur} idx={curIdx} count={data.tests.length} style={ds} {...pageAt(data, ds, `detail:${cur.uid}`)} data={data} />
+    : <QuotePage head={head} data={data} style={ds} {...pageAt(data, ds, "quote")} />;
 
   return (
     <div className="qf">
@@ -641,7 +643,7 @@ function TermsQ({ head, data, setH, setDoc, readOnly }: { head: DocHead; data: D
           <button type="button" className="chip" aria-pressed={v.perTest} disabled={readOnly} onClick={() => setDoc({ visible: { ...v, perTest: !v.perTest } })}>시험별 금액</button>
           <button type="button" className="chip" aria-pressed={v.perTest && v.adjust} disabled={readOnly || !v.perTest} onClick={() => setDoc({ visible: { ...v, adjust: !v.adjust } })}>추가 비용 내역</button>
           <button type="button" className="chip" aria-pressed={v.perTest && v.adjust && v.formula} disabled={readOnly || !v.perTest || !v.adjust} onClick={() => setDoc({ visible: { ...v, formula: !v.formula } })}>단가와 계산식</button>
-          <button type="button" className="chip" aria-pressed={v.guide !== false} disabled={readOnly} onClick={() => setDoc({ visible: { ...v, guide: v.guide === false } })}>시험 안내 (5부)</button>
+          <button type="button" className="chip" aria-pressed={v.guide !== false} disabled={readOnly} onClick={() => setDoc({ visible: { ...v, guide: v.guide === false } })}>시험 목적 설명</button>
         </div>
       </div>
     </>

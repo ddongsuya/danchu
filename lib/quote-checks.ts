@@ -1,15 +1,15 @@
 /**
  * 견적서의 확인할 곳 (2026-12-22, 4단계 시안 1안 "확인 카드형").
  * 기관 담당자는 견적서 전체가 아니라 여기 나온 곳만 본다: 금액이 없는 줄, 기관 기준과 다른 조건, 요청서 빈칸, 표준가에 섞인 회복·TK.
- * 네 갈래(독성·효력·약동학·개별 분석)가 같은 규칙을 쓴다. 이 파일은 DB·화면을 모른다.
+ * 갈래마다 견적이 나오는 출발점이 달라 묻는 것도 다르다. 독성 = 표준가와 조건, 효력 = 모델 설계, 약동학 = 채혈 설계, 개별 분석 = 항목과 검체 수. 이 파일은 DB·화면을 모른다.
  */
 import type { CatalogRow } from "./catalog";
 import { isInVitroItem } from "./quote-items";
 import { isRepeatDose, mixedIn } from "./companions";
-import { anaFor, anaOpen, type AnaSheet } from "./analysis";
-import { emptyOther, kindStdPrice } from "./kind-design";
+import { analysisOf, anaFor, anaOpen, type AnaSheet } from "./analysis";
+import { emptyOther, emptyPk, fitPdGroups, kindStdPrice, PK_COLLECT, PK_MATRIX, pkGroupsFromRequest, pkSamples, type PkCollect } from "./kind-design";
 import { pdQuote } from "./pd-quote";
-import { docTotals, switchCond, testFromCatalog, testKind, testLines, type DocData, type DocTest, type Rate, type Todo } from "./quote-doc";
+import { docTotals, switchCond, kindOfRow, rateGaps, setRateAdd, testFromCatalog, testKind, testLines, type DocData, type DocTest, type Rate, type Todo } from "./quote-doc";
 import type { QuoteRules } from "./quote-rules";
 import type { Values } from "./rfq-schema";
 
@@ -43,6 +43,12 @@ export function withTodos(t: DocTest, src: CatalogRow, payload: Values, left: re
     else if (unset(get("groups"))) blank("groups", "군 구성", `${t.kd.pd.groups.length}군, ${t.kd.pd.groups.reduce((a, g) => a + g.n, 0)}마리`);
     if (unset(get("endpoints")) && t.kd?.pd?.endpoints.length) blank("endpoints", "평가 지표", t.kd.pd.endpoints.join(", ").slice(0, 120));
   }
+  // 약동학은 군·마릿수와 채혈 시점에서 검체 수가 나온다. 요청에 없으면 기관 표준 설계로 견적한 것을 확인한다
+  if (testKind(t) === "pk" && t.kd?.pk) {
+    const p = t.kd.pk;
+    if (p.groups.length && unset(get("groupCount")) && unset(get("perGroup"))) blank("groups", "군 구성", `${p.groups.length}군, ${p.groups.reduce((a, g) => a + g.n, 0)}마리`);
+    if (p.times.length && unset(get("sampling"))) blank("sampling", "채혈 시점", `${p.times.length}시점`);
+  }
   // 요청이 여러 동물종이면 이 줄은 한 종의 금액이다
   const asked = Array.isArray(payload[`${t.category}.species`]) ? (payload[`${t.category}.species`] as string[]).filter((x) => !unset(x)) : [];
   if (animal && asked.length > 1) todos.push({ kind: "diff", key: "species", label: "동물종", asked: asked.join(", "), std: t.cond.species });
@@ -62,6 +68,53 @@ export function withTodos(t: DocTest, src: CatalogRow, payload: Values, left: re
 /** 견적서 직접 만들기의 공통 조건. 비운 칸은 기관 기준으로 넣고 확인할 곳에 남긴다 */
 export type Common = { species: string; route: string; glp: string };
 
+/** 직접 만들기에서 갈래마다 따로 고르는 설계. 비운 칸은 기관 표준 설계 그대로 */
+export type DirectDesign = {
+  pd?: { species: string; groups: number; perGroup: number };
+  pk?: { species: string; glp: string; groups: number; perGroup: number; collect: PkCollect | ""; perPoint: number; times: string[]; matrix: string[] };
+  other?: { samples: number };
+};
+const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+/** 화면에서 온 설계 값 정리 */
+export function cleanDirectDesign(raw: unknown): DirectDesign {
+  const o = obj(raw), pd = obj(o.pd), pk = obj(o.pk), other = obj(o.other);
+  const text = (v: unknown, max = 60) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const cnt = (v: unknown, max: number) => (typeof v === "number" && Number.isInteger(v) && v > 0 && v <= max ? v : 0);
+  const list = (v: unknown, max: number) => (Array.isArray(v) ? [...new Set(v.map((x) => text(x, 20)).filter(Boolean))].slice(0, max) : []);
+  const glp = text(pk.glp, 10);
+  return {
+    pd: { species: text(pd.species), groups: cnt(pd.groups, 12), perGroup: cnt(pd.perGroup, 200) },
+    pk: {
+      species: text(pk.species), glp: glp === "GLP" || glp === "Non-GLP" ? glp : "", groups: cnt(pk.groups, 12), perGroup: cnt(pk.perGroup, 200),
+      collect: PK_COLLECT.find(([k]) => k === pk.collect)?.[0] ?? "", perPoint: cnt(pk.perPoint, 200), times: list(pk.times, 30), matrix: list(pk.matrix, 6).filter((m) => PK_MATRIX.includes(m)),
+    },
+    other: { samples: cnt(other.samples, 99999) },
+  };
+}
+/** 시험의 갈래에 맞는 공통 조건 */
+const commonOf = (c: CatalogRow, a: Common, d: DirectDesign): Common => {
+  const k = kindOfRow(c);
+  return k === "tox" ? a : { species: (k === "pd" ? d.pd?.species : k === "pk" ? d.pk?.species : "") ?? "", route: "", glp: k === "pk" ? d.pk?.glp ?? "" : "" };
+};
+/** 직접 고른 시험 한 줄에 갈래별 설계를 넣는다 */
+export function directDesign(c: CatalogRow, rates: Rate[], a: Common, d: DirectDesign, sheets: Readonly<Record<string, AnaSheet>>): DocTest {
+  const t = directTest(c, rates, commonOf(c, a, d)), k = testKind(t);
+  if (k === "pd" && t.kd?.pd && d.pd) return { ...t, kd: { ...t.kd, pd: { ...t.kd.pd, groups: fitPdGroups(t.kd.pd.groups, d.pd.groups || undefined, d.pd.perGroup || undefined) } }, todos: (t.todos ?? []).filter((x) => x.key !== "groups" || !(d.pd!.groups && d.pd!.perGroup)) };
+  if (k === "pk" && d.pk) {
+    const x = d.pk, p = t.kd?.pk ?? emptyPk();
+    const pk = {
+      ...p, groups: pkGroupsFromRequest(p.groups, x.groups || undefined, x.perGroup || undefined), ...(x.times.length ? { times: x.times } : {}), ...(x.matrix.length ? { matrix: x.matrix } : {}),
+      ...(x.collect ? { collect: x.collect, ...(x.collect === "sparse" ? { perPoint: x.perPoint || p.perPoint } : {}) } : {}),
+    };
+    return { ...t, kd: { ...t.kd, pk }, todos: (t.todos ?? []).filter((y) => !(y.key === "groups" && x.groups && x.perGroup) && !(y.key === "sampling" && x.times.length)) };
+  }
+  if (k === "other") {
+    const n = d.other?.samples ?? 0, on = withAnalysis(t, sheets, "", n || t.kd?.other?.n || 0);
+    return n ? { ...on, kd: { ...on.kd, other: { ...(on.kd?.other ?? emptyOther()), n } } } : on;
+  }
+  return t;
+}
+
 /** 직접 고른 시험 표준 한 줄 → 견적서 시험. 기관이 하는 동물종·경로면 그 조건의 표준가로, 아니면 기준과 다른 조건으로 남긴다 */
 export function directTest(c: CatalogRow, rates: Rate[], a: Common): DocTest {
   const t = testFromCatalog(c, rates);
@@ -74,7 +127,7 @@ export function directTest(c: CatalogRow, rates: Rate[], a: Common): DocTest {
   return withTodos(on, c, { [`${c.category}.species`]: a.species ? [a.species] : [], [`${c.category}.glpLevel`]: a.glp, route: a.route }, left);
 }
 
-export type CheckKind = "price" | "blank" | "diff" | "mixed";
+export type CheckKind = "price" | "rate" | "blank" | "diff" | "mixed";
 export type Check = { id: string; uid: string; kind: CheckKind; key: string; label: string; asked: string; std: string; done: boolean };
 
 /** 이 줄의 금액이 아직 정해지지 않았는가. 갈래마다 금액이 나오는 칸이 다르다 */
@@ -83,8 +136,14 @@ export function priceMissing(t: DocTest): boolean {
   if (t.extras.some((x) => x.id === PRICE_LINE && x.amount > 0)) return false;
   if (k === "tox") return !(t.std.price && t.std.price > 0);
   if (k === "pd") { const q = pdQuote(t); return q ? q.cur.missing > 0 || q.cur.total <= 0 : !(kindStdPrice("pd", t.std.kd) ?? 0); }
+  if (k === "pk" && t.kd?.pk) {
+    // 검체 수나 단가가 빠지면 고정 비용만 남은 금액이 나온다. 그 금액으로 넘어가지 않는다
+    const p = t.kd.pk;
+    if (p.perSample != null || p.groups.length) return p.perSample == null || p.perSample > 0 && !pkSamples(p) || p.groups.length > 0 && p.animal == null || p.method === "dev" && p.dev == null;
+  }
   const o = k === "other" ? t.kd?.other : undefined;
   if (o?.ana?.use && anaOpen(o.ana, o.n)) return true;
+  if (o && !o.ana?.use && o.perSample && !o.n) return true;
   return testLines(t).total <= 0;
 }
 
@@ -92,6 +151,8 @@ export function priceMissing(t: DocTest): boolean {
 export function withAnalysis(t: DocTest, sheets: Readonly<Record<string, AnaSheet>>, text = "", n = t.kd?.other?.n ?? 0): DocTest {
   if (testKind(t) !== "other") return t;
   const o = t.kd?.other ?? emptyOther();
+  const std = sheets[analysisOf(t.itemKey)?.key ?? ""]?.std;
+  if (!n && std) n = std.n;
   const ana = anaFor(sheets, t.itemKey, text, n, testLines({ ...t, kd: { ...t.kd, other: { ...o, n: Math.max(1, n) } } }).total > 0);
   return ana ? { ...t, kd: { ...t.kd, other: { ...o, n, ana } } } : t;
 }
@@ -112,6 +173,8 @@ export function docChecks(data: DocData): Check[] {
     if (priceMissing(t)) add("price", "price", "금액", false);
     // 분석 항목은 요청 글에서 고른 값이라 금액이 다 있어도 기관이 한 번 확인한다
     else if (t.kd?.other?.ana?.use) add("price", "ana", "분석 항목", !!t.kd.other.ana.ok);
+    // 추가·차감 단가가 없는 변경. 금액이 통째로 없는 시험은 그 금액부터 정한다
+    if (!priceMissing(t)) for (const l of rateGaps(t)) add("rate", l.gap.rateId, l.item ?? l.label, false, l.now ?? "", l.was ?? "");
     const todos = t.todos ?? [];
     if (nonGlpOpen(t, data.rules)) {
       const line = t.extras.some((x) => x.label === NONGLP_LABEL);
@@ -150,6 +213,9 @@ export function enterPrice(data: DocData, uid: string, amount: number | null): D
     return { ...t, extras: amount ? [{ id: PRICE_LINE, label: "시험 금액", amount }, ...rest] : rest };
   });
 }
+
+/** 확인할 곳에서 추가·차감 단가를 넣는다 */
+export const enterRate = (data: DocData, uid: string, rateId: string, unit: string, add: number | null): DocData => patch(data, uid, (t) => setRateAdd(t, rateId, unit, add));
 
 /** 기준과 다른 조건을 금액으로 처리한다 (더하기·빼기). null 이면 다시 연다 */
 export function settleAmount(data: DocData, uid: string, c: Pick<Check, "key" | "label" | "asked"> & { std?: string }, amount: number | null): DocData {

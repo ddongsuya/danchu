@@ -7,12 +7,12 @@
  *
  * 이 파일은 DB·화면을 모른다. 편집 화면·PDF·엑셀이 같은 계산을 쓴다.
  */
-import { anaRows, anaTotal } from "./analysis";
+import { anaDiff, anaRows, anaStd, anaTotal } from "./analysis";
 import { bundleCut, cleanDocBundle, type DocBundle } from "./doc-bundle";
 import type { CatalogRow, CondPrice } from "./catalog";
 import {
-  cleanKd, cleanOrig, COST_KEYS, kdExtra, EMPTY5, emptyOther, emptyPk, kindOfCategory, kindStdPrice, pdFrom, pdLanes, pdParts, pkSamples,
-  type Kind, type KindDesign, type Orig,
+  cleanKd, cleanOrig, COST_KEYS, kdExtra, EMPTY5, emptyOther, emptyPk, kindOfCategory, kindStdPrice, pdFrom, pdLanes, pdParts, pkAnimals, pkDraws, pkGroupAnimals, pkSamples, pkSampleText,
+  type Kind, type KindDesign, type Orig, type PkDesign,
 } from "./kind-design";
 import { BUCKET_SHORT, cleanPriceSnap, pdBuckets, pdQuote, type PriceSnap } from "./pd-quote";
 import { PK_ANIMAL_ITEMS } from "./rfq-schema";
@@ -24,10 +24,11 @@ import { adjustAmount, cleanRules, isEmptyRules, nonGlpDeduction, overDiscountLi
  * animal   본시험 동물 수 (마리). 군당 마릿수가 표준과 다르면 자동 계산
  * recovery 회복군 동물 (마리). 회복 동물이 표준과 다르면 자동 계산
  * group    투여군 (군). 군 수가 표준과 다르면 자동 계산. 단가는 표준 마릿수 기준 한 군 금액
+ * draw     약동학 채혈 (마리·회). 채혈 시점·방식이 표준과 다르면 자동 계산. 동물·군 단가에는 표준 채혈이 들어 있다
  * qty      수량을 직접 적는 항목 (예: 조직병리검사 범위 확대 · 군, 채혈 시점 추가 · 시점)
  * flat     평가항목·옵션 추가 (견적서 평가항목에서 켜면 1회 더한다)
  */
-export type RateKind = "animal" | "recovery" | "group" | "qty" | "flat";
+export type RateKind = "animal" | "recovery" | "group" | "draw" | "qty" | "flat";
 export type Rate = {
   id: string;
   kind: RateKind;
@@ -52,6 +53,7 @@ export const RATE_KIND_LABEL: Record<RateKind, string> = {
   animal: "본시험 동물 수",
   recovery: "회복군 동물",
   group: "투여군",
+  draw: "채혈",
   qty: "수량 항목",
   flat: "평가항목 추가",
 };
@@ -66,7 +68,19 @@ export function defaultRates(hasGroups: boolean): Rate[] {
   ];
 }
 
-const KINDS: RateKind[] = ["animal", "recovery", "group", "qty", "flat"];
+/** 약동학 시험의 변경 단가 줄 (금액은 비워 둔다). 검체는 시험 표준의 검체당 단가를 쓴다 */
+export function pkDefaultRates(): Rate[] {
+  return [
+    { id: "animal", kind: "animal", label: "동물", unit: "마리", add: null, deduct: null, shown: "동물 수 추가 / 차감" },
+    { id: "group", kind: "group", label: "투여군", unit: "군", add: null, deduct: null, shown: "투여군 추가 / 제외" },
+    { id: "draw", kind: "draw", label: "채혈", unit: "마리·회", add: null, deduct: null, shown: "채혈 추가 / 차감" },
+  ];
+}
+
+/** 약동학 단가 줄: 동물·군·채혈은 늘 보이고, 저장한 평가항목·수량 줄이 뒤에 붙는다 */
+export const pkRates = (saved: readonly Rate[]): Rate[] => [...pkDefaultRates().map((r) => saved.find((x) => x.kind === r.kind) ?? r), ...saved.filter((r) => r.kind === "flat" || r.kind === "qty")];
+
+const KINDS: RateKind[] = ["animal", "recovery", "group", "draw", "qty", "flat"];
 const int = (v: unknown, max: number): number | null => {
   const n = typeof v === "number" ? v : typeof v === "string" && /^-?\d{1,13}$/.test(v.trim()) ? Number(v) : NaN;
   return Number.isFinite(n) && n >= 0 && n <= max ? Math.round(n) : null;
@@ -84,7 +98,7 @@ export function cleanRates(raw: unknown): Rate[] {
     const o = r as Record<string, unknown>;
     const kind = KINDS.includes(o.kind as RateKind) ? (o.kind as RateKind) : null;
     if (!kind) continue;
-    const auto = kind === "animal" || kind === "recovery" || kind === "group";
+    const auto = kind === "animal" || kind === "recovery" || kind === "group" || kind === "draw";
     const id = auto ? kind : text(o.id, 40) || `r${out.length + 1}`;
     if (seen.has(id)) continue;
     seen.add(id);
@@ -100,7 +114,7 @@ export function cleanRates(raw: unknown): Rate[] {
     }
     out.push({
       id, kind, label,
-      unit: text(o.unit, 12) || (kind === "group" ? "군" : kind === "flat" ? "시험" : "마리"),
+      unit: text(o.unit, 12) || (kind === "group" ? "군" : kind === "draw" ? "마리·회" : kind === "flat" ? "시험" : "마리"),
       add: int(o.add, MAX_WON),
       deduct: int(o.deduct, MAX_WON),
       shown: text(o.shown, 60) || label,
@@ -319,7 +333,7 @@ export function testFromCatalog(c: CatalogRow, rates: Rate[], full: CatalogRow =
     subtitle,
     std: { price: stdPrice, groups: groups.map((g) => ({ ...g })), cond: { ...cond }, evals: [...c.includes], summary: stdSummary(groups, c.recovery_weeks), ...choicesOf(full), ...(kd ? { kd } : {}), ...(c.std_price_nonglp != null ? { nonGlpPrice: c.std_price_nonglp } : {}) },
     // 효력은 군을 kd.pd.groups 로 센다. 독성 군 구성·단가는 쓰지 않는다
-    cond, groups: kind === "pd" ? [] : groups, evals, qty: {}, extras: [], rates: kind === "tox" ? allRates : allRates.filter((r) => r.kind === "flat" || r.kind === "qty"),
+    cond, groups: kind === "pd" ? [] : groups, evals, qty: {}, extras: [], rates: kind === "tox" ? allRates : kind === "pk" ? pkRates(allRates) : allRates.filter((r) => r.kind === "flat" || r.kind === "qty" || (kind === "pd" && (r.kind === "group" || r.kind === "animal"))),
     description: c.note ?? "",
     weeks, startWeek: 0,
     phases: kind === "pd" && kd?.pd?.lanes.length ? kd.pd.lanes.map((l) => ({ id: l.id, name: l.name, start: l.start, weeks: l.weeks, kind: l.point ? "point" as const : "run" as const })) : defaultPhases(weeks, c.dosing, c.recovery_weeks, groups.length > 0),
@@ -327,12 +341,12 @@ export function testFromCatalog(c: CatalogRow, rates: Rate[], full: CatalogRow =
 }
 
 /**
- * 시험 목록 한 줄의 견적 갈래. 동물 시험이 아닌 약동학 시험(분석법 검증 등)을 1식 금액으로 등록했으면 1식으로 견적한다
- * (약동학 칸에는 1식 금액 자리가 없어 0원이 되던 것, 2026-12-22 고침)
+ * 시험 목록 한 줄의 견적 갈래. 동물이 없는 약동학 시험(분석법 검증, CYP 억제, 검체 분석 등)은 군·채혈 설계가 없어
+ * 개별 분석처럼 1식 금액이나 검체당 단가로 견적한다 (2026-12-22, 12-23)
  */
-function kindOfRow(c: CatalogRow): Kind {
+export function kindOfRow(c: Pick<CatalogRow, "category" | "item" | "kd">): Kind {
   const k = kindOfCategory(c.category);
-  return k === "pk" && c.unit === "total" && !c.kd?.pk && !PK_ANIMAL_ITEMS.includes(c.item) ? "other" : k;
+  return k === "pk" && !c.kd?.pk && !PK_ANIMAL_ITEMS.includes(c.item) ? "other" : k;
 }
 
 /** 시험 목록 한 줄 → 갈래별 설계 사본. 독성은 없음 */
@@ -412,8 +426,31 @@ export type Line = {
   formula: string;
   amount: number;
   /** nonglp: 계산 규칙의 비GLP 전환 (0055) */
-  kind: RateKind | "extra" | "nonglp";
+  kind: RateKind | "extra" | "nonglp" | "sample";
+  /** 변경 단가가 비어 있어 금액을 못 낸 줄 (0원이 아니라 미정). rateId 의 이 칸을 채우면 풀린다 */
+  gap?: { rateId: string; side: "add" | "deduct"; unit: string };
+  /** 견적서 "기관 표준에서 달라진 곳"의 항목 이름과 앞뒤 값 */
+  item?: string; was?: string; now?: string;
 };
+/** 단가 칸이 비었으면 gap. 0을 적은 칸은 "추가 없음"이라 비지 않은 것으로 본다 */
+const gapOf = (id: string, diff: number, r: Pick<Rate, "add" | "deduct" | "unit"> | undefined, unit: string): Pick<Line, "gap"> =>
+  !diff || (r && (diff > 0 ? r.add : r.deduct ?? r.add) != null) ? {} : { gap: { rateId: id, side: "add", unit } };
+
+/** 효력 단가표를 쓰지 않는 모델: 시험 표준에 군당·마리당 금액이 없으면 추가·차감 단가로 계산한다. 그 단가도 비었으면 gap (2026-12-23) */
+function pdRateLines(t: DocTest): Line[] {
+  const cur = t.kd?.pd, s = t.std.kd?.pd;
+  if (!cur || !s?.groups.length || (cur.override && Object.keys(cur.override).length)) return [];
+  const out: Line[] = [], per = s.groups[0].n, byId = new Map(s.groups.map((g) => [g.id, g]));
+  const add = (kind: "group" | "animal", diff: number, name: string, unit: string, was: number) => {
+    if (!diff) return;
+    const found = t.rates.find((x) => x.kind === kind), r = found && rateFor(found, t.cond.species);
+    out.push({ label: `${name} ${diff > 0 ? "추가" : "차감"} · ${Math.abs(diff)}${unit}`, formula: `${Math.abs(diff)}${unit} × ${fmt((diff > 0 ? r?.add : deductOf(r)) ?? 0)}`, amount: priced(diff, r), kind, item: name, was: `${was}${unit}`, now: `${was + diff}${unit}`, ...gapOf(kind, diff, r, unit) });
+  };
+  if (COST_KEYS.every((k) => s.perGroup[k] == null)) add("group", cur.groups.length - s.groups.length, "군", "군", s.groups.length);
+  const expected = cur.groups.reduce((a, g) => a + (byId.get(g.id)?.n ?? per), 0);
+  if (s.perAnimal == null) add("animal", cur.groups.reduce((a, g) => a + g.n, 0) - expected, "동물", "마리", expected);
+  return out;
+}
 
 const n0 = (v: number) => (Number.isFinite(v) ? v : 0);
 const fmt = (v: number) => v.toLocaleString("ko-KR");
@@ -435,10 +472,10 @@ function evalLines(t: DocTest): Line[] {
     if (!e.rateId) continue;
     const r = t.rates.find((x) => x.id === e.rateId);
     if (!r) continue;
-    if (e.on && !e.base) out.push({ label: r.shown || `${r.label} 추가`, formula: `1${r.unit} × ${fmt(r.add ?? 0)}`, amount: r.add ?? 0, kind: "flat" });
+    if (e.on && !e.base) out.push({ label: r.shown || `${r.label} 추가`, formula: `1${r.unit} × ${fmt(r.add ?? 0)}`, amount: r.add ?? 0, kind: "flat", item: r.label || e.name, was: "미포함", now: "포함", ...gapOf(r.id, 1, r, r.unit) });
     else if (!e.on && e.base) {
       const d = deductOf(r);
-      if (d) out.push({ label: `${r.label || e.name} 제외`, formula: `1${r.unit} × ${fmt(d)}`, amount: -d, kind: "flat" });
+      if (d) out.push({ label: `${r.label || e.name} 제외`, formula: `1${r.unit} × ${fmt(d)}`, amount: -d, kind: "flat", item: r.label || e.name, was: "포함", now: "제외" });
     }
   }
   return out;
@@ -500,7 +537,7 @@ function rawTestLines(t: DocTest): TestAmount {
     if (dg !== 0) {
       const amt = priced(dg, rg);
       const unit = dg > 0 ? rg?.add : deductOf(rg);
-      lines.push({ label: dg > 0 ? `투여군 추가 · ${dg}군` : `투여군 제외 · ${-dg}군`, formula: `${Math.abs(dg)}군 × ${fmt(unit ?? 0)}`, amount: amt, kind: "group" });
+      lines.push({ label: dg > 0 ? `투여군 추가 · ${dg}군` : `투여군 제외 · ${-dg}군`, formula: `${Math.abs(dg)}군 × ${fmt(unit ?? 0)}`, amount: amt, kind: "group", item: "투여군", was: `${t.std.groups.length}군`, now: `${t.groups.length}군`, ...gapOf("group", dg, rg, "군") });
     }
 
     const expected = t.groups.reduce((a, g) => { const s = stdById.get(g.id); return a + (s ? s.m + s.f : perGroupStd); }, 0);
@@ -517,7 +554,8 @@ function rawTestLines(t: DocTest): TestAmount {
         label: da > 0 ? `동물 수 추가 · ${same ? `군당 성별 ${Math.abs(flat[0])}마리` : `${da}마리`}` : `동물 수 차감 · ${same ? `군당 성별 ${Math.abs(flat[0])}마리` : `${-da}마리`}`,
         formula: `${how}${Math.abs(da)}마리 × ${fmt(unit ?? 0)}`,
         amount: priced(da, ra),
-        kind: "animal",
+        kind: "animal", item: "본시험 동물", was: `${expected}마리`, now: `${expected + da}마리`,
+        ...gapOf("animal", da, ra, "마리"),
       });
     }
 
@@ -528,7 +566,7 @@ function rawTestLines(t: DocTest): TestAmount {
       const unit = dr > 0 ? rr?.add : deductOf(rr);
       const changed = t.groups.filter((g) => { const s = stdById.get(g.id); return g.rm + g.rf !== (s ? s.rm + s.rf : 0); }).map((g) => g.label.split(" ")[0]);
       const who = changed.length && changed.length <= 3 ? `${changed.join(", ")} ` : "";
-      lines.push({ label: dr > 0 ? `${who}회복군 추가 · ${dr}마리` : `${who}회복군 제외 · ${-dr}마리`, formula: `${Math.abs(dr)}마리 × ${fmt(unit ?? 0)}`, amount: priced(dr, rr), kind: "recovery" });
+      lines.push({ label: dr > 0 ? `${who}회복군 추가 · ${dr}마리` : `${who}회복군 제외 · ${-dr}마리`, formula: `${Math.abs(dr)}마리 × ${fmt(unit ?? 0)}`, amount: priced(dr, rr), kind: "recovery", item: "회복군 동물", was: `${recStd}마리`, now: `${recStd + dr}마리`, ...gapOf("recovery", dr, rr, "마리") });
     }
   }
 
@@ -536,12 +574,12 @@ function rawTestLines(t: DocTest): TestAmount {
     const q = Math.round(n0(t.qty[r.id] ?? 0));
     if (!q) continue;
     const unit = q > 0 ? r.add : deductOf(r);
-    lines.push({ label: `${r.shown} · ${Math.abs(q)}${r.unit}`, formula: `${Math.abs(q)}${r.unit} × ${fmt(unit ?? 0)}`, amount: priced(q, r), kind: "qty" });
+    lines.push({ label: `${r.shown} · ${Math.abs(q)}${r.unit}`, formula: `${Math.abs(q)}${r.unit} × ${fmt(unit ?? 0)}`, amount: priced(q, r), kind: "qty", item: r.shown, was: "표준 범위", now: `${q > 0 ? "+" : "-"}${Math.abs(q)}${r.unit}`, ...gapOf(r.id, q, r, r.unit) });
   }
   lines.push(...evalLines(t));
   for (const x of t.extras) {
     if (!x.label && !x.amount) continue;
-    lines.push({ label: x.label || "기타", formula: "직접 입력", amount: Math.round(n0(x.amount)), kind: "extra" });
+    lines.push({ label: x.label || "기타", formula: "직접 입력", amount: Math.round(n0(x.amount)), kind: "extra", item: x.label || "기타", was: "미포함", now: "포함" });
   }
   const total = Math.max(0, base + lines.reduce((a, l) => a + l.amount, 0));
   return { base, lines, total, changes: lines.length + condChanges(t).length };
@@ -562,44 +600,94 @@ function kindLines(t: DocTest, k: Kind): TestAmount {
     base = q.std.total;
     for (const key of COST_KEYS) {
       const d = q.cur.buckets[key] - q.std.buckets[key];
-      if (d) lines.push({ label: `${BUCKET_SHORT[key]} · 조정`, formula: `${fmt(q.std.buckets[key])} → ${fmt(q.cur.buckets[key])}`, amount: d, kind: "group" });
+      if (d) lines.push({ label: `${BUCKET_SHORT[key]} · 조정`, formula: `${fmt(q.std.buckets[key])} → ${fmt(q.cur.buckets[key])}`, amount: d, kind: "group", item: BUCKET_SHORT[key], was: `${fmt(q.std.buckets[key])}원`, now: `${fmt(q.cur.buckets[key])}원` });
     }
   } else if (k === "pd" && t.kd?.pd) {
     const parts = pdParts(t.kd.pd, t.std.kd?.pd);
     base = parts.reduce((a, p) => a + (p.base ?? 0), 0);
     for (const p of parts) {
       const d = p.amount - (p.base ?? 0);
-      if (d) lines.push({ label: `${p.label} · ${p.adj || "조정"}`, formula: `${fmt(p.base ?? 0)} → ${fmt(p.amount)}`, amount: d, kind: "group" });
+      if (d) lines.push({ label: `${p.label} · ${p.adj || "조정"}`, formula: `${fmt(p.base ?? 0)} → ${fmt(p.amount)}`, amount: d, kind: "group", item: p.label, was: `${fmt(p.base ?? 0)}원`, now: `${fmt(p.amount)}원` });
     }
+    lines.push(...pdRateLines(t));
   } else if (k === "pk" && t.kd?.pk) {
-    // 표준가 = 고정 비용 + 표준 설계 검체 × 검체당 단가 (+ 표준이 분석법 개발이면 개발비). 줄 = 표준과 달라진 곳만 (2026-11-21)
+    // 기준가 = 동물 실험 + 보고서 + 표준 설계 검체 × 검체당 단가 (+ 표준이 분석법 개발이면 개발비).
+    // 줄 = 표준 설계와 달라진 것만: 군, 군 안의 동물, 채혈 횟수는 변경 단가로, 검체는 검체당 단가로 (2026-12-23)
     const p = t.kd.pk, sp = t.std.kd?.pk;
     const ps = p.perSample ?? 0, n = pkSamples(p), sn = sp ? pkSamples(sp) : 0;
     const stdDev = sp?.method === "dev";
     base = (p.animal ?? 0) + (p.report ?? 0) + sn * ps + (stdDev ? p.dev ?? 0 : 0);
+    if (sp?.groups.length && sn) lines.push(...pkChangeLines(t, p, sp));
     const d = n - sn;
-    if (d) lines.push({ label: d > 0 ? `검체 분석 추가 · ${d}검체` : `검체 분석 차감 · ${-d}검체`, formula: `${p.groups.reduce((a, g) => a + g.n, 0)}마리 × ${p.times.length}시점${p.matrix.length > 1 ? ` × ${p.matrix.length}종` : ""} = ${n}검체, 표준 ${sn}검체 → ${Math.abs(d)}검체 × ${fmt(ps)}`, amount: d * ps, kind: "qty" });
+    if (d) lines.push({ label: !sn ? `검체 분석 · ${n}검체` : d > 0 ? `검체 분석 추가 · ${d}검체` : `검체 분석 차감 · ${-d}검체`, formula: `${pkSampleText(p)}${sn ? `, 표준 ${sn}검체 → ${Math.abs(d)}검체` : ""} × ${fmt(ps)}`, amount: d * ps, kind: "sample", ...(sn ? { item: "검체 분석", was: `${sn}검체`, now: `${n}검체` } : {}) });
     const dev = p.method === "dev";
-    if (dev !== stdDev) lines.push({ label: dev ? "분석법 개발" : "분석법 개발 제외", formula: `1회 × ${fmt(p.dev ?? 0)}`, amount: (dev ? 1 : -1) * (p.dev ?? 0), kind: "flat" });
+    if (dev !== stdDev) lines.push({ label: dev ? "분석법 개발" : "분석법 개발 제외", formula: `1회 × ${fmt(p.dev ?? 0)}`, amount: (dev ? 1 : -1) * (p.dev ?? 0), kind: "flat", item: "분석법", was: stdDev ? "개발 포함" : "보유 분석법", now: dev ? "개발 포함" : "보유 분석법" });
   } else if (k === "other" && t.kd?.other?.ana?.use) {
-    base = anaTotal(t.kd.other.ana, t.kd.other.n);
+    // 기준가 = 기관 표준 구성(sheet.std)의 금액, 줄 = 표준 구성과 달라진 항목·수량 (2026-12-23). 표준 구성이 없으면 고른 항목 합계
+    const { ana, n } = t.kd.other, std = anaStd(ana);
+    base = std ? anaTotal(std.use, std.n) : anaTotal(ana, n);
+    if (std) for (const d of anaDiff(ana, n, std)) lines.push({ label: `${d.label} · ${d.now}`, formula: `${d.was} → ${d.now}`, amount: d.amount, kind: "sample", item: d.label, was: d.was, now: d.now });
   } else if (k === "other" && t.kd?.other) {
     // 표준가 = 접수·보고 + 표준 검체 수 × 검체당 단가. 1식 금액은 접수 칸에 있다 (kdFromCatalog)
     const o = t.kd.other, sn = t.std.kd?.other?.n ?? 0, ps = o.perSample ?? 0;
     base = (o.setup ?? 0) + (o.report ?? 0) + sn * ps;
     const d = o.n - sn;
-    if (d && ps) lines.push({ label: d > 0 ? `검체 분석 추가 · ${d}검체` : `검체 분석 차감 · ${-d}검체`, formula: `${o.n}검체, 표준 ${sn}검체 → ${Math.abs(d)}검체 × ${fmt(ps)}`, amount: d * ps, kind: "qty" });
+    if (d && ps) lines.push({ label: d > 0 ? `검체 분석 추가 · ${d}검체` : `검체 분석 차감 · ${-d}검체`, formula: `${o.n}검체, 표준 ${sn}검체 → ${Math.abs(d)}검체 × ${fmt(ps)}`, amount: d * ps, kind: "sample", ...(sn ? { item: "검체 분석", was: `${sn}검체`, now: `${o.n}검체` } : {}) });
   }
   lines.push(...evalLines(t));
   for (const x of t.extras) {
     if (!x.label && !x.amount) continue;
-    lines.push({ label: x.label || "기타", formula: "직접 입력", amount: Math.round(n0(x.amount)), kind: "extra" });
+    lines.push({ label: x.label || "기타", formula: "직접 입력", amount: Math.round(n0(x.amount)), kind: "extra", item: x.label || "기타", was: "미포함", now: "포함" });
   }
   const total = Math.max(0, base + lines.reduce((a, l) => a + l.amount, 0));
   // 변경 수: 기관 표준과 달라진 줄 (검체 수 차이·분석법·추가 항목·직접 입력)
   const changes = lines.length;
   return { base, lines, total, changes };
 }
+
+/**
+ * 약동학 설계가 표준과 달라진 줄. 군 단가는 표준 마릿수의 한 군, 동물 단가는 한 마리(둘 다 표준 채혈 포함),
+ * 채혈 단가는 지금 동물을 표준 일정으로 채혈할 때와의 차이에만 쓴다. 그래서 같은 변경을 두 번 세지 않는다
+ */
+function pkChangeLines(t: DocTest, p: PkDesign, sp: PkDesign): Line[] {
+  const out: Line[] = [];
+  const rate = (kind: RateKind) => { const r = t.rates.find((x) => x.kind === kind); return r && rateFor(r, t.cond.species); };
+  const push = (kind: "group" | "animal" | "draw", diff: number, names: [string, string], unit: string, item: string, was: number) => {
+    if (!diff) return;
+    const r = rate(kind);
+    out.push({ label: `${diff > 0 ? names[0] : names[1]} · ${Math.abs(diff)}${unit}`, formula: `${Math.abs(diff)}${unit} × ${fmt((diff > 0 ? r?.add : deductOf(r)) ?? 0)}`, amount: priced(diff, r), kind, item, was: `${was}${unit}`, now: `${was + diff}${unit}`, ...gapOf(kind, diff, r, unit) });
+  };
+  const byId = new Map(sp.groups.map((g) => [g.id, g]));
+  const heads = p.groups.map((g) => pkGroupAnimals(g.n, p));
+  const expected = p.groups.reduce((a, g) => a + pkGroupAnimals(byId.get(g.id)?.n ?? sp.groups[0].n, sp), 0);
+  push("group", p.groups.length - sp.groups.length, ["투여군 추가", "투여군 제외"], "군", "투여군", sp.groups.length);
+  push("animal", heads.reduce((a, h) => a + h, 0) - expected, ["동물 수 추가", "동물 수 차감"], "마리", "동물", expected);
+  push("draw", pkDraws(heads, p) - pkDraws(heads, sp), ["채혈 추가", "채혈 차감"], "회", "채혈", pkDraws(heads, sp));
+  return out;
+}
+
+/** 견적서 "기관 표준에서 달라진 곳" 한 줄. amount 가 null 이면 금액이 따로 없는 조건 변경 */
+export type DocChange = { item: string; was: string; now: string; amount: number | null; gap?: boolean; span: number };
+const COND_NAME: Record<keyof TestCond, string> = { species: "실험동물", route: "투여 경로", dosing: "투여 기간", recovery: "회복 기간", glp: "시험 기준", guideline: "가이드라인" };
+/** 네 갈래 모두 같은 표로 보이는 변경 목록. 효력 단가표 방식은 PdQuote 의 목록을 그대로 쓴다 */
+export function docChanges(t: DocTest): DocChange[] {
+  const q = testKind(t) === "pd" ? pdQuote(t) : null;
+  if (q) return q.changes.map((c) => ({ item: c.item, was: c.before, now: c.after, amount: c.amount, span: c.span }));
+  const conds = condChanges(t).filter((k) => k !== "guideline").map((k) => ({ item: COND_NAME[k], was: t.std.cond[k] || "없음", now: t.cond[k] || "없음", amount: null, span: 1 }));
+  return [...conds, ...testLines(t).lines.filter((l) => l.kind !== "sample" || l.was).map((l) => ({ item: l.item ?? l.label, was: l.was ?? "", now: l.now ?? "", amount: l.amount, span: 1, ...(l.gap ? { gap: true } : {}) }))];
+}
+
+/** 확인할 곳에서 넣은 추가·차감 단가를 이 견적서의 사본에 적는다. 줄이 없으면 새로 만든다 (null 이면 비운다) */
+export function setRateAdd(t: DocTest, rateId: string, unit: string, add: number | null): DocTest {
+  const has = t.rates.some((r) => r.id === rateId);
+  if (has) return { ...t, rates: t.rates.map((r) => (r.id === rateId ? { ...r, add } : r)) };
+  const kind = (["animal", "recovery", "group", "draw"] as const).find((k) => k === rateId);
+  const base = kind && [...defaultRates(true), ...pkDefaultRates()].find((r) => r.kind === kind);
+  return base ? { ...t, rates: [...t.rates, { ...base, unit, add }] } : t;
+}
+
+/** 변경 단가가 없어 금액을 못 낸 줄 */
+export const rateGaps = (t: DocTest): (Line & { gap: NonNullable<Line["gap"]> })[] => testLines(t).lines.filter((l): l is Line & { gap: NonNullable<Line["gap"]> } => !!l.gap);
 
 /**
  * 견적서에 보일 금액 내역 (효력·약동학·개별 분석). 달라진 곳만이 아니라 칸 전체를 보여 준다.
@@ -619,10 +707,16 @@ export function kindRows(t: DocTest, rules?: QuoteRules | null): KindRow[] | nul
   const rows: KindRow[] = [];
   const q = k === "pd" ? pdQuote(t) : null;
   if (q && t.kd.pd) for (const b of pdBuckets(q, t.kd.pd)) rows.push({ label: b.label, note: b.note, amount: b.amount, changed: b.amount !== b.std });
-  else if (k === "pd" && t.kd.pd) for (const p of pdParts(t.kd.pd, t.std.kd?.pd)) rows.push({ label: p.label, note: p.adj, amount: p.amount, changed: p.changed });
+  else if (k === "pd" && t.kd.pd) {
+    for (const p of pdParts(t.kd.pd, t.std.kd?.pd)) rows.push({ label: p.label, note: p.adj, amount: p.amount, changed: p.changed });
+    for (const l of pdRateLines(t)) rows.push({ label: l.label, note: l.formula, amount: l.amount, changed: true });
+  }
   if (k === "pk" && t.kd.pk) {
-    const p = t.kd.pk, n = pkSamples(p);
-    rows.push({ label: "동물 실험 (투여·채혈)", note: p.groups.length ? `${p.groups.length}군 · ${p.groups.reduce((a, g) => a + g.n, 0)}마리` : "", amount: p.animal ?? 0, changed: false });
+    const p = t.kd.pk, n = pkSamples(p), sp = t.std.kd?.pk;
+    // 군·동물·채혈 변경 금액은 동물 실험 칸에 녹이고, 무엇이 달라졌는지는 옆에 적는다
+    const moved = rawTestLines(t).lines.filter((l) => l.kind === "group" || l.kind === "animal" || l.kind === "draw");
+    const lump = (p.animal ?? 0) + moved.reduce((a, l) => a + l.amount, 0);
+    rows.push({ label: "동물 실험 (투여·채혈)", note: [p.groups.length ? `${p.groups.length}군 · ${pkAnimals(p)}마리` : "", ...moved.map((l) => l.label)].filter(Boolean).join(", "), amount: Math.max(0, lump), changed: !!sp?.groups.length && moved.length > 0 });
     rows.push({ label: `검체 분석${p.matrix.length ? ` (${p.matrix.join("·")})` : ""}`, note: n ? `${n}검체 × ${fmt(p.perSample ?? 0)}` : "검체 수 미정", amount: n * (p.perSample ?? 0), changed: sampleChanged(t, k) });
     if (p.method === "dev") rows.push({ label: "분석법 개발", note: "의뢰자 분석법 없음", amount: p.dev ?? 0, changed: true });
     rows.push({ label: "PK 파라미터 분석·보고서", note: "", amount: p.report ?? 0, changed: false });

@@ -25,7 +25,8 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { KindTab, OrigBox, kindTabs, type KTab } from "./KindQ";
 import { PD_PAGES, PdCover, PdDetailPage, PdEvalPage, PdQuotePage, pdDocTest } from "./PdPages";
-import { COND_LABEL, Cover, DetailPage, GuidePage, Logo, brandVars, QuotePage, SchedulePage, condLine, guidePages, pageCount, pageKeys, type PageKey } from "./DocPages";
+import { COND_LABEL, Cover, DetailPage, QuotePage, SchedulePage, condLine, pageAt, type PageKey } from "./DocPages";
+import { Logo, brandVars } from "./doc-parts";
 
 const n = (v: number) => v.toLocaleString("ko-KR");
 const signed = (v: number) => (v < 0 ? `- ${n(-v)}` : `+ ${n(v)}`);
@@ -112,7 +113,6 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
 
   const totals = useMemo(() => docTotals(data), [data]);
   const style = docStyle(orgStyle, data);
-  const keys = pageKeys(data);
   const test = page.startsWith("detail:") ? data.tests.find((t) => `detail:${t.uid}` === page) ?? null : null;
   // 비슷한 지난 견적 (6번): 보고 있는 시험 하나만 센다. 우리 기관 기록만 받는다
   const mem = useMemo(() => (memory && test ? similarQuotes(memory, memoryTarget(test), todayKst()) : null), [memory, test]);
@@ -192,15 +192,11 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
 
   // 효력 시험 하나 + 단가표 방식이면 PDF와 같은 효력 견적서 4쪽 (표지, 견적서, 시험 구성, 평가항목)
   const pdx = useMemo(() => pdDocTest(data), [data]);
-  const total = pdx ? PD_PAGES : pageCount(data);
-  const pageNo = pdx ? (page === "cover" ? 1 : page === "quote" ? 2 : page === "schedule" ? 4 : 3) : keys.indexOf(page) + 1;
-  const guides = pdx ? [] : guidePages(data);
-  const gk = page.startsWith("guide:") ? Number(page.slice(6)) : -1;
-  const guide = gk >= 0 ? guides[gk] ?? null : null;
-  const guideEl = guide && <GuidePage head={head} items={guide} part={gk} parts={guides.length} style={style} i={pageNo} total={total} data={data} />;
+  const total = pdx ? PD_PAGES : pageAt(data, style, "cover").total;
+  const pageNo = pdx ? (page === "cover" ? 1 : page === "quote" ? 2 : page === "schedule" ? 4 : 3) : pageAt(data, style, page).i;
   const pdp = pdx && { head, data, t: pdx.t, q: pdx.q, style };
   const pdFix = pdx && !readOnly && <div className="qed__pdfix"><Link className="b2 bsm" href={`/cro/docs/${head.id}/fill?step=detail`}>요청 반영에서 고치기</Link></div>;
-  const section = pdx ? (page === "cover" ? "1부 · 표지" : page === "quote" ? "2부 · 견적서" : page === "schedule" ? "4부 · 평가항목" : "3부 · 시험 구성") : page === "cover" ? "1부 · 표지" : page === "quote" ? "2부 · 견적서" : page === "schedule" ? "4부 · 시험 수행 일정표" : gk >= 0 ? "5부 · 시험 안내" : `3부 · 시험 ${data.tests.findIndex((t) => t.uid === test?.uid) + 1} / ${data.tests.length}`;
+  const section = page === "cover" ? "표지" : page === "quote" ? "견적 내용" : page === "schedule" ? (pdx ? "평가항목" : "시험 수행 일정표") : pdx ? "시험 상세" : `시험 상세 ${data.tests.findIndex((t) => t.uid === test?.uid) + 1} / ${data.tests.length}`;
   const savedLabel = readOnly ? "읽기 전용" : saveStatus(saved, savedAt);
   // 나가기 확인 · 연결 끊김 띠 (시안 c-doc~leave · c-doc~off)
   useLeaveGuard({ dirty: !readOnly && saved !== "saved" && saved !== "idle", what: "견적서", savedAt });
@@ -252,8 +248,8 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
           <h2 className="qed__h">견적서 구성</h2>
           <nav className="qed__toc">
             <Toc on={page === "cover"} onClick={() => { setPage("cover"); setPane("desk"); }} title="표지" sub="의뢰자, 견적번호" thumb="cover" />
-            <Toc on={page === "quote"} onClick={() => { setPage("quote"); setPane("desk"); }} title="견적서" sub={`시험 ${data.tests.length}건 · 합계`} thumb="quote" />
-            <Toc on={!!test} onClick={() => { if (data.tests[0]) { setPage(`detail:${data.tests[0].uid}`); setPane("desk"); } }} title={pdx ? "시험 구성" : "시험 상세 설명"} sub={pdx ? "스키마, 군 구성" : data.tests.length ? "시험 설계 편집" : "시험 없음"} thumb="detail" />
+            <Toc on={page === "quote"} onClick={() => { setPage("quote"); setPane("desk"); }} title="견적 내용" sub={`시험 ${data.tests.length}건 · 합계`} thumb="quote" />
+            <Toc on={!!test} onClick={() => { if (data.tests[0]) { setPage(`detail:${data.tests[0].uid}`); setPane("desk"); } }} title="시험 상세" sub={pdx ? "스키마, 군 구성" : data.tests.length ? "시험 설계 편집" : "시험 없음"} thumb="detail" />
             {!pdx && data.tests.length > 0 && (
               <ol className="qed__tests">
                 {data.tests.map((t) => {
@@ -272,19 +268,6 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
             {pdx
               ? <Toc on={page === "schedule"} onClick={() => { setPage("schedule"); setPane("desk"); }} title="평가항목" sub={`${(pdx.t.kd?.pd?.evals ?? []).filter((e) => !e.optional).length}개 항목`} thumb="schedule" />
               : <Toc on={page === "schedule"} onClick={() => { setPage("schedule"); setPane("desk"); }} title="시험 수행 일정표" sub={scheduleWeeks(data) ? `착수부터 최종 보고서까지 ${scheduleWeeks(data)}주` : "시험 없음"} thumb="schedule" />}
-            {guides.length > 0 && <Toc on={gk >= 0} onClick={() => { setPage("guide:0"); setPane("desk"); }} title="시험 안내" sub={`시험 종류 ${guides.flat().length}건`} thumb="detail" />}
-            {guides.length > 1 && (
-              <ol className="qed__tests">
-                {guides.map((items, k) => (
-                  <li key={k}>
-                    <button type="button" aria-current={gk === k ? "true" : undefined} onClick={() => { setPage(`guide:${k}`); setPane("desk"); }}>
-                      <b>{k + 1}쪽</b>
-                      <span>{items.map((x) => x.g.name).join(", ")}</span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            )}
           </nav>
           {!readOnly && <button type="button" className="qed__add" onClick={() => setPicker(true)}><Plus size={16} aria-hidden="true" />시험 추가</button>}
           <p className="qed__railnote">시험을 추가하면 시험 표준의 <b>표준가와 포함 범위</b>로 채워져요. 달라진 곳만 추가 비용으로 계산해요.</p>
@@ -315,8 +298,8 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
               {page === "cover" && <Cover head={head} data={data} style={style} i={1} total={total} />}
               {page === "quote" && <QuotePage head={head} data={data} style={style} i={2} total={total} />}
               {test && <DetailPage head={head} t={test} idx={data.tests.indexOf(test)} count={data.tests.length} style={style} i={pageNo} total={total} data={data} />}
-              {page === "schedule" && <SchedulePage head={head} data={data} style={style} i={3 + data.tests.length} total={total} />}
-              {guideEl}
+              {test?.kd?.pd && testKind(test) === "pd" && <DetailPage head={head} t={test} idx={data.tests.indexOf(test)} count={data.tests.length} style={style} i={pageNo + 1} total={total} data={data} evalPage />}
+              {page === "schedule" && <SchedulePage head={head} data={data} style={style} i={pageAt(data, style, "schedule").i} total={total} />}
             </div>
           ) : (
             <div className="qed__paper">
@@ -325,7 +308,6 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
               {test && <TestEdit t={test} idx={data.tests.indexOf(test)} count={data.tests.length} head={head} style={style} set={(p) => setTest(test.uid, p)} onRemove={() => removeTest(test)} onMove={(d) => move(test, d)} pageNo={pageNo} total={total} readOnly={readOnly} rules={data.rules}
                 bp={hits.filter((h) => h.testUid === test.uid && !h.done && !skipped.has(hitKey(h)))} onBp={applyHit} onSkip={(h) => setSkipped((s) => new Set(s).add(hitKey(h)))} hasRow={(k) => !!bpRow(k)}  mem={mem} />}
               {page === "schedule" && <ScheduleEdit data={data} setTest={setTest} head={head} style={style} total={total} readOnly={readOnly} />}
-              {guideEl}
               {page.startsWith("detail:") && !test && <div className="qd"><p className="qed__empty">아직 시험이 없어요.</p></div>}
             </div>
           )}
@@ -340,7 +322,7 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
             <Check on={data.visible.perTest} disabled={readOnly} onChange={(v) => setDoc({ visible: { ...data.visible, perTest: v } })}>시험별 금액</Check>
             <Check on={data.visible.adjust} disabled={readOnly || !data.visible.perTest} onChange={(v) => setDoc({ visible: { ...data.visible, adjust: v } })}>추가 비용 내역</Check>
             <Check on={data.visible.formula} disabled={readOnly || !data.visible.perTest || !data.visible.adjust} onChange={(v) => setDoc({ visible: { ...data.visible, formula: v } })}>단가와 계산식</Check>
-            {!pdx && <Check on={data.visible.guide !== false} disabled={readOnly} onChange={(v) => { setDoc({ visible: { ...data.visible, guide: v } }); if (!v && gk >= 0) setPage("schedule"); }}>시험 안내 (5부)</Check>}
+            {!pdx && <Check on={data.visible.guide !== false} disabled={readOnly} onChange={(v) => setDoc({ visible: { ...data.visible, guide: v } })}>시험 목적 설명</Check>}
           </section>
 
           {canLayout && !pdx && (
@@ -1030,7 +1012,7 @@ function ScheduleEdit({ data, setTest, head, style, total, readOnly }: { data: D
         {!data.tests.length && <p className="qed__muted">아직 시험이 없어요.</p>}
       </section>
       <p className="qed__under">PDF에서는 이렇게 보여요</p>
-      <SchedulePage head={head} data={data} style={style} i={3 + data.tests.length} total={total} />
+      <SchedulePage head={head} data={data} style={style} i={pageAt(data, style, "schedule").i} total={total} />
     </>
   );
 }

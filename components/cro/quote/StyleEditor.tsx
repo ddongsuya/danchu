@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { inkOn, LAYOUTS, type DocData, type DocHead, type QuoteStyle } from "@/lib/quote-doc";
 import { uploadToSigned } from "@/lib/upload";
 import { useToast } from "@/components/ui/Toast";
-import { Cover, QuotePage, pageCount } from "./DocPages";
+import { Cover, QuotePage, pageAt } from "./DocPages";
 import { PayScheduleField } from "@/components/cro/PayScheduleField";
 import { RulesField } from "./RulesField";
 import { useLeaveGuard } from "@/components/cro/leave-guard";
@@ -94,7 +94,7 @@ export function StyleEditor({ initial, sample, sampleIsReal, requests, readOnly 
           <div className="qsty__layouts" role="radiogroup" aria-label="견적서 판">
             {LAYOUTS.map((l) => (
               <button key={l.key} type="button" role="radio" className="qsty__lay" aria-checked={(st.layout ?? "basic") === l.key} disabled={readOnly || !canLayout} onClick={() => set({ layout: l.key })}>
-                <span className="qsty__thumb" aria-hidden="true" inert><Cover head={sample.head} data={sample.data} style={{ ...st, layout: l.key }} i={1} total={pageCount(sample.data)} /></span>
+                <span className="qsty__thumb" aria-hidden="true" inert><Cover head={sample.head} data={sample.data} style={{ ...st, layout: l.key }} {...pageAt(sample.data, { ...st, layout: l.key }, "cover")} /></span>
                 <b>{l.name}</b>
               </button>
             ))}
@@ -171,8 +171,8 @@ export function StyleEditor({ initial, sample, sampleIsReal, requests, readOnly 
       <aside className="qsty__preview" aria-label="미리보기">
         <p className="qed__muted">{sampleIsReal ? "가장 최근 견적서로 보여요" : "견적서를 만들면 그 견적서로 보여요"}</p>
         <div className="qsty__pages">
-          <div className="qsty__page"><Cover head={sample.head} data={sample.data} style={st} i={1} total={pageCount(sample.data)} /></div>
-          <div className="qsty__page"><QuotePage head={sample.head} data={{ ...sample.data, rules: st.rules }} style={st} i={2} total={pageCount(sample.data)} /></div>
+          <div className="qsty__page"><Cover head={sample.head} data={sample.data} style={st} {...pageAt(sample.data, st, "cover")} /></div>
+          <div className="qsty__page"><QuotePage head={sample.head} data={{ ...sample.data, rules: st.rules }} style={st} {...pageAt(sample.data, st, "quote")} /></div>
         </div>
       </aside>
     </div>

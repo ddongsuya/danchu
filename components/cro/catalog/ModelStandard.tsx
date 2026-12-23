@@ -231,9 +231,9 @@ export function ModelStandard({ row: initialRow, siblings, others, book, readOnl
         </div>
 
         <aside className="ms__led" aria-labelledby="ms-led">
-          <div className="ms__lh"><span id="ms-led">표준가 계산</span><span className="ms__mut"><Link href="/cro/prices">단가표</Link> 기준</span></div>
+          <div className="ms__lh"><span id="ms-led">표준가 계산</span><span className="ms__mut"><Link href="/cro/prices?k=pd">단가표</Link> 기준</span></div>
           {book.items.length === 0 ? (
-            <p className="ms__mut">단가표가 비어 있어요. <Link href="/cro/prices">단가표</Link>에 단가를 넣으면 계산돼요.</p>
+            <p className="ms__mut">단가표가 비어 있어요. <Link href="/cro/prices?k=pd">단가표</Link>에 단가를 넣으면 계산돼요.</p>
           ) : (
             <table className="ms__lt">
               <tbody>

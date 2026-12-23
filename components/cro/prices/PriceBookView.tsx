@@ -291,7 +291,7 @@ export function PriceBookView({ initial, readOnly = false, loadError = false, lo
   return (
     <div className="pb" data-open={open ? "1" : undefined}>
       <header className="pb__head pb__head--act">
-        <h1>단가표</h1>
+        <h2 className="ss__h">효력</h2>
         <button type="button" className="b2 bsm" aria-expanded={bulk} onClick={() => setBulk((x) => !x)} disabled={off || !rows.length}>일괄 조정</button>
       </header>
       {bulk && <BulkAdjust cats={shown.filter((c) => rows.some((r) => r.category === c.k))} suppliers={[...new Set(rows.filter((r) => r.category === "animal").map((r) => r.attrs.supplier ?? ""))].sort((a, b) => Number(!a) - Number(!b))} countOf={(a) => adjusted(a).length} onApply={applyBulk} onClose={() => setBulk(false)} />}

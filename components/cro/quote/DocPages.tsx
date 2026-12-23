@@ -1,59 +1,29 @@
 /**
- * 견적서의 A4 페이지 (1부 표지 · 2부 견적서 · 3부 시험 상세 설명 · 4부 시험 수행 일정표 · 5부 시험 안내).
+ * 견적서의 A4 페이지 (표지 · 견적 내용 · 시험 상세 · 일정표). 네 갈래 모두 같은 순서이고 시험 상세는 갈래마다 다르다 (KindPages, PdPages).
  * PDF 저장(인쇄)·편집 화면의 미리보기·양식 미리보기가 같은 페이지를 쓴다. 상태가 없는 표시 전용 컴포넌트.
  * 문서는 화면 테마와 상관없이 종이색으로 고정한다 (quote.css .qd).
  *
- * 판(style.layout, 2026-11-13): 표지·견적서 머리·합계 자리·쪽 머리와 꼬리만 판마다 다르다.
- * 견적 내역 표(kindRows)·시험 상세(독성 군 구성, 효력·약동학·개별 분석 KindDetail)·일정표·시험 안내의 내용은
- * 모든 판이 같은 컴포넌트를 쓰므로, 네 갈래가 어느 판에서나 빠짐없이 나온다.
+ * 판(style.layout, 2026-11-13): 표지·견적 내용의 배치만 판마다 다르다. 시험 상세·일정표는 모든 판이 같은 내용을 쓴다.
  */
-import { anaLines } from "@/lib/analysis";
-import { docStyle, docTotals, inkOn, kindRows, kindSummary, mainAnimals, recoveryAnimals, scheduleWeeks, testKind, testLines, wonKorean, type DocData, type DocHead, type DocTest, type QuoteLayout, type QuoteStyle } from "@/lib/quote-doc";
-import { PD_ROLE, pkSamples } from "@/lib/kind-design";
-import { docGuides, GUIDES_PER_PAGE, type TestGuide } from "@/lib/test-guide";
-import { PdPages, pdDocTest } from "./PdPages";
+import { docStyle, docTotals, kindRows, kindSummary, mainAnimals, recoveryAnimals, scheduleWeeks, testKind, testLines, wonKorean, type DocData, type DocHead, type DocTest, type QuoteLayout, type QuoteStyle } from "@/lib/quote-doc";
+import { PdDetailSections, PdEvalSections, PdPages, pdDocTest } from "./PdPages";
+import { KindCover, KindDetail, KindQuote, quoteSheets } from "./KindPages";
+import { Foot, Head, Logo, brandVars } from "./doc-parts";
 import { docNoText } from "@/lib/quote-revs";
 
 const n = (v: number) => v.toLocaleString("ko-KR");
+const PART_SCHED = "시험 수행 일정표";
 
-export type PageKey = "cover" | "quote" | `detail:${string}` | "schedule" | `guide:${number}`;
+export type PageKey = "cover" | "quote" | `detail:${string}` | `eval:${string}` | "schedule";
 
-/** 5부 시험 안내를 쪽 단위로 나눈다. 끄거나 안내할 시험이 없으면 빈 배열 */
-export function guidePages(d: DocData): { g: TestGuide; nos: number[] }[][] {
-  if (d.visible.guide === false) return [];
-  const all = docGuides(d);
-  const out: { g: TestGuide; nos: number[] }[][] = [];
-  for (let k = 0; k < all.length; k += GUIDES_PER_PAGE) out.push(all.slice(k, k + GUIDES_PER_PAGE));
-  return out;
-}
-/** 전체 쪽 수 */
-export const pageCount = (d: DocData) => 3 + d.tests.length + guidePages(d).length;
-export const pageKeys = (d: DocData): PageKey[] => ["cover", "quote", ...d.tests.map((t) => `detail:${t.uid}` as PageKey), "schedule", ...guidePages(d).map((_, k) => `guide:${k}` as PageKey)];
-
-export function Logo({ style }: { style: QuoteStyle }) {
-  if (style.logo) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img className="qd__logo" src={style.logo} alt={style.supplier.name || "기관 로고"} />;
-  }
-  return <span className="qd__logotext">{style.supplier.name || "기관명"}</span>;
-}
-
-export function Head({ head, style, right }: { head: DocHead; style: QuoteStyle; right: React.ReactNode }) {
-  return (
-    <header className="qd__head" data-pos={style.logoPos}>
-      <Logo style={style} />
-      <div className="qd__meta">{right}</div>
-    </header>
-  );
-}
-
-export function Foot({ label, i, total }: { label: string; i: number; total: number }) {
-  return (
-    <footer className="qd__foot">
-      <span>{label}</span>
-      <span className="qd__num">{i} / {total}</span>
-    </footer>
-  );
+const isPd = (t: DocTest) => testKind(t) === "pd" && !!t.kd?.pd;
+/** 쪽 순서. 효력은 시험 상세와 평가항목 두 쪽, 나머지는 한 쪽 */
+export const pageKeys = (d: DocData): PageKey[] => ["cover", "quote", ...d.tests.flatMap((t) => [`detail:${t.uid}` as PageKey, ...(isPd(t) ? [`eval:${t.uid}` as PageKey] : [])]), "schedule"];
+const extraQuote = (d: DocData, style: QuoteStyle) => (lay(style) === "basic" ? quoteSheets(d).length - 1 : 0);
+/** 이 쪽의 번호와 전체 쪽 수. 견적 내용이 길면 두 쪽 이상을 차지한다 */
+export function pageAt(d: DocData, style: QuoteStyle, key: PageKey): { i: number; total: number } {
+  const keys = pageKeys(d), x = extraQuote(d, style), k = keys.indexOf(key);
+  return { i: k + 1 + (k > 1 ? x : 0), total: keys.length + x };
 }
 
 const lay = (s: QuoteStyle): QuoteLayout => s.layout ?? "basic";
@@ -110,7 +80,7 @@ function Frame({ head, style, data, part, i, total, cls = "", own = false, band,
   const L = lay(style);
   const foot = <Foot label={footLine(L, head, style, data, part)} i={i} total={total} />;
   const meta = L === "basic"
-    ? <><div>견적번호 <span className="qd__num">{docNoText(head)}</span></div><div>{part.startsWith("2부") || part.startsWith("3부") ? <>작성일 <span className="qd__num">{head.issuedOn}</span></> : part}</div></>
+    ? <><div>견적번호 <span className="qd__num">{docNoText(head)}</span></div><div>{part !== PART_SCHED ? <>작성일 <span className="qd__num">{head.issuedOn}</span></> : part}</div></>
     : <><div>{part}</div><div>견적번호 <span className="qd__num">{docNoText(head)}</span></div></>;
   if (L === "side") {
     return (
@@ -148,50 +118,13 @@ export function groupLine(t: DocTest): string {
   return `${t.groups.length}군, ${mainAnimals(t.groups) + recoveryAnimals(t.groups)}마리`;
 }
 
-function BasicCover({ head, data, style, i, total }: { head: DocHead; data: DocData; style: QuoteStyle; i: number; total: number }) {
-  const glp = [...new Set(data.tests.map((t) => t.cond.glp).filter(Boolean))].join(", ");
-  return (
-    <section className="qd qd--cover" style={brandVars(style)}>
-      <Head head={head} style={style} right={<div>견적번호 <span className="qd__num">{docNoText(head)}</span></div>} />
-      <div className="qd__cover">
-        <h1 className="qd__title">견적서</h1>
-        <p className="qd__sub">{head.title}</p>
-      </div>
-      <dl className="qd__kv">
-        <div><dt>의뢰자</dt><dd>{head.client || " "}</dd></div>
-        {head.substance && <div><dt>시험물질</dt><dd>{head.substance}</dd></div>}
-        {glp && <div><dt>시험 기준</dt><dd>{glp}</dd></div>}
-        <div><dt>작성일</dt><dd className="qd__num">{head.issuedOn}</dd></div>
-        {head.validUntil && <div><dt>견적 유효기간</dt><dd><span className="qd__num">{head.validUntil}</span>까지</dd></div>}
-      </dl>
-      {data.tests.length > 0 && (
-        <div className="qd__incl">
-          <h2>포함 시험</h2>
-          <ol>{data.tests.map((t) => <li key={t.uid}>{t.title}{condLine(t) ? ` (${condLine(t)})` : ""}</li>)}</ol>
-        </div>
-      )}
-      <div className="qd__supplier">
-        <div>
-          <span className="qd__cap">공급자</span>
-          <b>{style.supplier.name || "기관명"}</b>
-          {[style.supplier.address, style.supplier.contact].filter(Boolean).join(" · ") && <span>{[style.supplier.address, style.supplier.contact].filter(Boolean).join(" · ")}</span>}
-          {[style.supplier.person, style.supplier.email].filter(Boolean).join(" · ") && <span>{[style.supplier.person, style.supplier.email].filter(Boolean).join(" · ")}</span>}
-        </div>
-        <span className="qd__num">{i} / {total}</span>
-      </div>
-    </section>
-  );
-}
-
 /** 목차: 부·이름·쪽 */
 function tocRows(d: DocData): [string, string, string][] {
-  const nt = d.tests.length;
-  const ng = guidePages(d).length;
+  const nt = pageKeys(d).length - 3;
   const span = (a: number, b: number) => (a === b ? String(a) : `${a}~${b}`);
   const out: [string, string, string][] = [["2부", "견적서", "2"]];
   if (nt) out.push(["3부", "시험 상세 설명", span(3, 2 + nt)]);
   out.push(["4부", "시험 수행 일정표", String(3 + nt)]);
-  if (ng) out.push(["5부", "시험 안내", span(4 + nt, 3 + nt + ng)]);
   return out;
 }
 function Toc({ data, head = true }: { data: DocData; head?: boolean }) {
@@ -229,11 +162,11 @@ function Brand({ style }: { style: QuoteStyle }) {
 
 export function Cover(p: { head: DocHead; data: DocData; style: QuoteStyle; i: number; total: number }) {
   const L = lay(p.style);
-  if (L === "basic") return <BasicCover {...p} />;
+  if (L === "basic") return <KindCover {...p} />;
   const { head, data, style, i, total } = p;
   const t = docTotals(data);
   const w = scheduleWeeks(data);
-  const fr = { head, style, data, part: "1부 표지", i, total, own: true, cls: "qd--cover" };
+  const fr = { head, style, data, part: "표지", i, total, own: true, cls: "qd--cover" };
   const client = head.client || "의뢰자";
 
   if (L === "summary") return (
@@ -360,7 +293,7 @@ function termRows(head: DocHead, data: DocData): [string, React.ReactNode][] {
   const days = head.validUntil ? Math.round((Date.parse(head.validUntil) - Date.parse(head.issuedOn)) / 864e5) : 0;
   const terms: [string, React.ReactNode][] = [];
   if (head.validUntil) terms.push(["견적 유효기간", <><span className="qd__num">{head.validUntil}</span>까지{days > 0 ? ` (작성일부터 ${days}일)` : ""}</>]);
-  if (weeks) terms.push(["수행 기간", `착수부터 최종 보고서까지 ${weeks}주 (4부 일정표)`]);
+  if (weeks) terms.push(["수행 기간", `착수부터 최종 보고서까지 ${weeks}주 (시험 수행 일정표)`]);
   if (data.terms.pay) terms.push(["결제 조건", data.terms.pay]);
   if (data.terms.extra) terms.push(["별도 비용", data.terms.extra]);
   if (data.terms.note) terms.push(["비고", data.terms.note]);
@@ -405,8 +338,8 @@ function Items({ data }: { data: DocData }) {
   );
 }
 
-/** 합계: 기본 판은 "합계금액", 다른 판은 "견적 총액" */
-function Totals({ data, basic = false }: { data: DocData; basic?: boolean }) {
+/** 합계 */
+function Totals({ data }: { data: DocData }) {
   const t = docTotals(data);
   return (
     <dl className="qd__totals">
@@ -414,8 +347,8 @@ function Totals({ data, basic = false }: { data: DocData; basic?: boolean }) {
       {t.discount > 0 && <div><dt>할인</dt><dd className="qd__num">- {n(t.discount)}</dd></div>}
       {t.rounding !== 0 && <div><dt>단수 정리</dt><dd className="qd__num">{t.rounding < 0 ? `- ${n(-t.rounding)}` : `+ ${n(t.rounding)}`}</dd></div>}
       <div><dt>공급가액</dt><dd className="qd__num">{n(t.supply)}</dd></div>
-      <div><dt>{basic ? "부가세 (10%)" : "부가가치세 10%"}</dt><dd className="qd__num">{n(t.vat)}</dd></div>
-      <div className="qd__grand"><dt>{basic ? "합계금액" : "견적 총액"}</dt><dd className="qd__num">{n(t.grand)}</dd></div>
+      <div><dt>부가가치세 10%</dt><dd className="qd__num">{n(t.vat)}</dd></div>
+      <div className="qd__grand"><dt>견적 총액</dt><dd className="qd__num">{n(t.grand)}</dd></div>
     </dl>
   );
 }
@@ -429,20 +362,10 @@ export function QuotePage({ head, data, style, i, total }: { head: DocHead; data
   const t = docTotals(data);
   const terms = termRows(head, data);
   const w = scheduleWeeks(data);
-  const fr = { head, style, data, part: "2부 견적서", i, total };
+  const fr = { head, style, data, part: "견적 내용", i, total };
   const client = head.client || "의뢰자";
 
-  if (L === "basic") return (
-    <Frame {...fr}>
-      <h1 className="qd__h1">견적서</h1>
-      <p className="qd__lead">아래와 같이 견적합니다. 금액 단위 원, 부가세 별도.</p>
-      <h2 className="qd__h2">견적 내역</h2>
-      <Items data={data} />
-      <Totals data={data} basic />
-      {terms.length > 0 && <><h2 className="qd__h2">거래 조건</h2><TermList rows={terms} /></>}
-      <div className="qd__sign"><span>담당자</span><span>기관 직인</span></div>
-    </Frame>
-  );
+  if (L === "basic") return <KindQuote head={head} data={data} style={style} i={i} total={total} />;
 
   if (L === "summary") return (
     <Frame {...fr} own>
@@ -559,70 +482,6 @@ export function GroupTable({ t }: { t: DocTest }) {
   );
 }
 
-/** 효력·약동학·개별 분석의 설계 (3부) */
-function KindDetail({ t }: { t: DocTest }) {
-  const k = testKind(t);
-  const pd = k === "pd" ? t.kd?.pd : undefined;
-  const pk = k === "pk" ? t.kd?.pk : undefined;
-  const ot = k === "other" ? t.kd?.other : undefined;
-  return (
-    <>
-      {pd && (
-        <>
-          {(pd.model || pd.induction) && <dl className="qd__cond">{pd.model && <div><dt>질환 모델</dt><dd>{pd.model}</dd></div>}{pd.induction && <div><dt>유발</dt><dd>{pd.induction}</dd></div>}</dl>}
-          {pd.groups.length > 0 && (
-            <>
-              <h2 className="qd__h2">군 구성</h2>
-              <table className="qd__groups">
-                <thead><tr><th>군</th><th>처치</th><th>용량</th><th className="r">군당 수</th></tr></thead>
-                <tbody>{pd.groups.map((g) => <tr key={g.id}><td>{g.label} <small>{PD_ROLE[g.role]}</small></td><td>{g.treat}</td><td>{g.dose}</td><td className="r qd__num">{g.n}</td></tr>)}</tbody>
-                <tfoot><tr><td>합계</td><td /><td /><td className="r qd__num">{pd.groups.reduce((a, g) => a + g.n, 0)}</td></tr></tfoot>
-              </table>
-            </>
-          )}
-          {pd.endpoints.length > 0 && <><h2 className="qd__h2">평가 지표</h2><ul className="qd__evals">{pd.endpoints.map((e) => <li key={e}>{e}</li>)}</ul></>}
-        </>
-      )}
-      {pk && (
-        <>
-          {pk.types.length > 0 && <dl className="qd__cond"><div><dt>시험 종류</dt><dd>{pk.types.join(", ")}</dd></div></dl>}
-          {pk.groups.length > 0 && (
-            <>
-              <h2 className="qd__h2">용량군</h2>
-              <table className="qd__groups">
-                <thead><tr><th>군</th><th>투여경로</th><th>용량</th><th className="r">마리</th></tr></thead>
-                <tbody>{pk.groups.map((g) => <tr key={g.id}><td>{g.label}</td><td>{g.route}</td><td>{g.dose}</td><td className="r qd__num">{g.n}</td></tr>)}</tbody>
-              </table>
-            </>
-          )}
-          <h2 className="qd__h2">채혈과 분석</h2>
-          <dl className="qd__cond">
-            {pk.times.length > 0 && <div><dt>채혈 시점</dt><dd>{pk.times.join(", ")} ({pk.times.length}시점)</dd></div>}
-            {pk.matrix.length > 0 && <div><dt>검체</dt><dd>{pk.matrix.join(", ")}</dd></div>}
-            {pkSamples(pk) > 0 && <div><dt>검체 수</dt><dd className="qd__num">{pkSamples(pk)}검체</dd></div>}
-            {pk.method && <div><dt>분석법</dt><dd>{pk.method === "dev" ? "분석법 개발 포함" : "의뢰자 분석법 사용"}</dd></div>}
-            {pk.params.length > 0 && <div><dt>파라미터</dt><dd>{pk.params.join(", ")}</dd></div>}
-          </dl>
-        </>
-      )}
-      {ot && (ot.sample || ot.n > 0) && (
-        <dl className="qd__cond">{ot.sample && <div><dt>시료</dt><dd>{ot.sample}</dd></div>}{ot.n > 0 && <div><dt>검체 수</dt><dd className="qd__num">{ot.n}검체</dd></div>}</dl>
-      )}
-      {ot?.ana?.use && anaLines(ot.ana, ot.n).length > 0 && (
-        <>
-          <h2 className="qd__h2">분석 항목</h2>
-          <table className="qd__groups">
-            <thead><tr><th>항목</th><th>단위</th><th className="r">수량</th></tr></thead>
-            <tbody>{anaLines(ot.ana, ot.n).map((l) => <tr key={l.id}><td>{l.label}</td><td>{l.unit}</td><td className="r qd__num">{l.qty}</td></tr>)}</tbody>
-          </table>
-        </>
-      )}
-      {t.why && <><h2 className="qd__h2">요청과 다르게 설계한 이유</h2><p className="qd__desc">{t.why}</p></>}
-      {t.asks && t.asks.length > 0 && <><h2 className="qd__h2">확인이 필요한 사항</h2><ol className="qd__evals">{t.asks.map((a) => <li key={a}>{a}</li>)}</ol></>}
-    </>
-  );
-}
-
 export const COND_LABEL: [keyof DocTest["cond"], string][] = [["species", "실험동물"], ["route", "투여경로"], ["dosing", "투여기간"], ["recovery", "회복기간"], ["glp", "시험 기준"], ["guideline", "참고 가이드라인"]];
 
 /** 시험 한 건의 머리 숫자: 금액(시험별 금액을 보일 때만) · 구성(독성 군·마리, 효력 군·마리, 약동학 군·시점·검체, 개별 분석 검체) · 기간 · 시험 기준 */
@@ -636,13 +495,12 @@ function testFacts(t: DocTest, data?: DocData): [string, React.ReactNode][] {
   return out;
 }
 
-export function DetailPage({ head, t, idx, count, style, i, total, data }: { head: DocHead; t: DocTest; idx: number; count: number; style: QuoteStyle; i: number; total: number; data?: DocData }) {
+export function DetailPage({ head, t, idx, count, style, i, total, data, evalPage = false }: { /** 효력의 두 번째 쪽(평가항목) */ evalPage?: boolean; head: DocHead; t: DocTest; idx: number; count: number; style: QuoteStyle; i: number; total: number; data?: DocData }) {
   const L = lay(style);
-  const evals = t.evals.filter((e) => e.on);
   const facts = testFacts(t, data);
-  const part = "3부 시험 상세 설명";
+  const part = "시험 상세";
   return (
-    <Frame head={head} style={style} data={data} part={part} i={i} total={total} band={L === "side" ? { extra: facts } : undefined}>
+    <Frame head={head} style={style} data={data} part={part} i={i} total={total} cls="qp" band={L === "side" ? { extra: facts } : undefined}>
       <p className="qd__cap">시험 {idx + 1} / {count}</p>
       {L === "sign" ? (
         <div className="qd__hd">
@@ -651,8 +509,8 @@ export function DetailPage({ head, t, idx, count, style, i, total, data }: { hea
         </div>
       ) : (
         <>
-          <h1 className="qd__h1">{t.title}</h1>
-          {t.subtitle && <p className="qd__lead">{t.subtitle}</p>}
+          <h1 className={L === "basic" ? "qp__h1" : "qd__h1"}>{t.title}{evalPage ? " 평가항목" : ""}</h1>
+          {L !== "basic" && t.subtitle && <p className="qd__lead">{t.subtitle}</p>}
           {L !== "basic" && L !== "side" && facts.length > 0 && (
             L === "sentence"
               ? <dl className="qd__stack">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
@@ -662,12 +520,7 @@ export function DetailPage({ head, t, idx, count, style, i, total, data }: { hea
           )}
         </>
       )}
-      <h2 className="qd__h2">시험 조건</h2>
-      <dl className="qd__cond">{COND_LABEL.filter(([k]) => t.cond[k] && !(k === "recovery" && !t.groups.length && t.cond[k] === "없음")).map(([k, label]) => <div key={k}><dt>{label}</dt><dd>{t.cond[k]}</dd></div>)}</dl>
-      {t.groups.length > 0 && <><h2 className="qd__h2">군 구성</h2><GroupTable t={t} /></>}
-      <KindDetail t={t} />
-      {evals.length > 0 && <><h2 className="qd__h2">평가항목</h2><ul className="qd__evals">{evals.map((e) => <li key={e.name}>{e.name}</li>)}</ul></>}
-      {t.description && <><h2 className="qd__h2">시험 설명</h2><p className="qd__desc">{t.description}</p></>}
+      {isPd(t) ? (evalPage ? <PdEvalSections t={t} /> : <PdDetailSections t={t} />) : <KindDetail t={t} data={data} />}
     </Frame>
   );
 }
@@ -679,7 +532,7 @@ export function SchedulePage({ head, data, style, i, total }: { head: DocHead; d
   const ticks = Array.from({ length: W }, (_, k) => k + 1);
   const pct = (w: number) => `${(w / W) * 100}%`;
   return (
-    <Frame head={head} style={style} data={data} part="4부 시험 수행 일정표" i={i} total={total} cls="qd--land">
+    <Frame head={head} style={style} data={data} part={PART_SCHED} i={i} total={total} cls="qd--land">
       <h1 className="qd__h1">시험 수행 일정표</h1>
       <p className="qd__lead">시험물질 입고 주를 1주로 셉니다. 착수일이 정해지면 날짜로 다시 맞춥니다.</p>
       <div className="qd__gantt" style={{ ["--w" as string]: W }}>
@@ -710,48 +563,22 @@ export function SchedulePage({ head, data, style, i, total }: { head: DocHead; d
   );
 }
 
-/** 5부 시험 안내: 견적서에 든 시험이 어떤 시험인지 (공개 가이드라인의 일반 설명, lib/test-guide.ts) */
-export function GuidePage({ head, items, part, parts, style, i, total, data }: { head: DocHead; items: { g: TestGuide; nos: number[] }[]; part: number; parts: number; style: QuoteStyle; i: number; total: number; data?: DocData }) {
-  return (
-    <Frame head={head} style={style} data={data} part={`5부 시험 안내${parts > 1 ? ` (${part + 1}/${parts})` : ""}`} i={i} total={total}>
-      <h1 className="qd__h1">시험 안내</h1>
-      <p className="qd__lead">견적에 포함된 시험의 일반적인 목적과 평가 내용입니다. 이 견적의 설계는 3부 시험 상세 설명을 따릅니다.</p>
-      {items.map(({ g, nos }) => (
-        <article className="qd__guide" key={g.key}>
-          <h2 className="qd__h2">{g.name}<small>시험 {nos.join(", ")}</small></h2>
-          <p className="qd__desc">{g.what}</p>
-          <dl className="qd__gkv">
-            <div><dt>용도</dt><dd>{g.why}</dd></div>
-            <div><dt>주요 평가</dt><dd>{g.looks.join(", ")}</dd></div>
-            <div><dt>관련 기준</dt><dd>{g.basis}</dd></div>
-          </dl>
-        </article>
-      ))}
-    </Frame>
-  );
-}
-
-export function brandVars(style: QuoteStyle): React.CSSProperties {
-  const c = style.brandColor && /^#[0-9a-f]{6}$/i.test(style.brandColor) ? style.brandColor : "#1b1b19";
-  return { ["--qd-brand" as string]: c, ["--qd-on" as string]: inkOn(c) };
-}
-
-/** 5부 전체 (인쇄·PDF). 견적서에 판을 따로 골랐으면 그 판으로 */
+/** 견적서 전체 (인쇄·PDF). 견적서에 판을 따로 골랐으면 그 판으로 */
 export function DocPages({ head, data, style: orgStyle }: { head: DocHead; data: DocData; style: QuoteStyle }) {
   const style = docStyle(orgStyle, data);
   // 효력 시험 하나 + 단가표 방식이면 효력 견적서 4쪽 (0047)
   const pdx = pdDocTest(data);
   if (pdx) return <div className="qd-pages"><PdPages head={head} data={data} style={style} t={pdx.t} q={pdx.q} /></div>;
-  const guides = guidePages(data);
-  const sched = 3 + data.tests.length;
-  const total = sched + guides.length;
+  const at = (k: PageKey) => pageAt(data, style, k);
   return (
     <div className="qd-pages">
-      <Cover head={head} data={data} style={style} i={1} total={total} />
-      <QuotePage head={head} data={data} style={style} i={2} total={total} />
-      {data.tests.map((t, k) => <DetailPage key={t.uid} head={head} t={t} idx={k} count={data.tests.length} style={style} i={3 + k} total={total} data={data} />)}
-      <SchedulePage head={head} data={data} style={style} i={sched} total={total} />
-      {guides.map((items, k) => <GuidePage key={k} head={head} items={items} part={k} parts={guides.length} style={style} i={sched + 1 + k} total={total} data={data} />)}
+      <Cover head={head} data={data} style={style} {...at("cover")} />
+      <QuotePage head={head} data={data} style={style} {...at("quote")} />
+      {data.tests.flatMap((t, k) => {
+        const p = { head, t, idx: k, count: data.tests.length, style, data };
+        return [<DetailPage key={t.uid} {...p} {...at(`detail:${t.uid}`)} />, ...(isPd(t) ? [<DetailPage key={`${t.uid}e`} {...p} {...at(`eval:${t.uid}`)} evalPage />] : [])];
+      })}
+      <SchedulePage head={head} data={data} style={style} {...at("schedule")} />
     </div>
   );
 }

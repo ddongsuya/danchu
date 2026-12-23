@@ -1,10 +1,10 @@
 import { requireSession } from "@/lib/auth";
 import { dbReady } from "@/lib/data";
 import { loadCatalog } from "@/lib/catalog-db";
-import { analysisOf } from "@/lib/analysis";
+import { nowPrices } from "@/lib/analysis-now";
 import { loadAnalyses } from "@/lib/std-sheets-db";
 import { PendingOrg } from "@/components/cro/PendingOrg";
-import { AnalysisView, type NowPrice } from "@/components/cro/catalog/AnalysisView";
+import { AnalysisView } from "@/components/cro/catalog/AnalysisView";
 import { ErrorState } from "@/components/ui/ErrorState";
 import "@/components/cro/prices/prices.css";
 import "@/components/cro/catalog/std-sheets.css";
@@ -18,9 +18,7 @@ export default async function CroAnalysisPage() {
   if (!org) return <PendingOrg org={null} pendingOrg={s.pendingOrg} />;
   const load = async () => {
     const [sheets, rows] = dbReady() ? await Promise.all([loadAnalyses(org.id), loadCatalog(org.id)]) : [{}, []];
-    // 지금 시험 표준에 적힌 금액 (분석 항목 단가를 정하기 전의 1식·검체당 금액)
-    const now: NowPrice[] = rows.flatMap((r) => { const a = analysisOf(r.item_key), p = r.std_price ?? r.price_min; return a && p != null ? [{ key: a.key, line: a.focus?.[0] ?? null, item: r.item, price: p, perSample: r.unit === "per_sample" }] : []; });
-    return { sheets, now };
+    return { sheets, now: nowPrices(rows) };
   };
   const got = await load().catch((e) => { console.error("analysis page", e); return null; });
   if (!got) return <><div className="ph"><div><h1>개별 분석</h1></div></div><ErrorState title="개별 분석 단가를 불러오지 못했어요" /></>;

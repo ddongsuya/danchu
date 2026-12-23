@@ -217,7 +217,7 @@ export function PdReflect({ head, t, book, readOnly, set, onNext, onPreview, nex
             <button type="button" className="btxt rf__all" aria-pressed={all} onClick={() => { setAll((v) => !v); setOpenUse(null); }}>{all ? "모든 항목" : "바뀐 사용량만"}</button>
           </div>
           {!q ? (
-            <p className="ms__mut">단가표가 비어 있어요. <Link href="/cro/prices">단가표</Link>에 단가를 넣으면 계산돼요.</p>
+            <p className="ms__mut">단가표가 비어 있어요. <Link href="/cro/prices?k=pd">단가표</Link>에 단가를 넣으면 계산돼요.</p>
           ) : (
             <table className="ms__lt">
               <tbody>
