@@ -155,10 +155,17 @@ describe("확인할 곳", () => {
 describe("견적서 직접 만들기의 공통 조건", () => {
   const rat: CatalogRow = { ...host, species: ["SD 랫드", "비글"], route: "경구(PO)", routes: ["경구(PO)", "정맥(IV)"], glp: "GLP", std_price: 30, cond_prices: [{ species: "비글", price: 90 }] };
   const open = (t: DocTest) => docChecks(docOf([t])).filter((c) => !c.done).map((c) => `${c.kind}:${c.label}`);
-  it("비운 조건은 기관 기준으로 넣고 확인할 곳에 남긴다", () => {
+  it("비운 조건은 기관 기준으로 넣고, 표준이 여럿인 칸만 확인할 곳에 남긴다", () => {
     const t = directTest(rat, [], { species: "", route: "", glp: "" });
     expect(t.std.price).toBe(30);
     expect(open(t)).toEqual(expect.arrayContaining(["blank:동물종", "blank:투여 경로", "blank:GLP 여부", "blank:회복시험"]));
+  });
+  it("표준이 하나뿐인 동물종·경로는 직접 만들기에서 묻지 않는다", () => {
+    const one = { ...rat, species: ["SD 랫드"], routes: ["경구(PO)"], cond_prices: [] };
+    const t = directTest(one, [], { species: "", route: "", glp: "" });
+    expect([t.cond.species, t.cond.route]).toEqual(["SD 랫드", "경구(PO)"]);
+    expect(open(t).filter((x) => /동물종|경로/.test(x))).toEqual([]);
+    expect(open(t)).toEqual(expect.arrayContaining(["blank:GLP 여부", "blank:회복시험"]));
   });
   it("기관이 하는 동물종이면 그 표준가로 바꾸고 다시 묻지 않는다", () => {
     const t = directTest(rat, [], { species: "비글", route: "경구(PO)", glp: "GLP" });

@@ -124,7 +124,12 @@ export function directTest(c: CatalogRow, rates: Rate[], a: Common): DocTest {
   const pick = (asked: string, list: string[], label: string) => { if (!animal || !asked || !list.length || /^해당 없음/.test(list[0])) return undefined; if (list.includes(asked)) return asked; left.push(label); return undefined; };
   const species = pick(a.species, c.species, "동물종"), route = pick(a.route, routes, "투여경로");
   const on = species || route ? switchCond(t, { species, route }) : t;
-  return withTodos(on, c, { [`${c.category}.species`]: a.species ? [a.species] : [], [`${c.category}.glpLevel`]: a.glp, route: a.route }, left);
+  const done = withTodos(on, c, { [`${c.category}.species`]: a.species ? [a.species] : [], [`${c.category}.glpLevel`]: a.glp, route: a.route }, left);
+  // 직접 만들기는 기관이 자기 표준에서 고른 것이라, 고를 것이 하나뿐인 칸은 확인할 곳으로 올리지 않는다 (2026-12-23).
+  // 동물종·투여 경로는 표준이 여럿이면 금액이 달라져 그대로 묻는다. GLP·회복시험·TK 도 기관이 고르는 것이라 남긴다
+  const one = { species: c.species.length < 2, route: routes.length < 2, groups: true, endpoints: true, sampling: true } as Record<string, boolean>;
+  const todos = (done.todos ?? []).filter((x) => x.kind !== "blank" || !x.std || !one[x.key]);
+  return { ...done, ...(todos.length ? { todos } : { todos: undefined }) };
 }
 
 export type CheckKind = "price" | "rate" | "blank" | "diff" | "mixed";

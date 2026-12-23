@@ -368,6 +368,8 @@ export function firstPick(key: string, s: AnaSheet, text: string, focus?: string
   const pick: AnaPick = { on: [], m: 1, runs: 1, female: null, organs: null, qty: {} };
   if (focus) return { ...pick, on: focus.filter((id) => ids.has(id)) };
   const sp = ANALYSES[key];
+  // 요청 글이 없으면(직접 만들기) 기관 표준 구성 그대로 시작한다 (2026-12-23)
+  if (!t && s.std?.on.length) return { ...pick, m: s.std.m, on: s.std.on.filter((id) => ids.has(id)) };
   let on: string[] = [];
   if (sp.histo) on = ["histo|make", "histo|read", "stain|H&E", ...slots.filter((x) => x.id.startsWith("stain|") && x.label !== "H&E" && t.includes(norm(x.label.replace(/\(.*/, "")))).map((x) => x.id)];
   else {
