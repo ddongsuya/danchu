@@ -4,7 +4,7 @@ import { catalogItems, itemKey, newVariant, type CatalogRow } from "@/lib/catalo
 import {
   addParts, blockers, docChecks, dropTest, enterPrice, openChecks, priceMissing, settleAmount, settleBlank, settleStandard, swapRecovery, withTodos,
 } from "@/lib/quote-checks";
-import { directTest } from "@/lib/quote-checks";
+import { askedChanges, directTest, settleStd } from "@/lib/quote-checks";
 import type { Cat } from "@/lib/rfq-schema";
 import { cleanDocData, DEFAULT_VISIBLE, docMatchesQuote, docTotals, EMPTY_TERMS, priceOf, replyLines, testFromCatalog, testLines, type DocData, type DocTest } from "@/lib/quote-doc";
 
@@ -176,5 +176,29 @@ describe("견적서 직접 만들기의 공통 조건", () => {
     const t = directTest(rat, [], { species: "미니피그", route: "", glp: "GLP" });
     expect(t.cond.species).toBe("SD 랫드");
     expect(open(t)).toContain("diff:동물종");
+  });
+});
+
+describe("의뢰자가 적은 조건", () => {
+  it("요청서 줄과 표준에서 다른 곳을 함께 세고, 같은 항목은 한 번만 센다", () => {
+    const t: DocTest = { ...hostTest(), orig: { lines: [["동물종", "비글"], ["투여 기간", "4주"], ["양성 대조군", ""]] }, todos: [{ kind: "diff", key: "species", label: "동물종", asked: "비글", std: "SD 랫드" }, { kind: "blank", key: "route", label: "투여 경로", asked: "", std: "경구(PO)" }] };
+    expect(askedChanges(docOf([t])).map((x) => `${x.label}:${x.asked}`)).toEqual(["동물종:비글", "투여 기간:4주"]);
+  });
+
+  it("시험만 고른 요청은 비어 있다", () => {
+    const t: DocTest = { ...hostTest(), todos: [{ kind: "blank", key: "route", label: "투여 경로", asked: "", std: "경구(PO)" }] };
+    expect(askedChanges(docOf([t]))).toEqual([]);
+  });
+
+  it("시험만 고른 요청은 빈 조건을 기관 표준으로 정해 둔다", () => {
+    const t: DocTest = { ...hostTest(), todos: [{ kind: "blank", key: "route", label: "투여 경로", asked: "", std: "경구(PO)" }, { kind: "blank", key: "recovery", label: "회복시험", asked: "", std: "없음" }, { kind: "blank", key: "design", label: "군 구성", asked: "", std: "" }] };
+    const done = settleStd(docOf([t]));
+    expect(done.tests[0].todos!.map((x) => `${x.key}:${!!x.done}`)).toEqual(["route:true", "recovery:true", "design:false"]);
+    expect(openChecks(done).filter((c) => c.kind === "blank").map((c) => c.key)).toEqual(["design"]);
+  });
+
+  it("상세 요청이 있으면 빈 조건을 그대로 묻는다", () => {
+    const t: DocTest = { ...hostTest(), orig: { lines: [["동물종", "비글"]] }, todos: [{ kind: "blank", key: "route", label: "투여 경로", asked: "", std: "경구(PO)" }] };
+    expect(settleStd(docOf([t])).tests[0].todos![0].done).toBeUndefined();
   });
 });

@@ -310,7 +310,7 @@ function Detail({ item, paths, companyOf, today, files, draft, quota }: { draft?
         ) : (
           <>
             <Link href={`/cro/r/${item.id}`} className="b2">요청서 전체 보기</Link>
-            {draft?.lines.length ? <Link href={`/cro/docs/new?invite=${item.id}`} className="b1">{draft.open ? `확인할 곳 ${draft.open}곳 처리` : "견적서 초안 열기"}</Link> : item.action && <Link href={item.action.href} className="b1">{item.action.label}</Link>}
+            {draft?.lines.length ? <Link href={`/cro/docs/new?invite=${item.id}`} className="b1">{draft.open ? `확인할 곳 ${draft.open}곳 처리` : draft.asked ? "상세 요청 반영하기" : "표준 견적서로 회신"}</Link> : item.action && <Link href={item.action.href} className="b1">{item.action.label}</Link>}
           </>
         )}
       </div>

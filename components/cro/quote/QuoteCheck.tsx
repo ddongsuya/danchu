@@ -16,7 +16,7 @@ import { KindPriceQ, KindTab } from "./KindQ";
 import { DaySchema } from "./PdPages";
 import { PkSchema, WeekSchema } from "./KindPages";
 import {
-  NONGLP_LABEL, PRICE_LINE, addParts, adoptStd, blockers, docChecks, enterPrice, enterRate, priceMissing, settleAmount, settleBlank, settleStandard, stdMoved, swapRecovery, type Check,
+  NONGLP_LABEL, PRICE_LINE, addParts, adoptStd, askedChanges, blockers, docChecks, enterPrice, enterRate, priceMissing, settleAmount, settleBlank, settleStandard, stdMoved, swapRecovery, type Check,
 } from "@/lib/quote-checks";
 import { defaultRates, docTotals, kindRows, kindSummary, pkRates, testKind, testLines, type DocData, type DocHead, type DocTest, type Rate } from "@/lib/quote-doc";
 import type { DetailLine } from "@/lib/detail-quote";
@@ -108,6 +108,9 @@ export function QuoteCheck({ head, initial, catalog, sheets, rates, prev = null,
   const gapIds = [...rateSeen, ...openIds.filter((x) => !rateSeen.includes(x))];
   const setT = (uid: string) => (p: Partial<DocTest> | ((t: DocTest) => DocTest)) => set((d) => ({ ...d, tests: d.tests.map((t) => (t.uid === uid ? (typeof p === "function" ? p(t) : { ...t, ...p }) : t)) }));
   const left = priceLeft + openRates.length + diffs.filter((c) => !c.done).length + blanks.filter((c) => !c.done).length;
+  // 의뢰자가 적은 상세 요청. 없으면 기관 표준 그대로 보내는 요청이다 (2026-12-24)
+  const wanted = useMemo(() => askedChanges(data), [data]);
+  const stdOnly = !!head.inviteId && !wanted.length && !asked;
   const stop = blockers(data);
   const diff = useMemo(() => (prev ? revDiff(prev.data, data) : null), [prev, data]);
   const no = docNoText(head);
@@ -141,8 +144,9 @@ export function QuoteCheck({ head, initial, catalog, sheets, rates, prev = null,
     <div className="qc">
       <header className="ph">
         <div>
-          <h1>{prev ? "수정 견적 " : ""}{left ? `확인할 곳 ${left}곳` : "확인할 곳 없음"}</h1>
+          <h1>{prev ? "수정 견적 " : ""}{left ? `확인할 곳 ${left}곳` : stdOnly ? "표준 견적서 그대로" : "확인할 곳 없음"}</h1>
           <p>{[head.client, head.substance, no].filter(Boolean).join(" · ")}</p>
+          {head.inviteId && !prev && <p className="qc__case">{wanted.length ? `의뢰자가 적은 조건 ${wanted.length}곳을 기관 표준에 반영했어요.` : "의뢰자가 시험만 골랐어요. 기관 표준 그대로예요."}</p>}
         </div>
         <span role="status" className="qc__sv">{readOnly ? "읽기 전용" : saveStatus(saved, savedAt)}</span>
       </header>
@@ -363,8 +367,10 @@ export function QuoteCheck({ head, initial, catalog, sheets, rates, prev = null,
           {toSave.length + anaSave.length + rateSave.length > 0 && <p className="qc__muted">시험 표준에 저장 {toSave.length + anaSave.length + rateSave.length}건</p>}
           {!left && stop.map((b) => <p key={b} className="qc__err">{b}</p>)}
           {err && <p role="alert" className="qc__err">{err}</p>}
-          <button type="button" className="b1" disabled={readOnly || busy || stop.length > 0} onClick={() => void preview()}>{busy ? "저장 중…" : "미리보기"}</button>
+          <button type="button" className="b1" disabled={readOnly || busy || stop.length > 0} onClick={() => void preview()}>{busy ? "저장 중…" : stdOnly && left === 0 ? "표준 견적서 미리보기" : "미리보기"}</button>
           <Link className="b2" href={head.inviteId ? `/cro/r/${head.inviteId}` : "/cro/docs"}>{head.inviteId ? "받은 요청으로" : "견적서 목록으로"}</Link>
+          {/* 견적서를 쓰다 의뢰자에게 물을 수 있게 (2026-12-24) */}
+          {head.inviteId && <Link className="btxt" href={`/cro/r/${head.inviteId}/qna`}>질의응답</Link>}
         </aside>
       </div>
     </div>

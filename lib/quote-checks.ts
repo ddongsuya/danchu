@@ -191,6 +191,30 @@ export function docChecks(data: DocData): Check[] {
 }
 export const openChecks = (data: DocData) => docChecks(data).filter((c) => !c.done && c.kind !== "mixed");
 
+/**
+ * 의뢰자가 요청서에 적은 상세 요청 (2026-12-24).
+ * 표준과 다르게 적은 것(diff)과 요청서에 적어 보낸 줄(orig)을 함께 센다.
+ * 비어 있으면 시험만 고른 요청이라 기관 표준 그대로 보내면 된다.
+ */
+export function askedChanges(data: DocData): { uid: string; title: string; label: string; asked: string }[] {
+  return data.tests.flatMap((t) => {
+    const todos = (t.todos ?? []).filter((x) => x.kind === "diff").map((x) => ({ uid: t.uid, title: t.title, label: x.label, asked: x.asked }));
+    const seen = new Set(todos.map((x) => x.label));
+    const lines = (t.orig?.lines ?? []).filter(([k, v]) => !seen.has(k) && !!v.trim()).map(([k, v]) => ({ uid: t.uid, title: t.title, label: k, asked: v }));
+    return [...todos, ...lines];
+  });
+}
+
+/**
+ * 시험만 고른 요청은 비어 있는 조건을 기관 표준으로 정해 둔다 (2026-12-24 사용자: "그냥 입력된 표준 항목으로 견적서가 보내지면 됨").
+ * 기관 표준 값이 없는 칸(군 구성이 빈 효력 등)은 그대로 남긴다. 정해 둔 조건은 확인 화면에서 바꿀 수 있다.
+ */
+export function settleStd(data: DocData): DocData {
+  if (askedChanges(data).length) return data;
+  const open = (x: Todo) => x.kind === "blank" && !x.done && !!x.std;
+  return { ...data, tests: data.tests.map((t) => (t.todos?.some(open) ? { ...t, todos: t.todos.map((x) => (open(x) ? { ...x, done: true } : x)) } : t)) };
+}
+
 /** 제출 전에 막는 까닭. 비면 미리보기로 갈 수 있다 */
 export function blockers(data: DocData): string[] {
   const out: string[] = [];

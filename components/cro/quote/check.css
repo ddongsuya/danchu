@@ -128,3 +128,6 @@
   .qc__rate { grid-template-columns: minmax(0, 1fr) auto; }
   .qc__rate .qc__name, .qc__rate .qc__keep { grid-column: 1 / -1; }
 }
+
+/* 요청으로 만든 견적서: 상세 요청이 있는지 없는지 (2026-12-24) */
+.qc__case { margin-top: 2px; color: var(--ink); font-size: 14px; }

@@ -19,7 +19,7 @@ import { toxBookRates } from "./tox-price";
 import { snapFor } from "./pd-quote";
 import { featureError } from "./plan-usage";
 import { attachLines } from "./companions";
-import { directDesign, followGlp, openChecks, withAnalysis, withTodos, type Common, type DirectDesign } from "./quote-checks";
+import { askedChanges, settleStd, directDesign, followGlp, openChecks, withAnalysis, withTodos, type Common, type DirectDesign } from "./quote-checks";
 import { loadAnalyses, loadBundles } from "./std-sheets-db";
 import { BUNDLES, bundleTests, inBundle } from "./bundles";
 import { mergeRound2 } from "./quote-round2";
@@ -353,7 +353,7 @@ async function loadBase(orgId: string, orgName: string): Promise<OrgBase> {
 }
 
 /** 받은 요청 화면의 견적서 상태. 아직 견적서를 만들지 않은 요청은 저장하지 않고 같은 규칙으로 미리 계산한다 */
-export type DraftState = { open: number; supply: number; lines: { title: string; amount: number; open: number }[] };
+export type DraftState = { open: number; /** 의뢰자가 적은 상세 요청 수. 0이면 표준 견적서 그대로 보내는 요청 (2026-12-24) */ asked: number; supply: number; lines: { title: string; amount: number; open: number }[] };
 export async function draftStates(orgId: string, orgName: string, inviteIds: string[]): Promise<Record<string, DraftState>> {
   const sb = getSupabaseAdmin();
   const ids = inviteIds.slice(0, 30);
@@ -373,7 +373,7 @@ export async function draftStates(orgId: string, orgName: string, inviteIds: str
       data = (await requestData(orgId, orgName, a, rules, base)).data;
     }
     const open = openChecks(data);
-    out[id] = { open: open.length, supply: docTotals(data).supply, lines: data.tests.map((t) => ({ title: t.title, amount: testLines(t, data!.rules).total, open: open.filter((c) => c.uid === t.uid).length })) };
+    out[id] = { open: open.length, asked: askedChanges(data).length, supply: docTotals(data).supply, lines: data.tests.map((t) => ({ title: t.title, amount: testLines(t, data!.rules).total, open: open.filter((c) => c.uid === t.uid).length })) };
   }));
   return out;
 }
@@ -451,6 +451,8 @@ async function requestData(orgId: string, orgName: string, a: RequestInput, rule
   }
   const applied = rules.length ? applyAutoRules(rules, data) : [];
   await attachPrices(orgId, data);
+  // 시험만 고른 요청은 기관 표준 그대로 견적서가 된다 (2026-12-24)
+  data.tests = settleStd(data).tests;
   return { data, checks, applied };
 }
 
