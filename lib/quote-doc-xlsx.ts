@@ -2,10 +2,12 @@
  * 견적서 → 엑셀 시트 (견적서 · 시험 상세 · 일정표 · 시험 안내). PDF 와 같은 계산(lib/quote-doc)과 같은 "의뢰자에게 보이는 항목"을 따른다.
  * 내부 메모는 넣지 않는다.
  */
+import { anaLines } from "./analysis";
 import { docTotals, kindRows, kindSummary, mainAnimals, recoveryAnimals, scheduleWeeks, testKind, testLines, type DocData, type DocHead, type QuoteStyle } from "./quote-doc";
 import { PD_ROLE, pkSamples } from "./kind-design";
 import type { Cell, Sheet } from "./xlsx";
 import { docGuides } from "./test-guide";
+import { docNoText } from "./quote-revs";
 
 const b = (v: string | number): Cell => ({ v, bold: true });
 const PHASE: Record<string, string> = { run: "투여와 수행", recovery: "회복", report: "준비와 보고", point: "시점" };
@@ -17,7 +19,8 @@ export function docSheets(head: DocHead, data: DocData, style: QuoteStyle): Shee
 
   const q: Cell[][] = [
     [{ v: "견적서", big: true }],
-    ["견적번호", head.docNo],
+    ["견적번호", docNoText(head)],
+    ...(head.rev && head.revNote?.trim() ? [["변경 사유", head.revNote.trim()] as Cell[]] : []),
     ["작성일", head.issuedOn],
     ["의뢰자", head.client],
     ...(head.substance ? [["시험물질", head.substance] as Cell[]] : []),
@@ -28,10 +31,10 @@ export function docSheets(head: DocHead, data: DocData, style: QuoteStyle): Shee
     [b("No"), b("시험"), b("조건"), b("기간(주)"), ...(v.perTest ? [b("금액")] : [])],
   ];
   data.tests.forEach((x, i) => {
-    const c = testLines(x);
+    const c = testLines(x, data.rules);
     const cond = [x.cond.species, x.cond.route, x.cond.glp].filter(Boolean).join(" · ");
     const animals = kindSummary(x) || (x.groups.length ? `${x.groups.length}군, ${mainAnimals(x.groups) + recoveryAnimals(x.groups)}마리` : "");
-    const rows = kindRows(x);
+    const rows = kindRows(x, data.rules);
     q.push([i + 1, b(x.title), [cond, animals].filter(Boolean).join(" / "), x.weeks ?? "", ...(v.perTest ? [{ v: c.total, bold: true } as Cell] : [])]);
     if (v.perTest && v.adjust && rows) {
       for (const r of rows) q.push(["", `  ${r.label}`, r.note, "", r.amount]);
@@ -41,7 +44,9 @@ export function docSheets(head: DocHead, data: DocData, style: QuoteStyle): Shee
     }
   });
   q.push([]);
-  if (t.discount > 0) { q.push(["", "", "", "시험 금액 합계", t.sum]); q.push(["", "", "", "할인", -t.discount]); }
+  if (t.discount > 0 || t.rounding !== 0) q.push(["", "", "", "시험 금액 합계", t.sum]);
+  if (t.discount > 0) q.push(["", "", "", "할인", -t.discount]);
+  if (t.rounding !== 0) q.push(["", "", "", "단수 정리", t.rounding]);
   q.push(["", "", "", "공급가액", t.supply]);
   q.push(["", "", "", "부가세 (10%)", t.vat]);
   q.push(["", "", "", b("합계금액"), { v: t.grand, big: true }]);
@@ -89,7 +94,7 @@ export function docSheets(head: DocHead, data: DocData, style: QuoteStyle): Shee
       if (pk.method) d.push(["분석법", pk.method === "dev" ? "분석법 개발 포함" : "의뢰자 분석법 사용"]);
       if (pk.params.length) d.push(["파라미터", pk.params.join(", ")]);
     }
-    if (ot) { if (ot.sample) d.push(["시료", ot.sample]); if (ot.n) d.push(["검체 수", ot.n]); }
+    if (ot) { if (ot.sample) d.push(["시료", ot.sample]); if (ot.n) d.push(["검체 수", ot.n]); if (ot.ana?.use) { d.push([], [b("분석 항목"), b("단위"), b("수량")]); for (const l of anaLines(ot.ana, ot.n)) d.push([l.label, l.unit, l.qty]); } }
     if (x.why) d.push([], ["요청과 다르게 설계한 이유", x.why]);
     if (x.asks?.length) d.push(["확인이 필요한 사항", x.asks.join(" / ")]);
     const ev = x.evals.filter((e) => e.on).map((e) => e.name);

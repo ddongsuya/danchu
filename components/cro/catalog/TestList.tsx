@@ -1,5 +1,7 @@
 "use client";
 
+import { RECOVERY_KEY, isRepeatDose } from "@/lib/companions";
+import { CompanionFields } from "./StandardLinks";
 import { useToast } from "@/components/ui/Toast";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { withObj } from "@/lib/cro-due";
@@ -11,11 +13,13 @@ import { RfqField } from "@/components/RfqField";
 import { Chevron } from "@/components/Chevron";
 import { EXTRA_FIELDS, INCLUDE_KEYS, OPTION_SUGGEST, PER_SAMPLE_CATS, ROUTES, SPECIES, isNewId, methodOptions, newVariant, type CatalogItem, type CatalogRow, type CondPrice } from "@/lib/catalog";
 import { PRESETS, presetItems, standardDesign } from "@/lib/presets";
-import { defaultRates, standardGroups, uid, type Rate } from "@/lib/quote-doc";
+import { defaultRates, kindOfRow, pkRates, standardGroups, uid, type Rate } from "@/lib/quote-doc";
 import type { Cat, Values } from "@/lib/rfq-schema";
 import { won, ymd } from "@/lib/format";
 import { kindOfCategory, type Kind } from "@/lib/kind-design";
 import { KindMoney, KindStructure, kindLine, kindPriceLabel } from "./KindDesignEdit";
+import { StdExcelButtons, StdExcelResult, type StdUpload } from "./StdExcel";
+import { stdPayload } from "@/lib/catalog-sheet";
 
 /** 견적 요청 네 갈래와 같은 탭 (2026-11-07) */
 const KIND_TAB: [Kind, string][] = [["tox", "독성시험"], ["pd", "효력시험"], ["pk", "약동학시험"], ["other", "개별 분석"]];
@@ -29,7 +33,7 @@ const KIND_TAB: [Kind, string][] = [["tox", "독성시험"], ["pd", "효력시�
  */
 
 type Props = { items: CatalogItem[]; initialRows: CatalogRow[]; initialRates: Record<string, Rate[]>; orgCategories: string[]; readOnly?: boolean; /** 검토 화면용: 처음 보기를 고정 */ startView?: "list" | "pick" | "wizard" };
-type View = { kind: "list" } | { kind: "pick" } | { kind: "wizard"; queue: string[]; at: number };
+type View = { kind: "list" } | { kind: "pick" } | { kind: "wizard"; queue: string[]; at: number } | { kind: "upload"; up: StdUpload };
 
 export const priceOf = (r: CatalogRow) => r.std_price ?? r.price_min ?? null;
 export const digits = (s: string, n = 13) => s.replace(/[^\d]/g, "").slice(0, n);
@@ -120,7 +124,26 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
     router.refresh();
   };
 
+  /** 엑셀로 올린 줄을 저장한다. 순서가 바뀌지 않게 그 시험의 줄을 모두 보낸다 */
+  const [upBusy, setUpBusy] = useState(false);
+  const [upErr, setUpErr] = useState<string | null>(null);
+  const saveUpload = async (up: StdUpload) => {
+    setUpBusy(true); setUpErr(null);
+    try {
+      const d = await postJson<{ rows?: CatalogRow[] }>("/api/cro/catalog", { rows: stdPayload(rows, up.rows), removed: [] });
+      setRows(d.rows ?? rows);
+      setView({ kind: "list" });
+      toast(`시험 표준 ${up.rows.length}줄을 저장했어요`);
+      router.refresh();
+    } catch (e) {
+      setUpErr(e instanceof Error ? e.message : "저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+    } finally {
+      setUpBusy(false);
+    }
+  };
+
   /* ── 보기 ── */
+  if (view.kind === "upload") return <StdExcelResult up={view.up} busy={upBusy} error={upErr} onCancel={() => { setUpErr(null); setView(rows.length ? { kind: "list" } : { kind: "pick" }); }} onSave={() => void saveUpload(view.up)} />;
   if (view.kind === "pick") {
     return (
       <Pick
@@ -131,12 +154,13 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
         readOnly={readOnly}
         onBack={rows.length ? () => setView({ kind: "list" }) : undefined}
         onAdd={addPicked}
+        onExcel={(up) => setView({ kind: "upload", up })}
       />
     );
   }
   if (view.kind === "wizard") {
     const row = rows.find((r) => r.id === view.queue[view.at]);
-    const done = () => { setView({ kind: "list" }); toast("시험 목록에 담았어요"); };
+    const done = () => { setView({ kind: "list" }); toast("시험 표준에 담았어요"); };
     if (!row) return ListView();
     return (
       <Wizard
@@ -167,9 +191,10 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
       <div className="tl">
         <div className="tl__head">
           <div>
-            <h1>시험 목록</h1>
+            <h1>시험 표준</h1>
             <p>여기 적은 조건과 표준가로 회신 초안과 견적서가 채워져요. 다른 기관과 의뢰자에게는 보이지 않아요.</p>
           </div>
+          <nav className="tl__more" aria-label="시험 표준"><StdExcelButtons rows={rows} items={items} disabled={readOnly} onRead={(up) => setView({ kind: "upload", up })} /><Link className="b2" href="/cro/catalog/analysis">개별 분석</Link><Link className="b2" href="/cro/catalog/bundle">묶음</Link></nav>
           <button type="button" className="b1 tl__add" onClick={() => setView({ kind: "pick" })} disabled={readOnly}><Plus size={18} weight="bold" aria-hidden="true" />시험 추가</button>
         </div>
 
@@ -197,7 +222,7 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
 
         {groups.length === 0 ? (
           // 첫 사용 · 검색 0건 · 분류 0건을 나눈다 (시안 검토판 c-catalog~first · ~zero · ~fz)
-          !rows.length ? <EmptyState title="아직 시험 목록이 없어요" action={<button type="button" className="b1 bsm" onClick={() => setView({ kind: "pick" })} disabled={readOnly}>시험 추가</button>} />
+          !rows.length ? <EmptyState title="아직 시험 표준이 없어요" action={<button type="button" className="b1 bsm" onClick={() => setView({ kind: "pick" })} disabled={readOnly}>시험 추가</button>} />
             : q.trim() ? <EmptyState kind="filtered" title={`'${q.trim()}'와 맞는 시험이 없어요`} action={<button type="button" className="b2 bsm" onClick={() => setQ("")}>검색 지우기</button>} />
               : <EmptyState kind="filtered" title={`${cat} 시험이 없어요`} action={<button type="button" className="b2 bsm" onClick={() => setCat("")}>필터 지우기</button>} />
         ) : groups.map((g) => (
@@ -239,7 +264,7 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
             rates={rates[open.item_key]}
             readOnly={readOnly}
             onClose={() => setOpenId(null)}
-            onSave={async (draft, r) => { await saveRow(draft, r); setOpenId(null); toast("시험 목록을 저장했어요"); }}
+            onSave={async (draft, r) => { await saveRow(draft, r); setOpenId(null); toast("시험 표준을 저장했어요"); }}
             onRemove={() => removeRow(open)}
           />
         )}
@@ -250,9 +275,9 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
 
 /* ── 처음: 시험 고르기 ───────────────────────────────────── */
 
-function Pick({ items, rows, orgCategories, first, readOnly, onBack, onAdd }: {
+function Pick({ items, rows, orgCategories, first, readOnly, onBack, onAdd, onExcel }: {
   items: CatalogItem[]; rows: CatalogRow[]; orgCategories: string[]; first: boolean; readOnly: boolean;
-  onBack?: () => void; onAdd: (keys: string[], fromPreset: Map<string, Partial<CatalogRow>>) => Promise<void>;
+  onBack?: () => void; onAdd: (keys: string[], fromPreset: Map<string, Partial<CatalogRow>>) => Promise<void>; onExcel: (up: StdUpload) => void;
 }) {
   const allCats: string[] = [...new Set(items.map((it) => it.category as string))];
   const mine = orgCategories.length ? allCats.filter((c) => orgCategories.includes(c)) : allCats;
@@ -288,9 +313,11 @@ function Pick({ items, rows, orgCategories, first, readOnly, onBack, onAdd }: {
 
   return (
     <div className="tp">
-      {onBack && <button type="button" className="tp__back" onClick={onBack}><ArrowLeft size={18} aria-hidden="true" />시험 목록</button>}
+      {onBack && <button type="button" className="tp__back" onClick={onBack}><ArrowLeft size={18} aria-hidden="true" />시험 표준</button>}
       <h1>{first ? "자주 하는 시험부터 골라 주세요" : "시험 추가"}</h1>
       <p className="tp__lead">고른 시험에 조건과 표준가를 적어 두면 회신 초안과 견적서가 그 값으로 채워져요. 적은 값은 다른 기관과 의뢰자에게 보이지 않아요.</p>
+      {/* 쓰던 표가 있는 기관은 엑셀로 한 번에 올린다 (2026-12-24) */}
+      {first && <div className="tp__xls"><StdExcelButtons rows={rows} items={items} disabled={readOnly} onRead={onExcel} /></div>}
 
       <div className="tp__cats" role="group" aria-label="분야">
         {mine.map((c) => {
@@ -338,6 +365,25 @@ function Pick({ items, rows, orgCategories, first, readOnly, onBack, onAdd }: {
 }
 
 /* ── 공통 입력 ──────────────────────────────────────────── */
+
+/**
+ * 비GLP 표준가 (0055). GLP·Non-GLP 모두 받는 총액 시험만 보인다.
+ * 견적서 계산 규칙이 "별도 가격"일 때, 견적서에서 이 시험을 Non-GLP 로 바꾸면 표준가와의 차액을 뺀다
+ */
+export function NonGlpPrice({ row, onChange, k }: { row: CatalogRow; onChange: (p: Partial<CatalogRow>) => void; k: string }) {
+  if (row.glp !== "both" || row.unit === "per_sample") return null;
+  const ng = row.std_price_nonglp ?? null;
+  const bad = ng != null && row.std_price != null && ng >= row.std_price;
+  return (
+    <Money
+      id={`${k}-ngp`}
+      label="비GLP 표준가 (선택)"
+      value={ng}
+      onChange={(v) => onChange({ std_price_nonglp: v })}
+      help={bad ? "표준가보다 낮아야 해요. 같거나 높으면 저장할 때 비워져요" : "견적서에서 Non-GLP로 바꿀 때 쓰는 금액이에요. 견적서 계산 규칙이 별도 가격일 때만 써요"}
+    />
+  );
+}
 
 export function Money({ id, label, value, onChange, unit = "원", help, big }: { id: string; label: string; value: number | null; onChange: (v: number | null) => void; unit?: string; help?: string; big?: boolean }) {
   return (
@@ -489,8 +535,9 @@ export function DesignFields({ row, onChange, k, errors = {} }: { row: CatalogRo
       <Int id={`${k}-gc`} label="대조군" value={row.groups_ctrl} onChange={(v) => onChange({ groups_ctrl: v })} unit="군" max={20} />
       <Int id={`${k}-gt`} label="시험군" value={row.groups_test} onChange={(v) => onChange({ groups_test: v })} unit="군" max={20} />
       <Int id={`${k}-ps`} label="군당 마릿수 (암수 각)" value={row.per_sex} onChange={(v) => onChange({ per_sex: v })} unit="마리" max={200} />
-      <Int id={`${k}-rw`} label="회복 기간" value={row.recovery_weeks} onChange={(v) => onChange({ recovery_weeks: v })} unit="주" max={52} placeholder="없음" error={errors.rw} />
-      <Int id={`${k}-rp`} label="회복군 마릿수 (암수 각)" value={row.recovery_per_sex} onChange={(v) => onChange({ recovery_per_sex: v })} unit="마리" max={100} />
+      {/* 회복 기간은 회복시험 표준의 칸. 본시험에는 나누기 전에 섞어 적은 표준에서만 보인다 */}
+      {(row.item_key === RECOVERY_KEY || !isRepeatDose(row.category, row.item) || !!row.recovery_weeks || !!row.recovery_per_sex) && <Int id={`${k}-rw`} label="회복 기간" value={row.recovery_weeks} onChange={(v) => onChange({ recovery_weeks: v })} unit="주" max={52} placeholder="없음" error={errors.rw} />}
+      {row.item_key !== RECOVERY_KEY && (!isRepeatDose(row.category, row.item) || !!row.recovery_weeks || !!row.recovery_per_sex) && <Int id={`${k}-rp`} label="회복군 마릿수 (암수 각)" value={row.recovery_per_sex} onChange={(v) => onChange({ recovery_per_sex: v })} unit="마리" max={100} />}
       <div className="fld">
         <label className="fld__lab" htmlFor={`${k}-dosing`}>투여 기간·횟수</label>
         <input id={`${k}-dosing`} className="inp" value={row.dosing ?? ""} onChange={(e) => onChange({ dosing: e.target.value.slice(0, 120) || null })} placeholder="예: 28일, 1일 1회" />
@@ -560,7 +607,7 @@ function Drawer({ row, rates, readOnly, onClose, onSave, onRemove }: {
   const set = (p: Partial<CatalogRow>) => { setD((s) => ({ ...s, ...p })); setDirty(true); };
   const perSample = d.unit === "per_sample";
 
-  const kind = kindOfCategory(d.category);
+  const kind = kindOfRow(d);
   const byKind = kind !== "tox";
   /** 효력은 저장된 줄이면 모델 표준 화면에서 설계·표준가를 고친다 (0047) */
   const modelPage = kind === "pd" && !isNewId(d.id);
@@ -568,7 +615,7 @@ function Drawer({ row, rates, readOnly, onClose, onSave, onRemove }: {
   const toxPage = kind === "tox" && !isNewId(d.id);
   // 효력·약동학·개별 분석은 군·동물 수 금액을 설계 칸(군당·마리당·검체당)에서 받는다. 여기는 한 번 더하는 항목만
   const hasGroups = !byKind && standardGroups(d).length > 0;
-  const list = (rs ?? defaultRates(hasGroups)).filter((r) => !byKind || r.kind === "flat" || r.kind === "qty");
+  const list = kind === "pk" ? pkRates(rs ?? []) : (rs ?? defaultRates(hasGroups)).filter((r) => !byKind || r.kind === "flat" || r.kind === "qty");
   const setRate = (id: string, p: Partial<Rate>) => { setRs(list.map((r) => (r.id === id ? { ...r, ...p } : r))); setDirty(true); };
   // 효력·약동학·개별 분석은 갈래 설계가 추가 조건(유발·비용 칸)을 대신한다
   const extras = byKind ? [] : EXTRA_FIELDS[d.category as Cat] ?? [];
@@ -646,6 +693,7 @@ function Drawer({ row, rates, readOnly, onClose, onSave, onRemove }: {
               </div>
             ) : (
               <div className="td__open">
+                <CompanionFields row={d} onChange={set} />
                 {byKind ? <KindStructure row={d} onChange={set} k={k} /> : <DesignFields row={d} onChange={set} k={k} />}
                 {!byKind && <IncludesField row={d} onChange={set} />}
                 <OptionsField row={d} onChange={set} />
@@ -688,6 +736,7 @@ function Drawer({ row, rates, readOnly, onClose, onSave, onRemove }: {
                 <span className="fld__help">동물 입고부터 보고서(안)까지</span>
               </div>
             </div>
+            <NonGlpPrice row={d} onChange={set} k={k} />
             <CondPrices row={d} onChange={set} k={k} perSample={perSample} />
           </section>
           )}
@@ -696,17 +745,17 @@ function Drawer({ row, rates, readOnly, onClose, onSave, onRemove }: {
               효력·약동학·개별 분석은 설계 칸이 금액을 받으므로 저장된 추가 항목이 있을 때만 */}
           {(!byKind || list.length > 0) && (
             <section className="td__blk">
-              <h3>추가 비용 단가 <span>선택</span></h3>
-              <p className="td__mut">의뢰자 조건이 설계와 다르면 견적서 금액을 이 단가로 맞춰요. 차감을 비우면 추가와 같은 금액을 빼고, 0을 적으면 빼지 않아요.</p>
+              <h3>추가·차감 단가</h3>
+              
               <div className="td__rates">
-                {list.length > 0 && <><span aria-hidden="true" /><span className="td__rh" aria-hidden="true">1{list[0]?.unit ?? "마리"}당 추가</span><span className="td__rh" aria-hidden="true">차감</span></>}
+                {list.length > 0 && <><span aria-hidden="true" /><span className="td__rh" aria-hidden="true">추가</span><span className="td__rh" aria-hidden="true">차감</span></>}
                 {list.map((r) => (
                   <RateRow key={r.id} r={r} species={d.species} onChange={(p) => setRate(r.id, p)} />
                 ))}
               </div>
               {d.species.length > 1 && hasGroups && <p className="td__mut">동물종마다 단가가 다르면 동물종 줄에 적어요. 비워 두면 {d.species[0]} 단가로 계산해요.</p>}
               <button type="button" className="td__link" onClick={() => { setRs([...list, { id: uid("r"), kind: "flat", label: "", unit: "시험", add: null, deduct: null, shown: "" }]); setDirty(true); }}>+ 평가항목 추가</button>
-              {/* 수량 항목 (11-06 시험 목록 통합 때 빠진 것 복구): 견적서에서 수량을 적으면 수량 × 단가로 더하거나 뺀다 */}
+              {/* 수량 항목 (11-06 시험 표준 통합 때 빠진 것 복구): 견적서에서 수량을 적으면 수량 × 단가로 더하거나 뺀다 */}
               {!byKind && <button type="button" className="td__link" onClick={() => { setRs([...list, { id: uid("r"), kind: "qty", label: "", unit: "건", add: null, deduct: null, shown: "" }]); setDirty(true); }}>+ 수량 항목 추가</button>}
             </section>
           )}
@@ -741,11 +790,11 @@ function Drawer({ row, rates, readOnly, onClose, onSave, onRemove }: {
 }
 
 /** 규칙 종류 이름 (시안 c-test-rates 종류 칸) */
-const RATE_KIND_LABEL: Record<Rate["kind"], string> = { animal: "동물 수", recovery: "회복군", group: "투여군", qty: "수량", flat: "평가항목" };
+const RATE_KIND_LABEL: Record<Rate["kind"], string> = { animal: "동물 수", recovery: "회복군", group: "투여군", draw: "채혈", qty: "수량", flat: "평가항목" };
 
 export function RateRow({ r, species, onChange, addHint, spHints, end, wide = false }: { r: Rate; species: string[]; onChange: (p: Partial<Rate>) => void; /** 종류 · 단위 · 견적서 표시명 칸도 보인다 (표준 시험 추가·차감 단가 표) */ wide?: boolean; /** 빈 추가 단가 칸에 보일 값 (예: 단가표 단가) */ addHint?: string; /** 동물종 줄의 빈 추가 단가 칸에 보일 값 */ spHints?: Record<string, string>; /** 넷째 칸 (표준 시험 추가·차감 단가의 삭제). 주면 동물종 줄에도 빈 칸을 둔다 */ end?: React.ReactNode }) {
-  const auto = r.kind === "animal" || r.kind === "recovery" || r.kind === "group";
-  const name = r.kind === "animal" ? "본시험 동물" : r.kind === "recovery" ? "회복군 동물" : r.kind === "group" ? "투여군" : r.label;
+  const auto = r.kind === "animal" || r.kind === "recovery" || r.kind === "group" || r.kind === "draw";
+  const name = r.kind === "draw" ? "채혈" : r.kind === "animal" ? "본시험 동물" : r.kind === "recovery" ? "회복군 동물" : r.kind === "group" ? "투여군" : r.label;
   const others = auto ? species.slice(1) : [];
   const setSp = (sp: string, key: "add" | "deduct", raw: string) => {
     const v = digits(raw, 12);
@@ -791,7 +840,7 @@ function Wizard({ row, index, total, rates, readOnly, onSave, onNext, onClose }:
   const set = (p: Partial<CatalogRow>) => setD((s) => ({ ...s, ...p }));
   const perSample = d.unit === "per_sample";
   const k = d.id;
-  const kind = kindOfCategory(d.category);
+  const kind = kindOfRow(d);
   const steps = ["조건", "설계", "금액"];
 
   const finish = async () => {

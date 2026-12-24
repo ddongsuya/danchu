@@ -35,11 +35,11 @@ export function croNav(tier: CroTier, unread: number, p: CroPaths = CRO_PATHS): 
     if (has("tests")) nav.push({ href: p.calendar, label: "캘린더", icon: "calendar", group: "CRM" });
     nav.push({ href: p.reports, label: "분석", icon: "report", group: "CRM" });
     if (has("quote_tool")) nav.push({ href: p.docs, label: "견적서", icon: "quote", group: "견적" }, { href: p.prices, label: "단가표", icon: "tag", group: "견적" });
-    if (has("tests")) nav.push({ href: p.catalog, label: "시험 목록", icon: "list", group: "견적" });
+    if (has("tests")) nav.push({ href: p.catalog, label: "시험 표준", icon: "list", group: "견적" });
   } else {
     nav.push({ href: p.requests, label: "받은 요청", icon: "inbox" });
     if (has("quote_tool")) nav.push({ href: p.docs, label: "견적서", icon: "quote" }, { href: p.prices, label: "단가표", icon: "tag" });
-    if (has("tests")) nav.push({ href: p.catalog, label: "시험 목록", icon: "list" }, { href: p.calendar, label: "캘린더", icon: "calendar" });
+    if (has("tests")) nav.push({ href: p.catalog, label: "시험 표준", icon: "list" }, { href: p.calendar, label: "캘린더", icon: "calendar" });
   }
   nav.push({ href: p.notifications, label: "알림", icon: "bell", badge: unread });
   nav.push({ href: p.org, label: "기관", icon: "org", group: "설정" }, { href: p.billing, label: "요금제·결제", icon: "receipt", group: "설정" });
@@ -53,7 +53,7 @@ export function croNav(tier: CroTier, unread: number, p: CroPaths = CRO_PATHS): 
       ]
     : [
         { href: p.requests, label: "받은 요청", icon: "inbox" },
-        ...(has("tests") ? [{ href: p.catalog, label: "시험 목록", icon: "list" as const }] : []),
+        ...(has("tests") ? [{ href: p.catalog, label: "시험 표준", icon: "list" as const }] : []),
         { href: p.notifications, label: "알림", icon: "bell", badge: unread },
         { href: p.more, label: "더보기", icon: "more" },
       ];

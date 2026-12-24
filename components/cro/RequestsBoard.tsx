@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { contractReportDue } from "@/lib/contract-reminder";
 import { daysLeft, replyDueLabel, sortReceived } from "@/lib/cro-due";
 import type { listAwardsForOrg } from "@/lib/data";
+import type { DraftState } from "@/lib/quote-doc-db";
 import { contractConfirmState } from "@/lib/status";
 import { GAP_REASON_LABEL, isGapReason } from "@/lib/contract-gap";
 import { ContractReport } from "./ContractReport";
@@ -106,7 +107,8 @@ export function filterItems(items: PipeItem[], q: BoardQuery, today: string): Pi
 
 const md = (d: string) => (d ? `${d.slice(5, 7)}-${d.slice(8, 10)}` : "-");
 
-function Pill({ item }: { item: PipeItem }) {
+function Pill({ item, draft }: { item: PipeItem; draft?: DraftState }) {
+  if (draft?.lines.length) return <span className={`bd-pill ${draft.open ? "bd-pill--o" : "bd-pill--w"}`}>{draft.open ? `확인할 곳 ${draft.open}` : "초안 준비됨"}</span>;
   // 시안: 참여 결정 전 = 검정, 작성 중 = 회색, 제출·선정·끝남 = 테두리
   const kind = item.tab === "new" ? "bd-pill--b" : item.tab === "draft" ? "bd-pill--w" : "bd-pill--o";
   return <span className={`bd-pill ${kind}`}>{item.stageLabel}</span>;
@@ -147,7 +149,7 @@ function Chip({ label, value, opts, base, q, k }: { label: string; value: string
   );
 }
 
-export function RequestsBoard({ items, awards, query, paths, companyOf, today, base = "/cro/requests", attach, quota }: { items: PipeItem[]; awards: AwardLite[]; query: BoardQuery; paths: CroPaths; companyOf: Record<string, string>; today: string; base?: string; /** 초대 id → 첨부 개수 */ attach?: Record<string, number>; /** 무료 요금제 이번 달 견적 (시안 c-req-free). 한도가 없는 요금제·시범 운영 중에는 없음 */ quota?: { used: number; limit: number } }) {
+export function RequestsBoard({ items, awards, query, paths, companyOf, today, base = "/cro/requests", attach, drafts = {}, direct, quota }: { /** 견적서 직접 만들기 */ direct?: string; items: PipeItem[]; awards: AwardLite[]; query: BoardQuery; paths: CroPaths; companyOf: Record<string, string>; today: string; base?: string; /** 초대 id → 첨부 개수 */ attach?: Record<string, number>; /** 초대 id → 견적서 초안 상태 */ drafts?: Record<string, DraftState>; /** 무료 요금제 이번 달 견적 (시안 c-req-free). 한도가 없는 요금제·시범 운영 중에는 없음 */ quota?: { used: number; limit: number } }) {
   const counts: Record<Tab, number> = { all: items.length, new: 0, draft: 0, sent: 0, won: 0 };
   for (const x of items) if (x.tab !== "other") counts[x.tab]++;
   const tabs = TABS.filter((t) => t !== "won" || counts.won > 0 || query.tab === "won");
@@ -176,6 +178,7 @@ export function RequestsBoard({ items, awards, query, paths, companyOf, today, b
           <MagnifyingGlass size={16} aria-hidden="true" />
           <input name="q" defaultValue={query.q} placeholder="요청 번호·시험 이름" aria-label="요청 번호·시험 이름 검색" />
         </form>
+        {direct && <Link className="b2 bsm bd-direct" href={direct}>견적서 직접 만들기</Link>}
       </div>
 
       {query.tab === "won" ? (
@@ -190,7 +193,7 @@ export function RequestsBoard({ items, awards, query, paths, companyOf, today, b
             <SortMenu base={base} q={query} />
             <span className="bd-n tnum">{shown.length}건</span>
           </div>
-          {query.tab === "sent" ? <SentView items={shown} query={query} base={base} /> : <MainView items={shown} query={query} base={base} paths={paths} companyOf={companyOf} today={today} attach={attach} quota={quota} />}
+          {query.tab === "sent" ? <SentView items={shown} query={query} base={base} /> : <MainView items={shown} query={query} base={base} paths={paths} companyOf={companyOf} today={today} attach={attach} drafts={drafts} quota={quota} />}
         </>
       )}
     </div>
@@ -210,7 +213,7 @@ function DueCell({ item, today }: { item: PipeItem; today: string }) {
   return d.today ? <b className="bd-due--today">{d.text}</b> : <>{d.text}</>;
 }
 
-function MainView({ items, query, base, paths, companyOf, today, attach, quota }: { items: PipeItem[]; query: BoardQuery; base: string; paths: CroPaths; companyOf: Record<string, string>; today: string; attach?: Record<string, number>; quota?: { used: number; limit: number } }) {
+function MainView({ items, query, base, paths, companyOf, today, attach, drafts, quota }: { drafts: Record<string, DraftState>; items: PipeItem[]; query: BoardQuery; base: string; paths: CroPaths; companyOf: Record<string, string>; today: string; attach?: Record<string, number>; quota?: { used: number; limit: number } }) {
   if (!items.length) return <Empty base={base} query={query} />;
   const active = items.find((x) => x.id === query.sel) ?? items[0];
   return (
@@ -228,7 +231,7 @@ function MainView({ items, query, base, paths, companyOf, today, attach, quota }
                 <td className="bd-mut">{x.cond || "-"}</td>
                 <td className="tnum">{md(x.sentAt)}</td>
                 <td className="tnum"><DueCell item={x} today={today} /></td>
-                <td><Pill item={x} /></td>
+                <td><Pill item={x} draft={drafts[x.id]} /></td>
               </tr>
             ))}
           </tbody>
@@ -239,18 +242,18 @@ function MainView({ items, query, base, paths, companyOf, today, attach, quota }
               <Link href={`/cro/r/${x.id}`}>
                 <span className="bd-ls__t"><span className="bd-mo">{x.no}</span> · {x.tests}</span>
                 <span className="bd-ls__s tnum">{[x.cond, md(x.sentAt), replyDueLabel(x.replyBy, today).text].filter((v) => v && v !== "-").join(" · ")}</span>
-                <Pill item={x} />
+                <Pill item={x} draft={drafts[x.id]} />
               </Link>
             </li>
           ))}
         </ul>
       </div>
-      <Detail item={active} paths={paths} companyOf={companyOf} today={today} files={attach?.[active.id]} quota={quota} />
+      <Detail item={active} paths={paths} companyOf={companyOf} today={today} files={attach?.[active.id]} draft={drafts[active.id]} quota={quota} />
     </div>
   );
 }
 
-function Detail({ item, paths, companyOf, today, files, quota }: { item: PipeItem; paths: CroPaths; companyOf: Record<string, string>; today: string; files?: number; quota?: { used: number; limit: number } }) {
+function Detail({ item, paths, companyOf, today, files, draft, quota }: { draft?: DraftState; item: PipeItem; paths: CroPaths; companyOf: Record<string, string>; today: string; files?: number; quota?: { used: number; limit: number } }) {
   const due = replyDueLabel(item.replyBy, today);
   const dd = due.today ? "오늘 마감" : item.replyBy >= today ? due.text.split(" · ")[1] : "";
   const props: [string, React.ReactNode][] = [
@@ -281,6 +284,17 @@ function Detail({ item, paths, companyOf, today, files, quota }: { item: PipeIte
           <div key={k}><dt>{k}</dt><dd className="tnum">{v}</dd></div>
         ))}
       </dl>
+      {draft && draft.lines.length > 0 && (
+        <section className="bd-draft" aria-labelledby="bd-draft">
+          <h3 id="bd-draft">견적서 초안 <span className="tnum">시험 {draft.lines.length}건</span></h3>
+          <ul>
+            {draft.lines.map((l, i) => (
+              <li key={i}><span>{l.title}{l.open > 0 && <small>확인할 곳 {l.open}</small>}</span><b className="tnum">{l.amount > 0 ? l.amount.toLocaleString("ko-KR") : "금액 없음"}</b></li>
+            ))}
+          </ul>
+          <p><span>{draft.open ? "지금까지 정해진 금액" : "공급가액"} (VAT 별도)</span><b className="tnum">{won(draft.supply)}</b></p>
+        </section>
+      )}
       {quota && (
         <section className="bd-quota" aria-labelledby="bd-quota">
           <h3 id="bd-quota">이번 달 견적</h3>
@@ -296,7 +310,7 @@ function Detail({ item, paths, companyOf, today, files, quota }: { item: PipeIte
         ) : (
           <>
             <Link href={`/cro/r/${item.id}`} className="b2">요청서 전체 보기</Link>
-            {item.action && <Link href={item.action.href} className="b1">{item.action.label}</Link>}
+            {draft?.lines.length ? <Link href={`/cro/docs/new?invite=${item.id}`} className="b1">{draft.open ? `확인할 곳 ${draft.open}곳 처리` : draft.asked ? "상세 요청 반영하기" : "표준 견적서로 회신"}</Link> : item.action && <Link href={item.action.href} className="b1">{item.action.label}</Link>}
           </>
         )}
       </div>

@@ -22,7 +22,7 @@ export const NAV: NavItem[] = [
   { href: CPATHS.calendar, label: "캘린더", icon: "calendar", group: "CRM" },
   { href: CPATHS.reports, label: "분석", icon: "report", group: "CRM" },
   { href: "/cro/docs", label: "견적서", icon: "quote", group: "견적" },
-  { href: "/design-preview/catalog", label: "시험 목록", icon: "list", group: "견적" },
+  { href: "/design-preview/catalog", label: "시험 표준", icon: "list", group: "견적" },
   { href: "/cro/notifications", label: "알림", icon: "bell", badge: 2 },
   { href: "/cro/org", label: "기관", icon: "org", group: "설정" },
   { href: "/cro/billing", label: "요금제·결제", icon: "receipt", group: "설정" },

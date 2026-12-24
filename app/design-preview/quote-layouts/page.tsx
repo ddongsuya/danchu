@@ -7,20 +7,21 @@ import { Shell } from "@/components/shell/Shell";
 import type { Session } from "@/lib/auth";
 import { isLayout, type QuoteStyle } from "@/lib/quote-doc";
 import "@/components/cro/quote/quote.css";
-import { quoteSample } from "../quote-fixtures";
+import { quoteSample, withPreviewRules } from "../quote-fixtures";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "견적서 판 검토 · 단추", robots: { index: false, follow: false } };
 
 /**
  * 견적서 판 검토용 (로그인 없이). Vercel 미리보기 배포에서만 열린다.
- * ?layout=basic|summary|sentence|steps|side|sign, ?kind=pd|pk|other (없으면 독성), ?view=style 이면 견적서 양식 화면. 공급자 정보는 예시 값이다.
+ * ?layout=basic|summary|sentence|steps|side|sign, ?kind=pd|pk|other (없으면 독성), ?view=style 이면 견적서 양식 화면, &rules=1 이면 계산 규칙을 켠 예시. 공급자 정보는 예시 값이다.
  */
-export default async function QuoteLayoutsPreview({ searchParams }: { searchParams: Promise<{ layout?: string; kind?: string; view?: string }> }) {
+export default async function QuoteLayoutsPreview({ searchParams }: { searchParams: Promise<{ layout?: string; kind?: string; view?: string; rules?: string }> }) {
   const enabled = process.env.VERCEL_ENV === "preview" || (process.env.VERCEL_ENV !== "production" && process.env.DANCHU_DESIGN_PREVIEW === "1");
   if (!enabled) notFound();
   const sp = await searchParams;
-  const { head, data, style: base } = quoteSample(sp.kind);
+  const s0 = quoteSample(sp.kind);
+  const { head, data, style: base } = sp.rules === "1" ? withPreviewRules(s0) : s0;
   const style: QuoteStyle = {
     ...base,
     layout: isLayout(sp.layout) ? sp.layout : "basic",

@@ -4,7 +4,7 @@ import { loadQuote } from "@/lib/quote-load";
 import { getInviteById } from "@/lib/data";
 import { ReplyForm, type DocFill } from "@/components/cro/ReplyForm";
 import { loadDoc } from "@/lib/quote-doc-db";
-import { replyExtra, testLines } from "@/lib/quote-doc";
+import { replyLines } from "@/lib/quote-doc";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { ReplyDone } from "@/components/cro/ReplyDone";
 import { testsLine } from "@/components/cro/CroStory";
@@ -47,7 +47,7 @@ export default async function CroReply({ params, searchParams }: { params: Promi
     if (got && got.head.inviteId === inv.id) {
       docFill = {
         docNo: got.head.docNo, auto: !sp.doc, href: `/cro/docs/${got.head.id}`, printHref: `/cro/docs/${got.head.id}/print`,
-        lines: got.data.tests.filter((t) => typeof t.rfqSeq === "number").map((t) => ({ seq: t.rfqSeq as number, amount: testLines(t).total, weeks: t.weeks, extra: replyExtra(t) })),
+        lines: replyLines(got.data),
       };
       docLink = { href: `/cro/docs/${got.head.id}`, label: `견적서 ${got.head.docNo} 열기` };
     }

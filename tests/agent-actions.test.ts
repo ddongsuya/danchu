@@ -131,9 +131,14 @@ describe("액션 목록", () => {
     for (const role of ["requester", "cro"] as const) for (const n of old[role]) expect(findAction(role, n), `${role}.${n}`).not.toBeNull();
   });
 
+  it("시험 표준 양식으로 넣기: 보기는 비서가 부르고, 넣기는 사람이 확인한 뒤에만", () => {
+    expect([findAction("cro", "catalog_form")!.level, findAction("cro", "catalog_sheet_preview")!.level, findAction("cro", "catalog_sheet_apply")!.level]).toEqual(["read", "read", "confirm"]);
+    expect([findAction("cro", "catalog_form")!.tool, findAction("cro", "catalog_sheet_preview")!.tool, !!findAction("cro", "catalog_sheet_apply")!.tool]).toEqual([true, true, false]);
+  });
+
   it("기관 밖으로 나가는 일은 모두 확인 후 실행", () => {
     for (const n of ["create", "ask", "answer", "select", "detail", "contract_confirm", "contract_result"]) expect(findAction("requester", n)!.level).toBe("confirm");
-    for (const n of ["join", "decline", "ask", "answer", "quote_submit", "detail_reply", "contract_report", "contract_draft_send", "price_book_apply"]) expect(findAction("cro", n)!.level).toBe("confirm");
+    for (const n of ["join", "decline", "ask", "answer", "quote_submit", "detail_reply", "contract_report", "contract_draft_send", "price_book_apply", "blueprint_records_apply"]) expect(findAction("cro", n)!.level).toBe("confirm");
   });
 
   it("비서 도구는 읽기·바로 실행만. 금액·이메일·전화 칸이 없고, 참조 칸은 정해진 종류만", () => {

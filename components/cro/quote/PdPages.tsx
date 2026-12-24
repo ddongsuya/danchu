@@ -7,7 +7,9 @@
 import { docTotals, testKind, type DocData, type DocHead, type DocTest, type QuoteStyle } from "@/lib/quote-doc";
 import type { DayLane, PdDesign } from "@/lib/kind-design";
 import { dayRange, evalSamples, pdBuckets, pdQuote, scaleTitle, wonKo, type PdQuote } from "@/lib/pd-quote";
-import { Foot, Head, Logo, brandVars } from "./DocPages";
+import { Foot, Head, Logo, brandVars } from "./doc-parts";
+import { Sec } from "./KindPages";
+import { docNoText } from "@/lib/quote-revs";
 
 const n = (v: number) => v.toLocaleString("ko-KR");
 const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "-" : ""}${n(Math.abs(v))}`;
@@ -24,7 +26,7 @@ export const PD_PAGES = 4;
 
 type P = { head: DocHead; data: DocData; t: DocTest; q: PdQuote; style: QuoteStyle };
 
-const metaRight = (head: DocHead) => <span className="qd__num">{head.docNo}</span>;
+const metaRight = (head: DocHead) => <span className="qd__num">{docNoText(head)}</span>;
 
 export function PdCover({ head, data, t, q, style }: P) {
   const pd = t.kd!.pd!;
@@ -39,7 +41,7 @@ export function PdCover({ head, data, t, q, style }: P) {
       <header className="qp__chead">
         <Logo style={style} />
         <dl className="qp__meta">
-          <div><dt>견적번호</dt><dd className="qd__num">{head.docNo}</dd></div>
+          <div><dt>견적번호</dt><dd className="qd__num">{docNoText(head)}</dd></div>
           <div><dt>작성일</dt><dd className="qd__num">{head.issuedOn}</dd></div>
           {head.validUntil && <div><dt>유효기간</dt><dd><span className="qd__num">{head.validUntil}</span>까지</dd></div>}
         </dl>
@@ -84,15 +86,6 @@ export function PdCover({ head, data, t, q, style }: P) {
   );
 }
 
-function Sec({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
-  return (
-    <section className="qp__sec">
-      <div className="qp__sl"><h2>{title}</h2>{sub && <p>{sub}</p>}</div>
-      <div className="qp__sb">{children}</div>
-    </section>
-  );
-}
-
 export function PdQuotePage({ head, data, t, q, style, i }: P & { i: number }) {
   const total = docTotals(data);
   const rows = pdBuckets(q, t.kd!.pd!);
@@ -102,6 +95,7 @@ export function PdQuotePage({ head, data, t, q, style, i }: P & { i: number }) {
   if (data.terms.extra) terms.push(["별도 비용", data.terms.extra]);
   if (t.asks?.length) terms.push(["확인할 것", t.asks.filter(Boolean).join(", ")]);
   if (data.terms.note) terms.push(["비고", data.terms.note]);
+  if (head.rev && head.revNote?.trim()) terms.push(["변경 사유", head.revNote.trim()]);
   return (
     <section className="qd qp" style={brandVars(style)}>
       <Head head={head} style={style} right={metaRight(head)} />
@@ -112,6 +106,7 @@ export function PdQuotePage({ head, data, t, q, style, i }: P & { i: number }) {
           <tbody>
             {rows.map((r) => <tr key={r.key}><th scope="row">{r.label}</th><td className="qp__mut">{r.note}</td><td className="r qd__num">{n(r.amount)}</td></tr>)}
             {total.discount > 0 && <tr className="qp__sub"><td colSpan={2}>할인</td><td className="r qd__num">- {n(total.discount)}</td></tr>}
+            {total.rounding !== 0 && <tr className="qp__sub"><td colSpan={2}>단수 정리</td><td className="r qd__num">{signed(total.rounding)}</td></tr>}
             <tr className="qp__sub"><td colSpan={2}>공급가액</td><td className="r qd__num">{n(total.supply)}</td></tr>
             <tr className="qp__sub"><td colSpan={2}>부가세 10%</td><td className="r qd__num">{n(total.vat)}</td></tr>
           </tbody>
@@ -150,7 +145,7 @@ export function PdQuotePage({ head, data, t, q, style, i }: P & { i: number }) {
 }
 
 /** 인쇄용 스키마: 날짜 칸 격자. 기간은 칸 채움, 매일은 점, 한 시점은 칸 하나 */
-function DaySchema({ days }: { days: DayLane[] }) {
+export function DaySchema({ days }: { days: DayLane[] }) {
   const r = dayRange({ days } as PdDesign);
   if (!r) return null;
   const cols = Array.from({ length: r.days }, (_, k) => r.from + k);
@@ -180,7 +175,8 @@ function DaySchema({ days }: { days: DayLane[] }) {
   );
 }
 
-export function PdDetailPage({ head, t, style, i }: P & { i: number }) {
+/** 시험 개요·스키마·군 구성 (여러 시험 견적서의 효력 시험도 같은 내용을 쓴다) */
+export function PdDetailSections({ t }: { t: DocTest }) {
   const pd = t.kd!.pd!;
   const std = t.std.kd?.pd;
   const stdById = new Map((std?.groups ?? []).map((g) => [g.id, g]));
@@ -193,9 +189,7 @@ export function PdDetailPage({ head, t, style, i }: P & { i: number }) {
   if (t.cond.glp) kv.push(["시험 기준", t.cond.glp]);
   const paras = t.description.split(/\n+/).map((x) => x.trim()).filter(Boolean);
   return (
-    <section className="qd qp" style={brandVars(style)}>
-      <Head head={head} style={style} right={metaRight(head)} />
-      <h1 className="qp__h1">시험 상세</h1>
+    <>
       <Sec title="시험 개요">
         <dl className="qp__kv">{kv.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         {paras.map((p, k) => <p key={k} className="qp__p">{p}</p>)}
@@ -222,12 +216,22 @@ export function PdDetailPage({ head, t, style, i }: P & { i: number }) {
           </tbody>
         </table>
       </Sec>
+    </>
+  );
+}
+export function PdDetailPage({ head, t, style, i }: P & { i: number }) {
+  return (
+    <section className="qd qp" style={brandVars(style)}>
+      <Head head={head} style={style} right={metaRight(head)} />
+      <h1 className="qp__h1">시험 상세</h1>
+      <PdDetailSections t={t} />
       <Foot label="시험 상세" i={i} total={PD_PAGES} />
     </section>
   );
 }
 
-export function PdEvalPage({ head, t, style, i }: P & { i: number }) {
+/** 평가항목 일정·방법·점수표·보고 */
+export function PdEvalSections({ t }: { t: DocTest }) {
   const pd = t.kd!.pd!;
   const stdEvals = new Set((t.std.kd?.pd?.evals ?? []).filter((e) => !e.optional).map((e) => e.item.trim()));
   const evals = (pd.evals ?? []).filter((e) => !e.optional);
@@ -237,9 +241,7 @@ export function PdEvalPage({ head, t, style, i }: P & { i: number }) {
   const scales = evals.filter((e) => e.scale && e.scale.rows.length);
   const report = (pd.report ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
   return (
-    <section className="qd qp" style={brandVars(style)}>
-      <Head head={head} style={style} right={metaRight(head)} />
-      <h1 className="qp__h1">평가항목</h1>
+    <>
       <Sec title="측정 일정과 방법" sub={target.length === 1 ? `${target[0]} 대상` : undefined}>
         {evals.length ? (
           <table className="qp__t">
@@ -276,6 +278,15 @@ export function PdEvalPage({ head, t, style, i }: P & { i: number }) {
           {report.map((l, k) => <p key={k} className="qp__p">{l}</p>)}
         </Sec>
       )}
+    </>
+  );
+}
+export function PdEvalPage({ head, t, style, i }: P & { i: number }) {
+  return (
+    <section className="qd qp" style={brandVars(style)}>
+      <Head head={head} style={style} right={metaRight(head)} />
+      <h1 className="qp__h1">평가항목</h1>
+      <PdEvalSections t={t} />
       <Foot label="평가항목" i={i} total={PD_PAGES} />
     </section>
   );

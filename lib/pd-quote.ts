@@ -5,7 +5,7 @@
  * 순수 함수. quote-doc.ts 를 import 하지 않는다 (순환 방지).
  */
 import { COST_KEYS, pdUseKey, type CostKey, type PdDesign, type PdEval, type PdUse } from "./kind-design";
-import { isPriceCat, isPriceUnit, parseMargin, type PriceItem, type PriceUnit } from "./price-book";
+import { AGAIN, isAnyCat, isAnyUnit, parseMargin, parsePrice, type AnyUnit, type PriceItem } from "./price-book";
 import { animalsOf, pdPrice, pdPriceDiff, type PriceLine, type PriceResult } from "./pd-price";
 
 /** 견적서를 만들 때의 단가·관리비 % 사본. 단가표를 바꿔도 이미 만든 견적서는 그대로 (0036 원칙) */
@@ -14,6 +14,11 @@ export type PriceSnap = { items: PriceItem[]; margin: number };
 type PdTest = { kd?: { pd?: PdDesign }; std: { kd?: { pd?: PdDesign } }; prices?: PriceSnap };
 
 const MAX_ITEMS = 200;
+/** 사본에는 금액에 쓰는 칸(같은 날 2회째부터 단가)만 남긴다 */
+function againOnly(a: unknown): Record<string, string> {
+  const v = a && typeof a === "object" ? (a as Record<string, unknown>)[AGAIN] : undefined;
+  return typeof v === "string" && parsePrice(v) !== null ? { [AGAIN]: v } : {};
+}
 const s = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
 /** 저장 전 정리. 모르는 분류·단위나 잘못된 금액은 버린다 */
@@ -28,8 +33,8 @@ export function cleanPriceSnap(v: unknown): PriceSnap | undefined {
     const x = r as Record<string, unknown>;
     const price = typeof x.price === "number" && Number.isInteger(x.price) && x.price >= 0 && x.price <= 100_000_000_000 ? x.price : null;
     const id = s(x.id, 60);
-    if (!id || price == null || !isPriceCat(x.category) || !isPriceUnit(x.unit)) continue;
-    items.push({ id, category: x.category, name: s(x.name, 120), attrs: {}, unit: x.unit, price, memo: "", sort: 0, archived: x.archived === true });
+    if (!id || price == null || !isAnyCat(x.category) || !isAnyUnit(x.unit)) continue;
+    items.push({ id, category: x.category, name: s(x.name, 120), attrs: againOnly(x.attrs), unit: x.unit, price, memo: "", sort: 0, archived: x.archived === true });
   }
   return { items, margin };
 }
@@ -37,13 +42,13 @@ export function cleanPriceSnap(v: unknown): PriceSnap | undefined {
 /** 두 설계가 쓰는 단가 항목만 사본으로 (단가표 전체를 견적서마다 담지 않는다) */
 export function snapFor(book: { items: PriceItem[]; marginPct: number }, ...pds: (PdDesign | undefined)[]): PriceSnap {
   const ids = new Set(pds.flatMap((p) => (p?.uses ?? []).map((u) => u.itemId)));
-  return { items: book.items.filter((i) => ids.has(i.id)).map((i) => ({ ...i, attrs: {}, memo: "" })), margin: book.marginPct };
+  return { items: book.items.filter((i) => ids.has(i.id)).map((i) => ({ ...i, attrs: againOnly(i.attrs), memo: "" })), margin: book.marginPct };
 }
 
 /** 사본에 없는 항목을 하나 더한다 (요청 반영 화면에서 새 단가 항목을 고를 때) */
 export function snapWith(snap: PriceSnap, item: PriceItem | undefined): PriceSnap {
   if (!item || snap.items.some((i) => i.id === item.id)) return snap;
-  return { ...snap, items: [...snap.items, { ...item, attrs: {}, memo: "" }] };
+  return { ...snap, items: [...snap.items, { ...item, attrs: againOnly(item.attrs), memo: "" }] };
 }
 
 const groupsOf = (pd: PdDesign) => pd.groups.map((g) => ({ id: g.id, role: g.role, n: g.n }));
@@ -107,7 +112,7 @@ function pdChanges(std: PdDesign, cur: PdDesign, items: PriceItem[], m: number, 
   else {
     const ka = new Map((std.uses ?? []).map((u) => [useKey(u), u]));
     const name = (u: PdUse) => u.label || items.find((i) => i.id === u.itemId)?.name || "단가 항목";
-    const moved = (cur.uses ?? []).filter((u) => { const o = ka.get(useKey(u)); return !o || o.times !== u.times || o.per !== u.per || o.who !== u.who; });
+    const moved = (cur.uses ?? []).filter((u) => { const o = ka.get(useKey(u)); return !o || o.times !== u.times || o.per !== u.per || (o.again ?? 0) !== (u.again ?? 0) || o.who !== u.who; });
     const gone = (std.uses ?? []).filter((u) => !(cur.uses ?? []).some((x) => useKey(x) === useKey(u)));
     if (moved.length || gone.length) rows.push({ item: "단가 항목", before: gone.length ? gone.map(name).join(", ") : "표준", after: moved.length ? moved.map(name).join(", ") : `${gone.map(name).join(", ")} 뺌` });
   }
@@ -126,7 +131,7 @@ function pdChanges(std: PdDesign, cur: PdDesign, items: PriceItem[], m: number, 
 export const BUCKET_SHORT: Record<CostKey, string> = { cost_animal: "동물·모델", cost_dosing: "투여·관찰", cost_eval: "평가·분석", cost_path: "병리", cost_report: "보고서" };
 
 const won = (n: number) => n.toLocaleString("ko-KR");
-const USAGE_WORD: Partial<Record<PriceUnit, string>> = { head: "마리", head_day: "일", cage_day: "일", head_time: "회", head_hour: "시간" };
+const USAGE_WORD: Partial<Record<AnyUnit, string>> = { head: "마리", head_day: "일", cage_day: "일", head_time: "회", head_hour: "시간" };
 
 /** 비용 내역 "포함 내용": 단가는 빼고 이름과 사용량만 ("C57BL/6 마우스 60마리, 사육 17일") */
 function lineNote(l: PriceLine, u: PdUse | undefined): string {

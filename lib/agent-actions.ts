@@ -34,8 +34,11 @@ import { submittedDoc } from "./quote-doc-db";
 import { getSupabaseAdmin } from "./supabase";
 import { featureError } from "./plan-usage";
 import { awardForOrgByRfq, draftForAward, draftSentAt, sendDraft } from "./contract-draft-db";
-import { createDocFromRequest, docForInvite, findDocs, loadDoc, priceRequest, requestInputFor, saveDoc, type RequestInput } from "./quote-doc-db";
-import { applyDocEdits, applyReplyFields, docView, parseDocEdits, replyFromDoc, setManualAmount, submitFromDoc, submitPreview, type EditError } from "./agent-quote-doc";
+import { listRules } from "./blueprint-db";
+import { pendingChips } from "./blueprint";
+import { createDocFromRequest, docForInvite, findDocs, loadDoc, priceRequest, requestInputFor, requestTestsFor, saveDoc, type RequestInput } from "./quote-doc-db";
+import { memoryFor } from "./quote-records-db";
+import { applyDocEdits, applyReplyFields, docView, draftSummary, parseDocEdits, replyFromDoc, setManualAmount, submitFromDoc, submitPreview, type EditError } from "./agent-quote-doc";
 import { loadQuote } from "./quote-load";
 import { RETENTION } from "./retention";
 import { ACT_KINDS, CONTACT_ROLES, EVENT_KINDS, EVENT_MODES, TASK_CATS } from "./crm-shape";
@@ -65,6 +68,9 @@ import { runAsAgent } from "./agent-context";
 import { extractText, fileKind, maskForCro } from "./agent-file-text";
 import { anonymousFileLabel } from "./request-policy";
 import { loadCatalog } from "./catalog-db";
+import { ROUTES, SPECIES, catalogItems } from "./catalog";
+import { STD_SHEETS, cleanSheets, readStd, stdPayload } from "./catalog-sheet";
+import { PK_COLLECT, PK_MATRIX, kindOfCategory } from "./kind-design";
 import { loadCrm } from "./crm";
 import { catalogPatch, crmFind } from "./agent-cro-tools";
 import { invoiceView, INVOICE_VIEW_LABEL } from "./invoices";
@@ -81,6 +87,7 @@ import { POST as uploadUrl } from "@/app/api/quote/[token]/upload-url/route";
 import { POST as crmWrite, PATCH as crmPatch } from "@/app/api/cro/crm/[kind]/route";
 import { GET as bookRead } from "@/app/api/cro/price-book/route";
 import { POST as bookImport } from "@/app/api/cro/price-book/import/route";
+import { GET as recordsRead, POST as recordsWrite } from "@/app/api/cro/blueprint/records/route";
 
 export type ActionLevel = "read" | "auto" | "confirm" | "human";
 export type ActionArea = "intake" | "qna" | "quote" | "contract" | "crm" | "calendar" | "report" | "brief" | "price";
@@ -120,6 +127,15 @@ const ref = (to: "deal" | "task" | "event" | "contact" | "company" | "member", d
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false });
 /** 웹 본문을 그대로 넘기는 동작(모양 검사는 웹 라우트가 한다) */
 const passthrough = (description: string) => ({ type: "object", additionalProperties: true, description });
+
+/**
+ * 과거 견적서를 견적 기록으로 정리하는 법 (견적 설계도 4단계). 에이전트가 기관이 올린 파일을 읽어 이 모양으로 보낸다.
+ * 원본 파일은 단추에 보내지 않고 읽은 뒤 버린다. 의뢰사 이름·담당자·연락처는 기록 어디에도 넣지 않는다.
+ */
+const BLUEPRINT_RECORDS_HOWTO =
+  "기관이 올린 과거 견적서 파일을 한 건에 기록 하나로 정리한다(최대 100건). label 은 파일 이름에서 의뢰사 이름을 '의뢰사 A'처럼 가린 것, quotedOn 은 견적 날짜(YYYY-MM-DD, 모르면 비움). " +
+  "tests 는 견적서의 시험마다 { category(예: 일반독성), item(시험 이름), weeks(투여 주수), species, route, glp('GLP'|'Non-GLP'), evals(표준 밖에서 더한 평가항목 이름, 금액이 따로 적혀 있으면 { name, amount }), extras(조제물 분석·할인 같은 비용 줄 { label, amount }, 할인은 음수), recovery(회복군이 있으면 { groups: 'ctrl_high'|'all', perSex }) }. " +
+  "의뢰사 이름·담당자·연락처·물질 이름은 넣지 않는다. 원본 파일은 단추에 보내지 않는다.";
 
 /* ── 실행 도우미 ── */
 /** 기관: 이 요청의 견적서 툴 입력(참여한 초대만) */
@@ -214,7 +230,7 @@ async function saveDocAs(c: ActCtx, got: { head: { head: { id: string; client: s
   if (ifUpdatedAt !== h.updatedAt) return { status: 409, body: { error: "changed", updatedAt: h.updatedAt } };
   if (featureError(c.s.org, "branding") && data && typeof data === "object") data = { ...(data as object), layout: null };
   const r = await saveDoc(c.s.org!.id, h.id, { client: h.client, substance: h.substance, issuedOn: h.issuedOn, validUntil: h.validUntil, memo: h.memo, data }, { ifUpdatedAt });
-  if (!r.ok) return r.changed ? { status: 409, body: { error: "changed" } } : { status: 500, body: { error: "unavailable" } };
+  if (!r.ok) return r.changed ? { status: 409, body: { error: "changed" } } : r.locked ? { status: 409, body: { error: "locked", message: "보낸 견적서라 고칠 수 없어요. 견적서 화면에서 수정 견적을 만든 뒤 고쳐 주세요." } } : { status: 500, body: { error: "unavailable" } };
   return { status: 200, body: { ok: true, docId: h.id, updatedAt: r.updatedAt, ...extra }, before: { docId: h.id, updatedAt: h.updatedAt, data: got.head.data } };
 }
 
@@ -561,7 +577,7 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
   },
   {
     name: "quote_doc", role: "cro", scope: "rfq", level: "auto", area: "quote", label: "견적서 만들기", feature: "quote_tool",
-    description: "이 요청으로 견적서 툴 견적서를 만든다(이미 있으면 그것). 의뢰자에게 보이지 않는다.",
+    description: "이 요청으로 견적서 툴 견적서 초안을 만든다(이미 있으면 그것을 열고 고치지 않는다). 새로 만들 때 견적 설계도의 기본 포함 규칙을 넣는다. 의뢰자에게 보이지 않는다. draft 에 시험 수, 단추가 계산한 합계, 금액을 넣어야 할 줄, 이번에 넣은 규칙(applied, 이미 있던 견적서면 null), 아직 넣지 않은 규칙 칩(chips)을 돌려준다. 칩을 넣을지는 담당자가 정한다.",
     input: obj({}),
     run: async (c) => {
       const got = await requestFor(c);
@@ -569,12 +585,15 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
       const r = await createDocFromRequest(c.s.org!.id, c.s.org!.name, c.s.userId, got.input);
       if (!r.id) return { status: 500, body: { error: "unavailable" } };
       const doc = await docForInvite(c.s.org!.id, got.input.inviteId);
-      return { status: 200, body: { ok: true, docId: r.id, docNo: doc?.docNo ?? null, created: !!r.created, path: `/cro/docs/${r.id}/fill` } };
+      const full = await loadDoc(c.s.org!.id, r.id);
+      const rules = await listRules(c.s.org!.id, { onlyOn: true }).catch(() => []);
+      const draft = full ? draftSummary(docView(full.head, full.data), pendingChips(rules, full.data.tests), r.created ? r.applied ?? [] : null) : null;
+      return { status: 200, body: { ok: true, docId: r.id, docNo: doc?.docNo ?? null, created: !!r.created, path: `/cro/docs/${r.id}/fill`, draft } };
     },
   },
   {
     name: "quote_doc_get", role: "cro", scope: "rfq", level: "read", area: "quote", label: "견적서 보기", feature: "quote_tool", tool: true,
-    description: "이 요청으로 만든 견적서의 시험 줄(조건·군 구성·옵션·기간), 단추가 계산한 금액, 저장 판(updatedAt)을 읽는다. source=manual 이고 금액 0인 줄은 시험 목록·단가표에 맞는 항목이 없어 담당자가 금액을 넣어야 한다.",
+    description: "이 요청으로 만든 견적서의 시험 줄(조건·군 구성·옵션·기간), 단추가 계산한 금액, 저장 판(updatedAt)을 읽는다. source=manual 이고 금액 0인 줄은 시험 표준·단가표에 맞는 항목이 없어 담당자가 금액을 넣어야 한다.",
     input: obj({}),
     run: async (c) => {
       const got = await docFor(c);
@@ -599,7 +618,7 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
   },
   {
     name: "quote_doc_set_amount", role: "cro", scope: "rfq", level: "confirm", area: "quote", label: "견적서 금액 넣기", feature: "quote_tool",
-    description: "사람이 앱 입력란에 넣은 금액을 적는다. 시험 목록·단가표에 금액이 없는 줄(uid)과 할인(discount)만. 비서 도구가 아니다.",
+    description: "사람이 앱 입력란에 넣은 금액을 적는다. 시험 표준·단가표에 금액이 없는 줄(uid)과 할인(discount)만. 비서 도구가 아니다.",
     input: obj({ updatedAt: str("quote_doc_get 의 updatedAt", 64), uid: str("시험 줄", 64), amount: { type: "integer", minimum: 0 }, label: str("금액 줄 이름", 80), discount: { type: "integer", minimum: 0 } }, ["updatedAt"]),
     run: async (c) => {
       const got = await docFor(c);
@@ -642,7 +661,7 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
       if ("status" in got) return got;
       return editDraft(c, (d) => {
         const names = new Map(d.rows.map((r) => [r.seq, r.name]));
-        const mismatched = got.head.data.tests.filter((t) => typeof t.rfqSeq === "number" && t.item && names.has(t.rfqSeq) && names.get(t.rfqSeq) !== t.item).map((t) => t.rfqSeq as number);
+        const mismatched = got.head.data.tests.filter((t) => typeof t.rfqSeq === "number" && !t.partOf && t.item && names.has(t.rfqSeq) && names.get(t.rfqSeq) !== t.item).map((t) => t.rfqSeq as number);
         const data = { ...got.head.data, tests: got.head.data.tests.filter((t) => !mismatched.includes(t.rfqSeq as number)) };
         const r = replyFromDoc(data, d.items);
         return { items: r.items, common: d.common, extra: { filled: r.filled, empty: r.empty.filter((x) => !mismatched.includes(x)), mismatched, docNo: got.head.head.docNo } };
@@ -660,7 +679,7 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
   },
   {
     name: "quote_submit", role: "cro", scope: "rfq", level: "confirm", area: "quote", label: "견적 제출",
-    description: "견적을 의뢰자에게 제출한다. 금액은 이 요청의 견적서(시험 목록 표준가·추가/차감 단가·효력 단가표 계산과 사람이 넣은 금액)에서 단추가 채운다. 본문 금액은 쓰지 않는다. 견적서가 없으면 doc_missing, 금액 없는 줄은 amount_missing, 시험 이름이 달라진 줄은 mismatched. docUpdatedAt(제출 미리보기의 판)을 넘기면 판이 바뀌었거나 본문 금액이 견적서와 다를 때 changed.",
+    description: "견적을 의뢰자에게 제출한다. 금액은 이 요청의 견적서(시험 표준 금액·추가/차감 단가·효력 단가표 계산과 사람이 넣은 금액)에서 단추가 채운다. 본문 금액은 쓰지 않는다. 견적서가 없으면 doc_missing, 금액 없는 줄은 amount_missing, 시험 이름이 달라진 줄은 mismatched. docUpdatedAt(제출 미리보기의 판)을 넘기면 판이 바뀌었거나 본문 금액이 견적서와 다를 때 changed.",
     input: passthrough("단추 회신 본문"),
     run: async (c) => {
       const got = await docFor(c);
@@ -875,8 +894,8 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
     },
   },
   {
-    name: "catalog_view", role: "cro", scope: "org", level: "read", area: "price", label: "시험 목록 보기", feature: "tests", tool: true,
-    description: "우리 기관 시험 목록(시험별 조합: 가능 여부·동물종·경로·군 구성·기간·포함 항목·표준가·옵션)을 읽는다. category 로 좁힐 수 있다.",
+    name: "catalog_view", role: "cro", scope: "org", level: "read", area: "price", label: "시험 표준 보기", feature: "tests", tool: true,
+    description: "우리 기관 시험 표준(시험별 조합: 가능 여부·동물종·경로·군 구성·기간·포함 항목·표준가·옵션)을 읽는다. category 로 좁힐 수 있다.",
     input: obj({ category: str("대분류", 60) }),
     run: async (c) => {
       const cat = typeof c.body.category === "string" ? c.body.category : "";
@@ -885,8 +904,8 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
     },
   },
   {
-    name: "catalog_preview", role: "cro", scope: "org", level: "read", area: "price", label: "시험 목록 고칠 내용 보기", feature: "tests",
-    description: "시험 목록에서 고칠 행·칸을 지금 값과 견준다(저장하지 않는다). 새 조합 만들기·지우기는 웹에서 한다.",
+    name: "catalog_preview", role: "cro", scope: "org", level: "read", area: "price", label: "시험 표준 고칠 내용 보기", feature: "tests",
+    description: "시험 표준에서 고칠 행·칸을 지금 값과 견준다(저장하지 않는다). 새 조합 만들기·지우기는 웹에서 한다.",
     input: obj({ rows: { type: "array", maxItems: 100, items: { type: "object" } } }, ["rows"]),
     run: async (c) => {
       const r = catalogPatch(await loadCatalog(c.s.org!.id), c.body.rows);
@@ -894,8 +913,8 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
     },
   },
   {
-    name: "catalog_apply", role: "cro", scope: "org", level: "confirm", area: "price", label: "시험 목록 반영", feature: "tests",
-    description: "사람이 미리보기를 확인한 시험 목록 수정을 반영한다. 틀린 칸이 하나라도 있으면 반영하지 않는다.",
+    name: "catalog_apply", role: "cro", scope: "org", level: "confirm", area: "price", label: "시험 표준 반영", feature: "tests",
+    description: "사람이 미리보기를 확인한 시험 표준 수정을 반영한다. 틀린 칸이 하나라도 있으면 반영하지 않는다.",
     input: obj({ rows: { type: "array", maxItems: 100, items: { type: "object" } } }, ["rows"]),
     run: async (c) => {
       const cur = await loadCatalog(c.s.org!.id);
@@ -906,6 +925,42 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
       if (out.status !== 200) return out;
       const ids = new Set(r.rows.map((x) => x.id));
       return { status: 200, body: { ok: true, saved: out.body.saved ?? r.rows.length, diffs: r.diffs }, before: { rows: cur.filter((x) => ids.has(x.id)) as unknown as Record<string, unknown>[] } };
+    },
+  },
+  {
+    name: "catalog_form", role: "cro", scope: "org", level: "read", area: "price", label: "시험 표준 양식", feature: "tests", tool: true,
+    description: "시험 표준을 한 번에 넣는 양식. 갈래마다 시트와 칸이 다르다(독성·효력·PK). 기관이 쓰던 표나 견적서를 이 칸에 맞춰 옮겨 catalog_sheet_preview 로 보낸다. items 는 넣을 수 있는 시험 이름, lists 는 고를 수 있는 값.",
+    input: obj({}),
+    run: async () => ({ status: 200, body: { sheets: STD_SHEETS.map((s) => ({ name: s.name, cols: s.cols })), items: catalogItems().filter((it) => kindOfCategory(it.category) !== "other").map((it) => ({ category: it.category, item: it.item, sheet: STD_SHEETS.find((s) => s.kind === kindOfCategory(it.category))!.name })), lists: { 동물종: SPECIES, "투여 경로": ROUTES, "채혈 방식": PK_COLLECT.map(([, l]) => l), 검체: PK_MATRIX } } }),
+  },
+  {
+    name: "catalog_sheet_preview", role: "cro", scope: "org", level: "read", area: "price", label: "시험 표준 넣을 내용 보기", feature: "tests", tool: true,
+    description: "양식(catalog_form)대로 적은 시트를 지금 시험 표준과 견준다(저장하지 않는다). 줄마다 new·changed·same·error 와 바뀌는 칸을 돌려준다. 빈 칸은 지금 값을 그대로 둔다. 금액은 기관 자료에 적힌 숫자만 넣는다. 자료에 없는 금액을 짐작해 채우지 않는다.",
+    input: obj({ sheets: { type: "array", maxItems: 4, items: obj({ name: str("시트 이름(독성·효력·PK)", 40), rows: { type: "array", maxItems: 400, items: { type: "array", maxItems: 30 } } }, ["name", "rows"]) } }, ["sheets"]),
+    run: async (c) => {
+      const sheets = cleanSheets(c.body.sheets);
+      if (!sheets) return { status: 400, body: { error: "bad_request" } };
+      const r = readStd(sheets, await loadCatalog(c.s.org!.id), catalogItems());
+      const count = (st: string) => r.lines.filter((l) => l.status === st).length;
+      return { status: 200, body: { lines: r.lines, unknown: r.unknown, summary: { new: count("new"), changed: count("changed"), same: count("same"), error: count("error") } } };
+    },
+  },
+  {
+    name: "catalog_sheet_apply", role: "cro", scope: "org", level: "confirm", area: "price", label: "시험 표준에 넣기", feature: "tests",
+    description: "사람이 미리보기를 확인한 시트를 시험 표준에 넣는다. 새 줄은 추가하고 바뀐 줄은 고친다. 오류 줄이 하나라도 있으면 넣지 않는다.",
+    input: obj({ sheets: { type: "array", maxItems: 4, items: obj({ name: str("시트 이름(독성·효력·PK)", 40), rows: { type: "array", maxItems: 400, items: { type: "array", maxItems: 30 } } }, ["name", "rows"]) } }, ["sheets"]),
+    run: async (c) => {
+      const sheets = cleanSheets(c.body.sheets);
+      if (!sheets) return { status: 400, body: { error: "bad_request" } };
+      const cur = await loadCatalog(c.s.org!.id);
+      const r = readStd(sheets, cur, catalogItems());
+      const errors = r.lines.filter((l) => l.status === "error");
+      if (errors.length || r.unknown.length) return { status: 400, body: { error: "invalid_rows", errors, unknown: r.unknown } };
+      if (!r.rows.length) return { status: 200, body: { ok: true, saved: 0, lines: r.lines } };
+      const out = await callAs(c.s, c.req, catalogSave, {}, { rows: stdPayload(cur, r.rows), removed: [] });
+      if (out.status !== 200) return out;
+      const ids = new Set(r.rows.map((x) => x.id));
+      return { status: 200, body: { ok: true, saved: r.rows.length, lines: r.lines.filter((l) => l.status !== "same") }, before: { rows: cur.filter((x) => ids.has(x.id)) as unknown as Record<string, unknown>[] } };
     },
   },
   {
@@ -955,6 +1010,44 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
     name: "price_book_apply", role: "cro", scope: "org", level: "confirm", area: "price", label: "단가표 반영", feature: "quote_tool", description: "사람이 미리보기를 확인한 단가를 단가표에 반영한다.", input: passthrough("{ rows }"),
     run: async (c) => callAs(c.s, c.req, (q) => bookImport(q), {}, { ...c.body, mode: "apply" }),
   },
+  {
+    name: "quote_memory", role: "cro", scope: "rfq", level: "read", area: "quote", label: "우리 기관 지난 견적 보기", feature: "quote_tool", tool: true,
+    description: "이 요청의 시험마다, 이 기관의 지난 견적 기록 중 비슷한 것을 5건까지 읽는다(같은 시험 먼저, 그다음 같은 대분류에서 기간·동물·경로가 맞는 순). 각 견적에서 더한 평가항목·비용 줄·회복군과 금액, 그리고 더한 것의 횟수(예: 5건 중 4건)를 돌려준다. old=true 는 1년이 넘은 견적이라 단가가 바뀌었을 수 있다. 이 기관 기록만 보고 다른 기관 기록은 섞지 않는다. 기록이 3건 미만이면 비어 있다. 견적서를 아직 만들지 않았으면 요청서의 시험(견적서 만들기와 같은 규칙)으로 찾고 from=request 로 표시한다. 참여 전이면 not_joined. 기관이 AI 기억 쓰기를 꺼 두었으면 on=false 만 돌려주니 지난 견적을 근거로 말하지 않는다. 제안할 때는 근거(N건 중 M건, 견적 날짜)를 함께 말하고, 정하는 것은 담당자다.",
+    input: obj({}),
+    run: async (c) => {
+      const got = await docFor(c);
+      if (!("status" in got)) {
+        const ans = await memoryFor(c.s.org!.id, got.head.data.tests ?? [], got.head.head.docNo);
+        return { status: 200, body: { ...ans, from: "doc" } as unknown as Record<string, unknown> };
+      }
+      if (got.body.error !== "doc_missing") return got;
+      // 견적서를 만들기 전: 요청서의 시험으로 찾는다 (견적서 만들기와 같은 규칙, 저장하지 않는다)
+      const inv = await inviteForOrg(c.no!, c.s.org!.id);
+      if (!inv) return notFound();
+      const tests = await requestTestsFor(c.s.org!.id, c.s.org!.name, inv.id);
+      if (tests === null) return notFound();
+      if (tests === "not_joined") return { status: 409, body: { error: "not_joined" } };
+      const ans = await memoryFor(c.s.org!.id, tests);
+      return { status: 200, body: { ...ans, from: "request" } as unknown as Record<string, unknown> };
+    },
+  },
+  {
+    name: "blueprint_records", role: "cro", scope: "org", level: "read", area: "quote", label: "견적 이력 보기", feature: "quote_tool",
+    description: "견적 설계도가 배우는 견적 이력(올린 과거 견적서 기록 목록, 단추에서 보낸 견적서 수)을 읽는다.", input: obj({}),
+    run: async (c) => callAs(c.s, c.req, () => recordsRead(), {}, null, "GET"),
+  },
+  {
+    name: "blueprint_records_preview", role: "cro", scope: "org", level: "read", area: "quote", label: "견적 설계도 초안 미리보기", feature: "quote_tool",
+    description: BLUEPRINT_RECORDS_HOWTO + " 저장하지 않고, 이 기록을 더하면 나올 설계도 초안(조건·하는 일·근거 N건 중 M건)을 돌려준다.",
+    input: passthrough("{ records: [{ label, quotedOn, tests: [{ category, item, itemKey?, weeks, species, route, glp, evals, extras, recovery }] }] }"),
+    run: async (c) => callAs(c.s, c.req, (q) => recordsWrite(q), {}, { ...c.body, mode: "preview" }),
+  },
+  {
+    name: "blueprint_records_apply", role: "cro", scope: "org", level: "confirm", area: "quote", label: "견적 이력에 넣기", feature: "quote_tool",
+    description: "사람이 미리보기를 확인한 견적 기록을 견적 이력에 넣고 다시 세어 설계도 초안을 바꾼다. 초안은 기관이 단추 화면에서 확인해야 켜진다.",
+    input: passthrough("{ records }"),
+    run: async (c) => callAs(c.s, c.req, (q) => recordsWrite(q), {}, { ...c.body, mode: "apply" }),
+  },
 ];
 
 export function findAction(role: AgentRole, name: string): ActionDef | null {
@@ -984,7 +1077,7 @@ export function catalogFor(s: Pick<AgentSession, "role" | "org">): { name: strin
 }
 
 /** 등록부 판. 액션을 더하거나 모양을 바꾸면 올린다(에이전트가 목록을 다시 읽는다) */
-export const CATALOG_VERSION = "2026-11-26.1";
+export const CATALOG_VERSION = "2026-12-15.2";
 
 /* ── 실행과 기록 ── */
 

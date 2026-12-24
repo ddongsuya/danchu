@@ -11,6 +11,7 @@
  * 숫자 기본값은 두지 않는다. 기관이 적은 값만 쓴다.
  * 이 파일은 DB·화면을 모른다.
  */
+import { cleanAnaUse, type AnaUse } from "./analysis";
 import { kindOfCategory, type Kind } from "./study-kinds";
 
 export { kindOfCategory, type Kind };
@@ -50,7 +51,7 @@ export const pdUseKey = (u: { itemId: string; label?: string }) => `${u.itemId}|
 /** 모델 표준 머리 요약 (동물·투여·기간 한 줄씩. 유발은 induction) */
 export type PdBrief = { animal: string; dosing: string; period: string };
 /** 단가표 사용량 규칙 (lib/pd-price.ts PriceUse 와 같은 모양) */
-export type PdUse = { itemId: string; who: "all" | "induced" | "dosed" | "none"; times: number; per: number; bucket?: CostKey; label?: string };
+export type PdUse = { itemId: string; who: "all" | "induced" | "dosed" | "none"; times: number; per: number; bucket?: CostKey; label?: string; /** times 가운데 같은 날 2회째부터인 회수 (0061) */ again?: number };
 
 /** 주 단위 일정 한 줄. start 는 0부터, point 는 그 주의 한 시점(평가·부검) */
 export type Lane = { id: string; name: string; start: number; weeks: number; point?: boolean };
@@ -85,11 +86,20 @@ export const PK_TIMES = ["5분", "15분", "30분", "1시간", "2시간", "4시�
 export const PK_MATRIX = ["혈장", "혈청", "전혈", "뇨", "분변", "조직"];
 export const PK_PARAMS = ["Cmax", "Tmax", "AUC", "T½", "CL", "Vd", "F(%)"];
 export type PkGroup = { id: string; label: string; route: string; dose: string; n: number };
+/** serial 한 마리에서 모든 시점, sparse 시점마다 나눠 채혈, terminal 시점마다 희생 (군 마릿수가 시점당 마릿수) */
+export type PkCollect = "serial" | "sparse" | "terminal";
+export const PK_COLLECT: [PkCollect, string][] = [["serial", "연속채혈"], ["sparse", "교차채혈"], ["terminal", "시점별 희생"]];
 export type PkDesign = {
   types: string[];
   groups: PkGroup[];
   times: string[];
   matrix: string[];
+  /** 채혈 방식 (2026-12-23). 없으면 연속채혈로 센다 */
+  collect?: PkCollect;
+  /** 교차채혈: 한 군에서 시점마다 채혈하는 마릿수 */
+  perPoint?: number;
+  /** 뇨·분변을 모으는 구간 수. 없으면 채혈 시점 수로 센다 */
+  excreta?: number;
   /** have: 의뢰자 분석법 있음, dev: 분석법 개발 필요 */
   method: "have" | "dev" | "";
   params: string[];
@@ -113,6 +123,8 @@ export type OtherDesign = {
   /** 시료 접수·보관 */
   setup: number | null;
   report: number | null;
+  /** 기관이 정한 분석 항목 단가로 낸 견적 (0061, lib/analysis). use 가 켜져 있으면 위 금액 칸은 쓰지 않는다 */
+  ana?: AnaUse;
 };
 
 /* ── 독성 표준 설계 (2026-11-26) ────────────────────── */
@@ -197,6 +209,14 @@ export function firstInt(t: string, max: number): number | undefined {
  * 기관 표준 군(이름·경로·용량)은 앞에서부터 그대로 두고, 모자라면 군을 더하고 남으면 뒤에서 뺀다.
  * 군당 마릿수를 적었으면 모든 군에 그 수를 쓴다. 둘 다 없으면 표준 그대로.
  */
+/** 요청한 군 수·군당 마릿수에 맞춘다. 늘릴 때는 시험물질군을 더하고, 줄일 때는 뒤쪽 시험물질군부터 뺀다 */
+export function fitPdGroups(from: PdGroup[], groups?: number, perGroup?: number): PdGroup[] {
+  const out = from.map((g) => (perGroup ? { ...g, n: perGroup } : g));
+  while (groups && out.length < groups) out.push({ ...newPdGroup("test", perGroup ?? out[0]?.n ?? 0), treat: out.find((g) => g.role === "test")?.treat ?? "" });
+  while (groups && out.length > groups) { const i = out.map((g) => g.role).lastIndexOf("test"); if (i < 0) break; out.splice(i, 1); }
+  return out;
+}
+
 export function pkGroupsFromRequest(groups: PkGroup[], count?: number, perGroup?: number): PkGroup[] {
   if (!count && !perGroup) return groups;
   const target = count ?? groups.length;
@@ -236,9 +256,36 @@ export function pdParts(cur: PdDesign, std: PdDesign | undefined): Part[] {
   });
 }
 
-/** 약동학 검체 수 = 군 마릿수 합 × 시점 수 × 검체 종류 수 */
+const EXCRETA = ["뇨", "분변"];
+type PkPlan = Pick<PkDesign, "times" | "collect" | "perPoint">;
+/** 이 군에 드는 동물 수. 시점별 희생은 군 마릿수 × 시점 수 */
+export const pkGroupAnimals = (n: number, p: PkPlan): number => (p.collect === "terminal" ? v0(n) * p.times.length : v0(n));
+export const pkAnimals = (p: PkDesign): number => p.groups.reduce((a, g) => a + pkGroupAnimals(g.n, p), 0);
+/** 군별 마릿수(heads)를 이 채혈 일정으로 채혈할 때의 채혈 횟수 (마리·회) */
+export function pkDraws(heads: number[], p: PkPlan): number {
+  const T = p.times.length;
+  if (p.collect === "terminal") return heads.reduce((a, h) => a + h, 0);
+  if (p.collect === "sparse") return heads.reduce((a, h) => a + Math.min(h, v0(p.perPoint)) * T, 0);
+  return heads.reduce((a, h) => a + h * T, 0);
+}
+/** 약동학 검체 수 = 채혈 횟수 × 혈액·조직 검체 종류 + 동물 수 × 뇨·분변 구간 */
 export function pkSamples(p: PkDesign): number {
-  return animals(p.groups) * p.times.length * Math.max(1, p.matrix.length);
+  const heads = p.groups.map((g) => pkGroupAnimals(g.n, p));
+  const draws = pkDraws(heads, p);
+  const ex = p.excreta ? p.matrix.filter((m) => EXCRETA.includes(m)).length : 0;
+  const blood = p.matrix.length - ex;
+  return draws * (ex ? blood : Math.max(1, blood)) + pkAnimals(p) * ex * v0(p.excreta);
+}
+/** 검체 수가 나온 식: "6마리 × 8시점 = 48검체" */
+export function pkSampleText(p: PkDesign): string {
+  const N = pkSamples(p), T = p.times.length, kinds = p.matrix.length;
+  if (!N) return "";
+  const ex = p.excreta ? p.matrix.filter((m) => EXCRETA.includes(m)).length : 0;
+  const k = kinds - ex > 1 ? ` × 검체 ${kinds - ex}종` : "";
+  const body = p.collect === "sparse" ? `${p.groups.length}군 × 시점당 ${v0(p.perPoint)}마리 × ${T}시점${k}`
+    : p.collect === "terminal" ? `시점당 ${animals(p.groups)}마리 × ${T}시점${k}` : `${animals(p.groups)}마리 × ${T}시점${k}`;
+  const exT = ex ? `${pkAnimals(p)}마리 × ${p.excreta}구간${ex > 1 ? " × 뇨·분변" : ""}` : "";
+  return `${[kinds && kinds === ex ? "" : body, exT].filter(Boolean).join(" + ")} = ${N}검체`;
 }
 
 /** 표준가 자리에 들어갈 금액 (견적서 "표준가 없음" 판단·목록 표시용). 칸이 하나도 없으면 null */
@@ -266,7 +313,7 @@ export function kdExtra(kind: Kind, kd: KindDesign | undefined, std?: KindDesign
   if (kind === "pk" && kd?.pk) {
     const p = kd.pk;
     const n = pkSamples(p);
-    if (n) out.exp_samples = `${p.groups.map((g) => `${g.label} ${g.n}마리`).join(", ")} × ${p.times.length}시점${p.matrix.length ? ` (${p.matrix.join("·")})` : ""} = ${n}검체`.slice(0, 300);
+    if (n) out.exp_samples = `${p.groups.map((g) => `${g.label} ${g.n}마리`).join(", ")}${p.matrix.length ? ` (${p.matrix.join("·")})` : ""}, ${pkSampleText(p)}`.slice(0, 300);
     if (p.method) out.exp_val = p.method === "dev" ? "분석법 개발 포함" : "의뢰자 분석법 사용";
   }
   return out;
@@ -348,7 +395,7 @@ function cleanPdStd(o: Record<string, unknown>): Pick<PdDesign, "days" | "evals"
       const num = (v: unknown, d: number) => { const n = typeof v === "number" ? v : Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(100000, Math.round(n * 100) / 100) : d; };
       const label = s(x.label, 60);
       return [{
-        itemId, who: WHO.includes(x.who as (typeof WHO)[number]) ? (x.who as PdUse["who"]) : "all", times: num(x.times, 1), per: num(x.per, 1) || 1,
+        itemId, who: WHO.includes(x.who as (typeof WHO)[number]) ? (x.who as PdUse["who"]) : "all", times: num(x.times, 1), per: num(x.per, 1) || 1, ...(num(x.again, 0) ? { again: Math.min(num(x.again, 0), num(x.times, 1)) } : {}),
         ...(COST_KEYS.includes(x.bucket as CostKey) ? { bucket: x.bucket as CostKey } : {}), ...(label ? { label } : {}),
       }];
     });
@@ -369,6 +416,8 @@ function cleanPk(v: unknown): PkDesign | undefined {
   const o = v as Record<string, unknown>;
   return {
     types: list(o.types, 8), times: list(o.times, 24, 20), matrix: list(o.matrix, 8), params: list(o.params, 12, 20),
+    ...(PK_COLLECT.some(([k]) => k === o.collect) ? { collect: o.collect as PkCollect } : {}),
+    ...(cnt(o.perPoint) ? { perPoint: cnt(o.perPoint) } : {}), ...(cnt(o.excreta) ? { excreta: cnt(o.excreta) } : {}),
     groups: (Array.isArray(o.groups) ? o.groups : []).slice(0, 12).filter((g) => g && typeof g === "object").map((g, i) => {
       const x = g as Record<string, unknown>;
       return { id: s(x.id, 40) || `g${i + 1}`, label: s(x.label, 40) || `G${i + 1}`, route: s(x.route, 40), dose: s(x.dose, 40), n: cnt(x.n) };
@@ -381,7 +430,8 @@ function cleanPk(v: unknown): PkDesign | undefined {
 function cleanOther(v: unknown): OtherDesign | undefined {
   if (!v || typeof v !== "object") return undefined;
   const o = v as Record<string, unknown>;
-  return { sample: s(o.sample, 120), n: cnt(o.n, 99999), perSample: won(o.perSample), setup: won(o.setup), report: won(o.report) };
+  const ana = cleanAnaUse(o.ana);
+  return { sample: s(o.sample, 120), n: cnt(o.n, 99999), perSample: won(o.perSample), setup: won(o.setup), report: won(o.report), ...(ana ? { ana } : {}) };
 }
 
 function cleanTox(v: unknown): ToxDesign | undefined {

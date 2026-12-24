@@ -24,7 +24,7 @@ export function Pipeline({ items, sel, paths = CRO_PATHS, companyOf = {} }: { it
     return (
       <>
         <div className="ph"><div><h1>받은 요청</h1></div></div>
-        <EmptyState title="아직 받은 요청이 없어요" action={paths.catalog ? <Link href={paths.catalog} className="b2 bsm">시험 목록 보기</Link> : <Link href="/cro/org" className="b2 bsm">수행 분야 보기</Link>}>
+        <EmptyState title="아직 받은 요청이 없어요" action={paths.catalog ? <Link href={paths.catalog} className="b2 bsm">시험 표준 보기</Link> : <Link href="/cro/org" className="b2 bsm">수행 분야 보기</Link>}>
           수행 분야와 맞는 요청이 오면 참여 안내를 메일과 알림으로 보내요.
         </EmptyState>
       </>

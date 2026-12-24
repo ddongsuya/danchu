@@ -11,7 +11,8 @@ import { useMemo, useState } from "react";
 import { Plus, X } from "@phosphor-icons/react";
 import type { CatalogRow } from "@/lib/catalog";
 import type { DayLane, PdDesign, PdEval, PdGroup, PdUse } from "@/lib/kind-design";
-import { PRICE_CATS, PRICE_CAT_LABEL, PRICE_UNIT_LABEL, type PriceItem, type PriceUnit } from "@/lib/price-book";
+import { PRICE_CATS, PRICE_CAT_LABEL, isPriceCat, unitLabel, type AnyUnit, type PriceItem } from "@/lib/price-book";
+import { FREQ, freqCount } from "@/lib/price-sheet";
 import { pdPrice } from "@/lib/pd-price";
 import { useToast } from "@/components/ui/Toast";
 import type { PriceBook } from "@/lib/price-book-db";
@@ -24,8 +25,8 @@ const dLabel = (d: number) => `D${d}`;
 export const isNormal = (induce: string) => !induce.trim() || induce.trim() === "없음";
 
 /** 횟수 칸을 묻는 단위, 곱(검체당 항목 수 등)을 묻는 단위 */
-const TIMES_UNITS: PriceUnit[] = ["head_day", "cage_day", "head_time", "head_hour", "lot", "each"];
-const PER_UNITS: PriceUnit[] = ["sample_item", "sample_panel", "slide"];
+const TIMES_UNITS: AnyUnit[] = ["head_day", "cage_day", "head_time", "head_hour", "lot", "each"];
+const PER_UNITS: AnyUnit[] = ["sample_item", "sample_panel", "slide"];
 const WHO_LABEL: Record<PdUse["who"], string> = { all: "전 군", induced: "유발군", dosed: "투여군", none: "동물 무관" };
 
 type Other = { id: string; name: string; pd: PdDesign };
@@ -101,7 +102,7 @@ export function ModelStandard({ row: initialRow, siblings, others, book, readOnl
     <div className="ms">
       <header className="ms__head">
         <div>
-          <span className="ms__crumb"><Link href="/cro/catalog">시험 목록</Link> / {row.category} / {row.item}</span>
+          <span className="ms__crumb"><Link href="/cro/catalog">시험 표준</Link> / {row.category} / {row.item}</span>
           <div className="ms__title">
             <h1>
               <input className="ms__h1" aria-label="모델 이름" value={pd.model} placeholder={row.item} onChange={(e) => setPd((p) => ({ ...p, model: e.target.value.slice(0, 120) }))} disabled={readOnly} />
@@ -230,9 +231,9 @@ export function ModelStandard({ row: initialRow, siblings, others, book, readOnl
         </div>
 
         <aside className="ms__led" aria-labelledby="ms-led">
-          <div className="ms__lh"><span id="ms-led">표준가 계산</span><span className="ms__mut"><Link href="/cro/prices">단가표</Link> 기준</span></div>
+          <div className="ms__lh"><span id="ms-led">표준가 계산</span><span className="ms__mut"><Link href="/cro/prices?k=pd">단가표</Link> 기준</span></div>
           {book.items.length === 0 ? (
-            <p className="ms__mut">단가표가 비어 있어요. <Link href="/cro/prices">단가표</Link>에 단가를 넣으면 계산돼요.</p>
+            <p className="ms__mut">단가표가 비어 있어요. <Link href="/cro/prices?k=pd">단가표</Link>에 단가를 넣으면 계산돼요.</p>
           ) : (
             <table className="ms__lt">
               <tbody>
@@ -379,10 +380,15 @@ export function UseEdit({ use, items, onChange, onRemove }: { use: PdUse; items:
               const xs = items.filter((i) => i.category === c);
               return xs.length ? (
                 <optgroup key={c} label={PRICE_CAT_LABEL[c]}>
-                  {xs.map((i) => <option key={i.id} value={i.id}>{i.name} ({PRICE_UNIT_LABEL[i.unit]} {won(i.price)})</option>)}
+                  {xs.map((i) => <option key={i.id} value={i.id}>{i.name} ({unitLabel(i.unit)} {won(i.price)})</option>)}
                 </optgroup>
               ) : null;
             })}
+            {items.some((i) => !isPriceCat(i.category)) && (
+              <optgroup label="추가한 분류">
+                {items.filter((i) => !isPriceCat(i.category)).map((i) => <option key={i.id} value={i.id}>{i.name} ({unitLabel(i.unit)} {won(i.price)})</option>)}
+              </optgroup>
+            )}
           </select>
         </span>
       </label>
@@ -397,10 +403,10 @@ export function UseEdit({ use, items, onChange, onRemove }: { use: PdUse; items:
         </div>
       </div>
       <div className="ms__ue2">
-        {(!unit || TIMES_UNITS.includes(unit)) && (
+        {(!unit || TIMES_UNITS.includes(unit) || unit.startsWith("u:")) && (
           <label className="fld">
             <span className="fld__lab">{unit === "head_day" || unit === "cage_day" ? "일수" : unit === "head_hour" ? "시간" : unit === "lot" || unit === "each" ? "수량" : "횟수"}</span>
-            <input className="inp ms__num" inputMode="decimal" value={String(use.times)} onChange={(e) => { const v = Number(e.target.value.replace(/[^\d.]/g, "")); onChange({ times: Number.isFinite(v) ? Math.min(100000, v) : 0 }); }} />
+            <input className="inp ms__num" inputMode="decimal" value={String(use.times)} onChange={(e) => { const v = Number(e.target.value.replace(/[^\d.]/g, "")); onChange({ times: Number.isFinite(v) ? Math.min(100000, v) : 0, again: undefined }); }} />
           </label>
         )}
         {unit && PER_UNITS.includes(unit) && (
@@ -410,7 +416,35 @@ export function UseEdit({ use, items, onChange, onRemove }: { use: PdUse; items:
           </label>
         )}
       </div>
+      {it?.category === "dosing" && unit === "head_time" && <FreqFill onChange={onChange} />}
       <button type="button" className="btxt ms__urm" onClick={onRemove}>이 줄 빼기</button>
+    </div>
+  );
+}
+
+/** 투여 횟수를 용어(qd, bid 등)와 기간으로 채운다. 같은 날 2회째부터는 단가표의 그 단가로 계산한다 */
+function FreqFill({ onChange }: { onChange: (p: Partial<PdUse>) => void }) {
+  const [term, setTerm] = useState("");
+  const [days, setDays] = useState("");
+  const fill = (t: string, d: string) => {
+    const c = freqCount(t, Number(d));
+    if (c) onChange({ times: c.times, again: c.again || undefined });
+  };
+  return (
+    <div className="ms__ue2">
+      <label className="fld">
+        <span className="fld__lab">투여 빈도</span>
+        <select className="sel" value={term} onChange={(e) => { setTerm(e.target.value); fill(e.target.value, days); }}>
+          <option value="">직접 입력</option>
+          {FREQ.map(([k, l]) => <option key={k} value={k}>{k} {l}</option>)}
+        </select>
+      </label>
+      {term && (
+        <label className="fld">
+          <span className="fld__lab">투여 기간(일)</span>
+          <input className="inp ms__num" inputMode="numeric" value={days} onChange={(e) => { const d = e.target.value.replace(/\D/g, "").slice(0, 4); setDays(d); fill(term, d); }} />
+        </label>
+      )}
     </div>
   );
 }

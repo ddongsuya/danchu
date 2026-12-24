@@ -3,8 +3,9 @@ import { sessionOrNull } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { featureError } from "@/lib/plan-usage";
 import { currentVia } from "@/lib/agent-context";
-import { parseItem, parseMargin } from "@/lib/price-book";
-import { archiveItem, createItem, loadPriceBook, restoreItem, setApplyTox, setMargin, updateItem } from "@/lib/price-book-db";
+import { parseItem, parseMargin, type ItemInput } from "@/lib/price-book";
+import { cleanSheet } from "@/lib/price-sheet";
+import { archiveItem, createItem, loadPriceBook, restoreItem, saveSheet, setApplyTox, setMargin, updateItem } from "@/lib/price-book-db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,10 +17,12 @@ export const dynamic = "force-dynamic";
  *   POST   {restore: id}        숨긴 항목 되살리기 (0053 시안 v7, 숨긴 뒤 실행 취소)
  *   PATCH  {id, ...같은 칸}      항목 고치기 (단가가 바뀌면 기록)
  *   DELETE {id}                  항목 숨기기 (옛 견적서가 가리킬 수 있어 지우지 않는다)
+ *   PUT    {sheet, upserts, archive}  단가표 한 장 저장 (0061): 모양 + 바뀐 줄 + 지운 줄. 응답은 저장된 단가표
  *   PUT    {margin_pct}          관리비·이익 %
  *   PUT    {apply_tox}           독성시험 동물 단가에도 쓰기 (0051, 켜고 끄기)
  * 기관 담당자 모두 같이 쓴다. 다른 기관 행은 찾지 못한 것으로 답한다.
  */
+const MAX_SAVE = 500;
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
@@ -66,7 +69,7 @@ export async function POST(req: Request) {
       return fail("restore", e);
     }
   }
-  const p = parseItem(b);
+  const p = parseItem(b, (await loadPriceBook(g.sb!, g.orgId)).sheet);
   if (!p.ok) return bad(p.error);
   try {
     return NextResponse.json({ item: await createItem(g.sb!, g.orgId, p.value, g.userId, currentVia()) });
@@ -80,7 +83,7 @@ export async function PATCH(req: Request) {
   if ("err" in g) return g.err;
   const b = await body(req);
   if (!b || !isUuid(b.id)) return bad("고칠 항목을 찾지 못했어요.", 404);
-  const p = parseItem(b);
+  const p = parseItem(b, (await loadPriceBook(g.sb!, g.orgId)).sheet);
   if (!p.ok) return bad(p.error);
   try {
     const it = await updateItem(g.sb!, g.orgId, b.id, p.value, g.userId, currentVia());
@@ -102,6 +105,34 @@ export async function DELETE(req: Request) {
   }
 }
 
+/** 줄을 모두 검사한 뒤에만 저장한다. 하나라도 틀리면 아무것도 바꾸지 않고 어느 줄인지 알린다 */
+async function saveAll(sb: NonNullable<ReturnType<typeof getSupabaseAdmin>>, orgId: string, userId: string, b: Record<string, unknown>) {
+  const sheet = cleanSheet(b.sheet);
+  const ups = Array.isArray(b.upserts) ? b.upserts : [];
+  const gone = Array.isArray(b.archive) ? b.archive : [];
+  if (ups.length > MAX_SAVE || gone.length > MAX_SAVE) return bad(`한 번에 ${MAX_SAVE}줄까지 저장할 수 있어요.`);
+  if (!gone.every(isUuid)) return bad("지울 줄을 찾지 못했어요.", 404);
+  const rows: { id: string | null; value: ItemInput }[] = [];
+  for (const u of ups) {
+    const x = (u && typeof u === "object" ? u : {}) as Record<string, unknown>;
+    const p = parseItem(x, sheet);
+    if (!p.ok) return NextResponse.json({ error: p.error, row: typeof x.key === "string" ? x.key : null }, { status: 400 });
+    if (x.id != null && !isUuid(x.id)) return bad("고칠 줄을 찾지 못했어요.", 404);
+    rows.push({ id: (x.id as string | null | undefined) ?? null, value: p.value });
+  }
+  try {
+    await saveSheet(sb, orgId, sheet);
+    for (const id of gone) await archiveItem(sb, orgId, id as string, userId, currentVia());
+    for (const r of rows) {
+      if (r.id) { if (!(await updateItem(sb, orgId, r.id, r.value, userId, currentVia()))) return bad("고칠 줄을 찾지 못했어요. 새로고침해 주세요.", 404); }
+      else await createItem(sb, orgId, r.value, userId, currentVia());
+    }
+    return NextResponse.json(await loadPriceBook(sb, orgId));
+  } catch (e) {
+    return fail("sheet", e);
+  }
+}
+
 export async function PUT(req: Request) {
   const g = await gate();
   if ("err" in g) return g.err;
@@ -115,6 +146,7 @@ export async function PUT(req: Request) {
       return fail("apply_tox", e);
     }
   }
+  if (b && "sheet" in b) return saveAll(g.sb!, g.orgId, g.userId, b);
   const pct = parseMargin(b?.margin_pct);
   if (pct === null) return bad("관리비·이익은 0~300 사이 숫자로 적어 주세요.");
   try {
