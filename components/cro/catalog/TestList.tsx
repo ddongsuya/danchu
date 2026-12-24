@@ -18,6 +18,7 @@ import type { Cat, Values } from "@/lib/rfq-schema";
 import { won, ymd } from "@/lib/format";
 import { kindOfCategory, type Kind } from "@/lib/kind-design";
 import { KindMoney, KindStructure, kindLine, kindPriceLabel } from "./KindDesignEdit";
+import { StdExcelButtons, StdExcelResult, type StdUpload } from "./StdExcel";
 
 /** 견적 요청 네 갈래와 같은 탭 (2026-11-07) */
 const KIND_TAB: [Kind, string][] = [["tox", "독성시험"], ["pd", "효력시험"], ["pk", "약동학시험"], ["other", "개별 분석"]];
@@ -31,7 +32,7 @@ const KIND_TAB: [Kind, string][] = [["tox", "독성시험"], ["pd", "효력시�
  */
 
 type Props = { items: CatalogItem[]; initialRows: CatalogRow[]; initialRates: Record<string, Rate[]>; orgCategories: string[]; readOnly?: boolean; /** 검토 화면용: 처음 보기를 고정 */ startView?: "list" | "pick" | "wizard" };
-type View = { kind: "list" } | { kind: "pick" } | { kind: "wizard"; queue: string[]; at: number };
+type View = { kind: "list" } | { kind: "pick" } | { kind: "wizard"; queue: string[]; at: number } | { kind: "upload"; up: StdUpload };
 
 export const priceOf = (r: CatalogRow) => r.std_price ?? r.price_min ?? null;
 export const digits = (s: string, n = 13) => s.replace(/[^\d]/g, "").slice(0, n);
@@ -122,7 +123,29 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
     router.refresh();
   };
 
+  /** 엑셀로 올린 줄을 저장한다. 순서가 바뀌지 않게 그 시험의 줄을 모두 보낸다 */
+  const [upBusy, setUpBusy] = useState(false);
+  const [upErr, setUpErr] = useState<string | null>(null);
+  const saveUpload = async (up: StdUpload) => {
+    setUpBusy(true); setUpErr(null);
+    try {
+      const keys = new Set(up.rows.map((r) => r.item_key));
+      const next = new Map(up.rows.map((r) => [r.id, r]));
+      const payload = [...rows.filter((r) => keys.has(r.item_key)).map((r) => next.get(r.id) ?? r), ...up.rows.filter((r) => isNewId(r.id))];
+      const d = await postJson<{ rows?: CatalogRow[] }>("/api/cro/catalog", { rows: payload, removed: [] });
+      setRows(d.rows ?? rows);
+      setView({ kind: "list" });
+      toast(`시험 표준 ${up.rows.length}줄을 저장했어요`);
+      router.refresh();
+    } catch (e) {
+      setUpErr(e instanceof Error ? e.message : "저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+    } finally {
+      setUpBusy(false);
+    }
+  };
+
   /* ── 보기 ── */
+  if (view.kind === "upload") return <StdExcelResult up={view.up} busy={upBusy} error={upErr} onCancel={() => { setUpErr(null); setView(rows.length ? { kind: "list" } : { kind: "pick" }); }} onSave={() => void saveUpload(view.up)} />;
   if (view.kind === "pick") {
     return (
       <Pick
@@ -133,6 +156,7 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
         readOnly={readOnly}
         onBack={rows.length ? () => setView({ kind: "list" }) : undefined}
         onAdd={addPicked}
+        onExcel={(up) => setView({ kind: "upload", up })}
       />
     );
   }
@@ -172,7 +196,7 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
             <h1>시험 표준</h1>
             <p>여기 적은 조건과 표준가로 회신 초안과 견적서가 채워져요. 다른 기관과 의뢰자에게는 보이지 않아요.</p>
           </div>
-          <nav className="tl__more" aria-label="시험 표준"><Link className="b2" href="/cro/catalog/analysis">개별 분석</Link><Link className="b2" href="/cro/catalog/bundle">묶음</Link></nav>
+          <nav className="tl__more" aria-label="시험 표준"><StdExcelButtons rows={rows} items={items} disabled={readOnly} onRead={(up) => setView({ kind: "upload", up })} /><Link className="b2" href="/cro/catalog/analysis">개별 분석</Link><Link className="b2" href="/cro/catalog/bundle">묶음</Link></nav>
           <button type="button" className="b1 tl__add" onClick={() => setView({ kind: "pick" })} disabled={readOnly}><Plus size={18} weight="bold" aria-hidden="true" />시험 추가</button>
         </div>
 
@@ -253,9 +277,9 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
 
 /* ── 처음: 시험 고르기 ───────────────────────────────────── */
 
-function Pick({ items, rows, orgCategories, first, readOnly, onBack, onAdd }: {
+function Pick({ items, rows, orgCategories, first, readOnly, onBack, onAdd, onExcel }: {
   items: CatalogItem[]; rows: CatalogRow[]; orgCategories: string[]; first: boolean; readOnly: boolean;
-  onBack?: () => void; onAdd: (keys: string[], fromPreset: Map<string, Partial<CatalogRow>>) => Promise<void>;
+  onBack?: () => void; onAdd: (keys: string[], fromPreset: Map<string, Partial<CatalogRow>>) => Promise<void>; onExcel: (up: StdUpload) => void;
 }) {
   const allCats: string[] = [...new Set(items.map((it) => it.category as string))];
   const mine = orgCategories.length ? allCats.filter((c) => orgCategories.includes(c)) : allCats;
@@ -294,6 +318,8 @@ function Pick({ items, rows, orgCategories, first, readOnly, onBack, onAdd }: {
       {onBack && <button type="button" className="tp__back" onClick={onBack}><ArrowLeft size={18} aria-hidden="true" />시험 표준</button>}
       <h1>{first ? "자주 하는 시험부터 골라 주세요" : "시험 추가"}</h1>
       <p className="tp__lead">고른 시험에 조건과 표준가를 적어 두면 회신 초안과 견적서가 그 값으로 채워져요. 적은 값은 다른 기관과 의뢰자에게 보이지 않아요.</p>
+      {/* 쓰던 표가 있는 기관은 엑셀로 한 번에 올린다 (2026-12-24) */}
+      {first && <div className="tp__xls"><StdExcelButtons rows={rows} items={items} disabled={readOnly} onRead={onExcel} /></div>}
 
       <div className="tp__cats" role="group" aria-label="분야">
         {mine.map((c) => {
