@@ -116,6 +116,32 @@ export function readStd(sheets: { name: string; rows: In[][] }[], current: Catal
   return { lines, rows, unknown };
 }
 
+/** 저장할 때 보낼 줄. 그 시험의 줄을 모두 보내야 순서(대표 조건)가 바뀌지 않는다: 있던 줄(바뀐 줄은 새 값) 뒤에 새 줄 */
+export function stdPayload(current: CatalogRow[], changed: CatalogRow[]): CatalogRow[] {
+  const keys = new Set(changed.map((r) => r.item_key));
+  const next = new Map(changed.map((r) => [r.id, r]));
+  const had = new Set(current.map((r) => r.id));
+  return [...current.filter((r) => keys.has(r.item_key)).map((r) => next.get(r.id) ?? r), ...changed.filter((r) => !had.has(r.id))];
+}
+
+/** 에이전트가 보낸 시트 모양 검사: [{ name, rows: 칸 배열의 배열 }]. 시트 4개, 시트당 400줄, 줄당 30칸까지 */
+export function cleanSheets(v: unknown): { name: string; rows: In[][] }[] | null {
+  if (!Array.isArray(v) || !v.length || v.length > 4) return null;
+  const out: { name: string; rows: In[][] }[] = [];
+  for (const s of v) {
+    const o = (s ?? {}) as { name?: unknown; rows?: unknown };
+    if (typeof o.name !== "string" || !Array.isArray(o.rows) || o.rows.length > 400) return null;
+    const rows: In[][] = [];
+    for (const r of o.rows) {
+      if (!Array.isArray(r) || r.length > 30) return null;
+      if (r.some((c) => c != null && typeof c !== "string" && typeof c !== "number")) return null;
+      rows.push(r.map((c) => (typeof c === "string" ? c.slice(0, 300) : (c as In))));
+    }
+    out.push({ name: o.name.slice(0, 40), rows });
+  }
+  return out;
+}
+
 type Parsed = { species: string[]; routes: string[]; model: string; apply: (r: CatalogRow) => CatalogRow };
 
 /** 한 줄의 칸을 읽는다. 틀린 값이 있으면 무엇이 틀렸는지 글로 돌려준다 */

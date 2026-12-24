@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalogItems, itemKey, newVariant, type CatalogRow } from "@/lib/catalog";
-import { readStd, stdWorkbook, STD_SHEETS } from "@/lib/catalog-sheet";
+import { cleanSheets, readStd, stdPayload, stdWorkbook, STD_SHEETS } from "@/lib/catalog-sheet";
 import { emptyPk, newPdGroup, newPkGroup } from "@/lib/kind-design";
 import type { Cell, Sheet } from "@/lib/xlsx";
 
@@ -101,5 +101,20 @@ describe("시험 표준 엑셀", () => {
     const r = readStd(b, all, items);
     expect(r.lines.filter((l) => l.status === "error").map((l) => l.error)).toEqual(["표준가(원) 칸은 숫자만 적어 주세요.", "시험 이름이 양식과 달라요.", "동물종 칸의 \"햄스터\"는 \"고를 수 있는 값\" 시트에 없어요."]);
     expect(r.rows).toEqual([]);
+  });
+
+  it("저장할 때는 그 시험의 줄을 모두, 있던 순서대로 보낸다", () => {
+    const second = { ...tox, id: "44444444-4444-4444-8444-444444444444", species: ["비글"], sort: 1 };
+    const b = stdWorkbook([tox, second, pd, pk], items).map(plain);
+    b[0].rows.find((r) => r[1] === "반복투여 4주" && r[2] === "비글")![STD_SHEETS[0].cols.indexOf("표준가(원)")] = 120_000_000;
+    cell(b, "독성", "반복투여 13주", "표준가(원)").set(98_000_000);
+    const r = readStd(b, [tox, second, pd, pk], items);
+    const out = stdPayload([tox, second, pd, pk], r.rows);
+    expect(out.map((x) => `${x.item}:${x.species[0] ?? ""}:${x.std_price}`)).toEqual(["반복투여 4주:SD 랫드:33800000", "반복투여 4주:비글:120000000", "반복투여 13주::98000000"]);
+  });
+
+  it("에이전트가 보낸 시트는 모양이 맞을 때만 받는다", () => {
+    expect(cleanSheets([{ name: "독성", rows: [["대분류", "시험"], ["일반독성", "반복투여 4주", null, 3]] }])).toEqual([{ name: "독성", rows: [["대분류", "시험"], ["일반독성", "반복투여 4주", null, 3]] }]);
+    for (const bad of [null, [], [{ name: "독성" }], [{ name: 1, rows: [] }], [{ name: "독성", rows: [[{ v: 1 }]] }], [{ name: "독성", rows: Array.from({ length: 401 }, () => []) }]]) expect(cleanSheets(bad)).toBeNull();
   });
 });

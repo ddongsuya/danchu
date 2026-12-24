@@ -68,6 +68,9 @@ import { runAsAgent } from "./agent-context";
 import { extractText, fileKind, maskForCro } from "./agent-file-text";
 import { anonymousFileLabel } from "./request-policy";
 import { loadCatalog } from "./catalog-db";
+import { ROUTES, SPECIES, catalogItems } from "./catalog";
+import { STD_SHEETS, cleanSheets, readStd, stdPayload } from "./catalog-sheet";
+import { PK_COLLECT, PK_MATRIX, kindOfCategory } from "./kind-design";
 import { loadCrm } from "./crm";
 import { catalogPatch, crmFind } from "./agent-cro-tools";
 import { invoiceView, INVOICE_VIEW_LABEL } from "./invoices";
@@ -922,6 +925,42 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
       if (out.status !== 200) return out;
       const ids = new Set(r.rows.map((x) => x.id));
       return { status: 200, body: { ok: true, saved: out.body.saved ?? r.rows.length, diffs: r.diffs }, before: { rows: cur.filter((x) => ids.has(x.id)) as unknown as Record<string, unknown>[] } };
+    },
+  },
+  {
+    name: "catalog_form", role: "cro", scope: "org", level: "read", area: "price", label: "시험 표준 양식", feature: "tests", tool: true,
+    description: "시험 표준을 한 번에 넣는 양식. 갈래마다 시트와 칸이 다르다(독성·효력·PK). 기관이 쓰던 표나 견적서를 이 칸에 맞춰 옮겨 catalog_sheet_preview 로 보낸다. items 는 넣을 수 있는 시험 이름, lists 는 고를 수 있는 값.",
+    input: obj({}),
+    run: async () => ({ status: 200, body: { sheets: STD_SHEETS.map((s) => ({ name: s.name, cols: s.cols })), items: catalogItems().filter((it) => kindOfCategory(it.category) !== "other").map((it) => ({ category: it.category, item: it.item, sheet: STD_SHEETS.find((s) => s.kind === kindOfCategory(it.category))!.name })), lists: { 동물종: SPECIES, "투여 경로": ROUTES, "채혈 방식": PK_COLLECT.map(([, l]) => l), 검체: PK_MATRIX } } }),
+  },
+  {
+    name: "catalog_sheet_preview", role: "cro", scope: "org", level: "read", area: "price", label: "시험 표준 넣을 내용 보기", feature: "tests", tool: true,
+    description: "양식(catalog_form)대로 적은 시트를 지금 시험 표준과 견준다(저장하지 않는다). 줄마다 new·changed·same·error 와 바뀌는 칸을 돌려준다. 빈 칸은 지금 값을 그대로 둔다. 금액은 기관 자료에 적힌 숫자만 넣는다. 자료에 없는 금액을 짐작해 채우지 않는다.",
+    input: obj({ sheets: { type: "array", maxItems: 4, items: obj({ name: str("시트 이름(독성·효력·PK)", 40), rows: { type: "array", maxItems: 400, items: { type: "array", maxItems: 30 } } }, ["name", "rows"]) } }, ["sheets"]),
+    run: async (c) => {
+      const sheets = cleanSheets(c.body.sheets);
+      if (!sheets) return { status: 400, body: { error: "bad_request" } };
+      const r = readStd(sheets, await loadCatalog(c.s.org!.id), catalogItems());
+      const count = (st: string) => r.lines.filter((l) => l.status === st).length;
+      return { status: 200, body: { lines: r.lines, unknown: r.unknown, summary: { new: count("new"), changed: count("changed"), same: count("same"), error: count("error") } } };
+    },
+  },
+  {
+    name: "catalog_sheet_apply", role: "cro", scope: "org", level: "confirm", area: "price", label: "시험 표준에 넣기", feature: "tests",
+    description: "사람이 미리보기를 확인한 시트를 시험 표준에 넣는다. 새 줄은 추가하고 바뀐 줄은 고친다. 오류 줄이 하나라도 있으면 넣지 않는다.",
+    input: obj({ sheets: { type: "array", maxItems: 4, items: obj({ name: str("시트 이름(독성·효력·PK)", 40), rows: { type: "array", maxItems: 400, items: { type: "array", maxItems: 30 } } }, ["name", "rows"]) } }, ["sheets"]),
+    run: async (c) => {
+      const sheets = cleanSheets(c.body.sheets);
+      if (!sheets) return { status: 400, body: { error: "bad_request" } };
+      const cur = await loadCatalog(c.s.org!.id);
+      const r = readStd(sheets, cur, catalogItems());
+      const errors = r.lines.filter((l) => l.status === "error");
+      if (errors.length || r.unknown.length) return { status: 400, body: { error: "invalid_rows", errors, unknown: r.unknown } };
+      if (!r.rows.length) return { status: 200, body: { ok: true, saved: 0, lines: r.lines } };
+      const out = await callAs(c.s, c.req, catalogSave, {}, { rows: stdPayload(cur, r.rows), removed: [] });
+      if (out.status !== 200) return out;
+      const ids = new Set(r.rows.map((x) => x.id));
+      return { status: 200, body: { ok: true, saved: r.rows.length, lines: r.lines.filter((l) => l.status !== "same") }, before: { rows: cur.filter((x) => ids.has(x.id)) as unknown as Record<string, unknown>[] } };
     },
   },
   {

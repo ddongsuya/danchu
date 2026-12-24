@@ -19,6 +19,7 @@ import { won, ymd } from "@/lib/format";
 import { kindOfCategory, type Kind } from "@/lib/kind-design";
 import { KindMoney, KindStructure, kindLine, kindPriceLabel } from "./KindDesignEdit";
 import { StdExcelButtons, StdExcelResult, type StdUpload } from "./StdExcel";
+import { stdPayload } from "@/lib/catalog-sheet";
 
 /** 견적 요청 네 갈래와 같은 탭 (2026-11-07) */
 const KIND_TAB: [Kind, string][] = [["tox", "독성시험"], ["pd", "효력시험"], ["pk", "약동학시험"], ["other", "개별 분석"]];
@@ -129,10 +130,7 @@ export function TestList({ items, initialRows, initialRates, orgCategories, read
   const saveUpload = async (up: StdUpload) => {
     setUpBusy(true); setUpErr(null);
     try {
-      const keys = new Set(up.rows.map((r) => r.item_key));
-      const next = new Map(up.rows.map((r) => [r.id, r]));
-      const payload = [...rows.filter((r) => keys.has(r.item_key)).map((r) => next.get(r.id) ?? r), ...up.rows.filter((r) => isNewId(r.id))];
-      const d = await postJson<{ rows?: CatalogRow[] }>("/api/cro/catalog", { rows: payload, removed: [] });
+      const d = await postJson<{ rows?: CatalogRow[] }>("/api/cro/catalog", { rows: stdPayload(rows, up.rows), removed: [] });
       setRows(d.rows ?? rows);
       setView({ kind: "list" });
       toast(`시험 표준 ${up.rows.length}줄을 저장했어요`);
