@@ -17,8 +17,8 @@ const PART_SCHED = "시험 수행 일정표";
 export type PageKey = "cover" | "quote" | `detail:${string}` | `eval:${string}` | "schedule";
 
 const isPd = (t: DocTest) => testKind(t) === "pd" && !!t.kd?.pd;
-/** 쪽 순서. 효력은 시험 상세와 평가항목 두 쪽, 나머지는 한 쪽 */
-export const pageKeys = (d: DocData): PageKey[] => ["cover", "quote", ...d.tests.flatMap((t) => [`detail:${t.uid}` as PageKey, ...(isPd(t) ? [`eval:${t.uid}` as PageKey] : [])]), "schedule"];
+/** 쪽 순서. 효력은 시험 상세와 평가항목 두 쪽, 나머지는 한 쪽. 효력 견적서(pdDocTest)는 스키마가 일정을 대신해 일정표 쪽이 없다 */
+export const pageKeys = (d: DocData): PageKey[] => ["cover", "quote", ...d.tests.flatMap((t) => [`detail:${t.uid}` as PageKey, ...(isPd(t) ? [`eval:${t.uid}` as PageKey] : [])]), ...(pdDocTest(d) ? [] : ["schedule" as PageKey])];
 const extraQuote = (d: DocData, style: QuoteStyle) => (lay(style) === "basic" ? quoteSheets(d).length - 1 : 0);
 /** 이 쪽의 번호와 전체 쪽 수. 견적 내용이 길면 두 쪽 이상을 차지한다 */
 export function pageAt(d: DocData, style: QuoteStyle, key: PageKey): { i: number; total: number } {
@@ -120,11 +120,12 @@ export function groupLine(t: DocTest): string {
 
 /** 목차: 부·이름·쪽 */
 function tocRows(d: DocData): [string, string, string][] {
-  const nt = pageKeys(d).length - 3;
+  const keys = pageKeys(d), sched = keys.includes("schedule");
+  const nt = keys.length - (sched ? 3 : 2);
   const span = (a: number, b: number) => (a === b ? String(a) : `${a}~${b}`);
   const out: [string, string, string][] = [["2부", "견적서", "2"]];
   if (nt) out.push(["3부", "시험 상세 설명", span(3, 2 + nt)]);
-  out.push(["4부", "시험 수행 일정표", String(3 + nt)]);
+  if (sched) out.push(["4부", "시험 수행 일정표", String(3 + nt)]);
   return out;
 }
 function Toc({ data, head = true }: { data: DocData; head?: boolean }) {
@@ -566,9 +567,9 @@ export function SchedulePage({ head, data, style, i, total }: { head: DocHead; d
 /** 견적서 전체 (인쇄·PDF). 견적서에 판을 따로 골랐으면 그 판으로 */
 export function DocPages({ head, data, style: orgStyle }: { head: DocHead; data: DocData; style: QuoteStyle }) {
   const style = docStyle(orgStyle, data);
-  // 효력 시험 하나 + 단가표 방식이면 효력 견적서 4쪽 (0047)
+  // 효력 시험 하나 + 단가표 방식이면 효력 견적서 4쪽 (0047). 단추 기본 판은 효력 전용 배치, 다른 판은 그 판의 머리·합계 배치에 같은 내용
   const pdx = pdDocTest(data);
-  if (pdx) return <div className="qd-pages"><PdPages head={head} data={data} style={style} t={pdx.t} q={pdx.q} /></div>;
+  if (pdx && lay(style) === "basic") return <div className="qd-pages"><PdPages head={head} data={data} style={style} t={pdx.t} q={pdx.q} /></div>;
   const at = (k: PageKey) => pageAt(data, style, k);
   return (
     <div className="qd-pages">
@@ -578,7 +579,7 @@ export function DocPages({ head, data, style: orgStyle }: { head: DocHead; data:
         const p = { head, t, idx: k, count: data.tests.length, style, data };
         return [<DetailPage key={t.uid} {...p} {...at(`detail:${t.uid}`)} />, ...(isPd(t) ? [<DetailPage key={`${t.uid}e`} {...p} {...at(`eval:${t.uid}`)} evalPage />] : [])];
       })}
-      <SchedulePage head={head} data={data} style={style} {...at("schedule")} />
+      {!pdx && <SchedulePage head={head} data={data} style={style} {...at("schedule")} />}
     </div>
   );
 }

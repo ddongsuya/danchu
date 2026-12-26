@@ -195,6 +195,12 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
   const total = pdx ? PD_PAGES : pageAt(data, style, "cover").total;
   const pageNo = pdx ? (page === "cover" ? 1 : page === "quote" ? 2 : page === "schedule" ? 4 : 3) : pageAt(data, style, page).i;
   const pdp = pdx && { head, data, t: pdx.t, q: pdx.q, style };
+  // 효력 견적서: 단추 기본 판은 효력 전용 배치, 다른 판은 그 판의 배치 (DocPages 와 같은 규칙)
+  const pdBasic = (style.layout ?? "basic") === "basic";
+  const pdCover = pdp && (pdBasic ? <PdCover {...pdp} /> : <Cover head={head} data={data} style={style} i={1} total={PD_PAGES} />);
+  const pdQuote = pdp && (pdBasic ? <PdQuotePage {...pdp} i={2} /> : <QuotePage head={head} data={data} style={style} i={2} total={PD_PAGES} />);
+  const pdDetail = pdp && (pdBasic ? <PdDetailPage {...pdp} i={3} /> : <DetailPage head={head} t={pdp.t} idx={0} count={1} style={style} i={3} total={PD_PAGES} data={data} />);
+  const pdEval = pdp && (pdBasic ? <PdEvalPage {...pdp} i={4} /> : <DetailPage head={head} t={pdp.t} idx={0} count={1} style={style} i={4} total={PD_PAGES} data={data} evalPage />);
   const pdFix = pdx && !readOnly && <div className="qed__pdfix"><Link className="b2 bsm" href={`/cro/docs/${head.id}/fill?step=detail`}>요청 반영에서 고치기</Link></div>;
   const section = page === "cover" ? "표지" : page === "quote" ? "견적 내용" : page === "schedule" ? (pdx ? "평가항목" : "시험 수행 일정표") : pdx ? "시험 상세" : `시험 상세 ${data.tests.findIndex((t) => t.uid === test?.uid) + 1} / ${data.tests.length}`;
   const savedLabel = readOnly ? "읽기 전용" : saveStatus(saved, savedAt);
@@ -288,10 +294,10 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
             <ClientView data={data} rfqNo={head.rfqNo ?? ""} />
           ) : pdp ? (
             <div className="qed__paper">
-              {page === "cover" && (mode === "edit" ? <CoverEdit head={head} setH={setH} readOnly={readOnly} style={style} data={data} total={total} pv={<PdCover {...pdp} />} /> : <PdCover {...pdp} />)}
-              {page === "quote" && (mode === "edit" ? <QuoteEdit head={head} data={data} setDoc={setDoc} style={style} total={total} readOnly={readOnly} pv={<PdQuotePage {...pdp} i={2} />} /> : <PdQuotePage {...pdp} i={2} />)}
-              {test && <>{mode === "edit" && pdFix}<PdDetailPage {...pdp} i={3} /></>}
-              {page === "schedule" && <>{mode === "edit" && pdFix}<PdEvalPage {...pdp} i={4} /></>}
+              {page === "cover" && (mode === "edit" ? <CoverEdit head={head} setH={setH} readOnly={readOnly} style={style} data={data} total={total} pv={pdCover} /> : pdCover)}
+              {page === "quote" && (mode === "edit" ? <QuoteEdit head={head} data={data} setDoc={setDoc} style={style} total={total} readOnly={readOnly} pv={pdQuote} /> : pdQuote)}
+              {test && <>{mode === "edit" && pdFix}{pdDetail}</>}
+              {page === "schedule" && <>{mode === "edit" && pdFix}{pdEval}</>}
             </div>
           ) : mode === "preview" ? (
             <div className="qed__paper">
@@ -325,7 +331,7 @@ export function DocEditor({ head: head0, initial, style: orgStyle, catalog, rate
             {!pdx && <Check on={data.visible.guide !== false} disabled={readOnly} onChange={(v) => setDoc({ visible: { ...data.visible, guide: v } })}>시험 목적 설명</Check>}
           </section>
 
-          {canLayout && !pdx && (
+          {canLayout && (
             <section className="qed__sec">
               <div className="qed__sech"><h2 className="qed__h">견적서 판</h2><span>이 견적서만</span></div>
               <div className="chips qed__layouts" role="radiogroup" aria-label="견적서 판">
