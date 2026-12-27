@@ -104,6 +104,7 @@ export function RequestView({ got, replyHref, fileToken, afterDeclineHref, after
     <>
       {props("요청서", "lr-ov-title", [...(rfq.substance ? ([["시험물질", rfq.substance]] as [string, string][]) : []), ...rfq.overview])}
       {testsTable}
+      {rfq.details.map((d, i) => <div key={d.category}>{props(`${d.category} 조건`, `lr-detail-${i}`, d.rows)}</div>)}
       {rfq.common.length > 0 && props("공통 조건", "lr-common-title", rfq.common)}
       {(rfq.situation.length > 0 || rfq.ask.length > 0) && (
         <section className="lr-sec" aria-labelledby="lr-ask-title">

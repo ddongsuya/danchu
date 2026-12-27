@@ -2,7 +2,7 @@
  * 비교견적표의 계산 (2026-11-27 시안 검토판 r-compare). 화면(CompareBoard·CompareView)과 보고서 머리(CompareReport)가 같은 숫자를 쓰도록
  * 브라우저·서버 양쪽에서 부르는 순수 함수만 둔다. 단추는 순위를 매기지 않으므로 기본 순서는 회신 도착 순이다.
  */
-import { INCL_KEYS } from "./cro-data";
+import { inclKeysFor } from "./cro-data";
 import { comma, md, payTerms } from "./format";
 import { quoteKindLabel } from "./concierge";
 import { compareIncl, oddOnes } from "./compare-incl";
@@ -126,21 +126,22 @@ export function sortCols(cols: CompareCol[], by: SortKey): CompareCol[] {
 }
 
 type Cond = { label: string; val: (c: CompareCol) => string; sub?: (c: CompareCol) => string | null };
-export const CONDS: Cond[] = [
+/** rows: 요청의 시험 줄. 포함 항목 줄은 그 요청의 갈래에 맞는 목록으로 만든다 (lib/cro-data.ts INCL_BY_KIND) */
+export const condsFor = (rows: CompareRowDef[] = []): Cond[] => [
   { label: "수행 범위", val: (c) => (c.unavailable.length ? `일부 불가 ${c.unavailable.length}건` : "전체 수행"), sub: (c) => [c.unavailable.join(", "), c.conditional ? `조건부 ${c.conditional}건` : ""].filter(Boolean).join(", ") || null },
   { label: "견적 구분", val: (c) => quoteKindLabel({ auto: c.auto, entry_source: c.operator ? "operator" : "cro" }) },
   { label: "착수 가능", val: (c) => (c.start ? md(c.start) : "기관 확인") },
   { label: "최종보고서 제출", val: (c) => (c.final != null ? `${c.finalReport ?? c.final}주차` : c.weeks ? `${c.weeks}주` : "미입력"), sub: (c) => (c.final != null && c.finalReport != null && c.final > c.finalReport ? `번역 포함 ${c.final}주차` : null) },
   { label: "별도 비용", val: (c) => c.note?.trim() || "기재 없음" },
-  ...INCL_KEYS.map((k): Cond => ({ label: k, val: (c) => (c.includes.includes(k) ? "포함" : "미포함") })),
+  ...inclKeysFor(rows.map((r) => r.category)).map((k): Cond => ({ label: k, val: (c) => (c.includes.includes(k) ? "포함" : "미포함") })),
   { label: "GLP", val: (c) => (c.failed?.includes(FAIL.glp) ? "불러오지 못함" : c.glp.join(", ") || "등록 정보 없음"), sub: (c) => (!c.failed?.includes(FAIL.glp) && c.glpMissing.length ? `확인 필요 ${c.glpMissing.join(", ")}` : null) },
   { label: "결제 조건", val: (c) => payTerms(c.pay) || "기재 없음" },
   { label: "견적 유효기간", val: (c) => (c.valid ? md(c.valid) : "기관 확인") },
 ];
 
 export type CondRow = { label: string; vals: string[]; subs: (string | null)[]; odd: boolean[]; same: boolean };
-export function condRows(cols: CompareCol[]): CondRow[] {
-  return CONDS.map((r) => {
+export function condRows(cols: CompareCol[], rows: CompareRowDef[] = []): CondRow[] {
+  return condsFor(rows).map((r) => {
     const vals = cols.map(r.val);
     return { label: r.label, vals, subs: cols.map((c) => r.sub?.(c) ?? null), odd: oddOnes(vals), same: new Set(vals).size <= 1 };
   });
@@ -177,5 +178,5 @@ export function testIncludes(cols: CompareCol[], seq: number) {
 /** "차이 항목" 수: 기관끼리 답이 다른 조건 줄 + 수행 여부가 갈리는 시험 줄. 기관이 하나면 0 */
 export function boardDiffCount(cols: CompareCol[], rows: CompareRowDef[]): number {
   if (cols.length < 2) return 0;
-  return condRows(cols).filter((r) => !r.same).length + rows.filter((r) => testDiffers(cols, r.seq)).length;
+  return condRows(cols, rows).filter((r) => !r.same).length + rows.filter((r) => testDiffers(cols, r.seq)).length;
 }
