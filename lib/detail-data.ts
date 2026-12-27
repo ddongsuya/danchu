@@ -7,6 +7,7 @@ import type { Values } from "./rfq-schema";
 import { detailExpired, detailLines, draftOf, replyItemsOf, type DetailDraft, type DetailLine, type DetailReplyItem, type DetailStatus } from "./detail-quote";
 import { anonymousFileLabel } from "./request-policy";
 import { maskForCro } from "./agent-file-text";
+import type { DetailSrc } from "./crm-deals";
 
 export type DetailRow = Tables<"rfq_details">;
 export type DetailTargetRow = Tables<"rfq_detail_targets">;
@@ -53,6 +54,22 @@ export async function detailTargetOfInvite(inviteId: string): Promise<DetailTarg
   if (!sb) return null;
   const { data } = await sb.from("rfq_detail_targets").select("*").eq("invite_id", inviteId).maybeSingle();
   return data ?? null;
+}
+
+/** 기관이 받은 2차 상세 견적 요청을 초대별로 (CRM 안건 기록·다음 할 일, lib/crm-deals.ts DetailSrc). 우리 기관 줄만 읽는다 */
+export async function detailSrcByInvite(orgId: string): Promise<Map<string, DetailSrc>> {
+  const out = new Map<string, DetailSrc>();
+  const sb = getSupabaseAdmin();
+  if (!sb) return out;
+  const { data: ts } = await sb.from("rfq_detail_targets").select("invite_id, rfq_id, status, responded_at, total_amount").eq("cro_org_id", orgId);
+  if (!ts?.length) return out;
+  const { data: ds } = await sb.from("rfq_details").select("rfq_id, reply_by, created_at").in("rfq_id", [...new Set(ts.map((t) => t.rfq_id))]);
+  const by = new Map((ds ?? []).map((d) => [d.rfq_id, d]));
+  for (const t of ts) {
+    const d = by.get(t.rfq_id);
+    if (d) out.set(t.invite_id, { sentAt: d.created_at, replyBy: d.reply_by, status: t.status, respondedAt: t.responded_at, total: t.total_amount });
+  }
+  return out;
 }
 
 /* ── 기관이 보는 상세 견적 요청 ── */

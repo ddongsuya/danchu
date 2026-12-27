@@ -17,6 +17,8 @@ import {
   type CrmActivity, type CrmCompany, type CrmContact, type CrmDeal, type CrmEvent, type CrmFile, type CrmQuote, type CrmTask, type DealHistory, type Member,
 } from "./crm-shape";
 
+import { detailExpired } from "./detail-quote";
+
 const DAY = 864e5;
 
 // ─── 단계·상태 ───
@@ -71,9 +73,14 @@ export type DanchuSrc = {
   otherSelected: boolean;
   quote: { status: string; total: number | null; firstSubmittedAt: string | null; submittedAt: string | null; validUntil: string | null; revision: number } | null;
   award: { id: string; awardedAt: string; quoteAmount: number | null; contractReportedAt: string | null; contractStatus: string; contractAmount: number | null; substanceAt: string | null } | null;
+  /** 2차 상세 견적 요청을 받았으면 (rfq_details + rfq_detail_targets 의 우리 줄). 받지 않았으면 null */
+  detail: DetailSrc | null;
   /** 선정된 요청만. 회사·담당자 */
   client: { key: string; company: string; contactName: string; email: string; phone: string; orgType: string } | null;
 };
+
+/** 2차 상세 견적에서 우리 기관이 받은 요청과 우리 회신 (다른 기관 것은 담지 않는다) */
+export type DetailSrc = { sentAt: string; replyBy: string; status: string; respondedAt: string | null; total: number | null };
 
 type Inv = {
   id: string; rfq_no: string; sent_at: string; joined_at?: string | null; status: string; withdrawn_at?: string | null; revoked_at?: string | null; reply_by: string | null;
@@ -86,7 +93,7 @@ type Aw = {
 };
 
 /** 초대 + 선정을 안건 규칙이 보는 모양으로 */
-export function danchuSrcOf(i: Inv, award: Aw | null): DanchuSrc {
+export function danchuSrcOf(i: Inv, award: Aw | null, detail: DetailSrc | null = null): DanchuSrc {
   const ours = i.quote?.id ?? null;
   const sel = i.rfq?.selected_quote_id ?? null;
   const awarded = !!award;
@@ -106,6 +113,7 @@ export function danchuSrcOf(i: Inv, award: Aw | null): DanchuSrc {
     otherSelected: !!sel && sel !== ours,
     quote: i.quote ? { status: i.quote.status, total: i.quote.total_amount, firstSubmittedAt: i.quote.first_submitted_at ?? (i.quote.status === "submitted" ? i.quote.submitted_at : null), submittedAt: i.quote.submitted_at, validUntil: i.quote.valid_until, revision: i.quote.revision ?? 1 } : null,
     award: award ? { id: award.id, awardedAt: award.awarded_at, quoteAmount: award.quoteAmount, contractReportedAt: award.contract_reported_at, contractStatus: award.contract_status, contractAmount: award.contract_amount, substanceAt: award.substance_updated_at ?? null } : null,
+    detail,
     client: awarded && identityVisible({ awarded }) && key
       ? { key, company: (award.rfq?.company ?? i.rfq?.company ?? "").trim(), contactName: (award.rfq?.contact_name ?? "").trim(), email: award.rfq?.email ?? "", phone: award.rfq?.phone ?? "", orgType: award.rfq?.org_type ?? "" }
       : null,
@@ -144,6 +152,8 @@ export function danchuTarget(s: DanchuSrc, now = Date.now()): DanchuTarget | nul
   if (submitted && s.quote) {
     steps.push({ stage: "quote", status: "open", at: s.quote.firstSubmittedAt as string, amount: s.quote.total });
     amount = s.quote.total;
+    // 2차 견적을 냈으면 그 총액이 지금 견적이다 (선정 금액도 2차 총액을 먼저 본다, 0042 select_quote)
+    if (s.detail?.status === "submitted" && s.detail.total != null) amount = s.detail.total;
   }
   let wonAmount: number | null = null;
   let lostReason = "";
@@ -254,6 +264,13 @@ export function danchuEvents(s: DanchuSrc, opts: { contacts?: number } = {}): Da
   if (q?.firstSubmittedAt) out.push({ at: q.firstSubmittedAt, title: "견적 제출", sub: "단추", amount: q.total });
   if (q?.submittedAt && q.firstSubmittedAt && q.submittedAt > q.firstSubmittedAt && q.revision > 1) out.push({ at: q.submittedAt, title: `${q.revision}차 견적 제출`, sub: "단추", amount: q.total });
   if (s.comparedAt) out.push({ at: s.comparedAt, title: "의뢰자 비교표 열림", sub: "단추 · 다른 기관 견적은 보여 주지 않아요" });
+  const d = s.detail;
+  if (d) {
+    out.push({ at: d.sentAt, title: "2차 상세 견적 요청 받음", sub: `2차 회신 기한 ${mdW(d.replyBy.slice(0, 10))}` });
+    if (d.respondedAt && d.status === "submitted") out.push({ at: d.respondedAt, title: "2차 견적 제출", sub: "단추", amount: d.total });
+    else if (d.respondedAt && d.status === "kept") out.push({ at: d.respondedAt, title: "2차 회신 · 1차 그대로", sub: "단추" });
+    else if (d.respondedAt && d.status === "declined") out.push({ at: d.respondedAt, title: "2차 견적 내지 않음", sub: "단추" });
+  }
   if (s.award) {
     const n = opts.contacts ?? 1;
     out.push({ at: s.award.awardedAt, title: "단추 비교에서 선정됨", sub: `고객사와 담당자 ${n}명이 들어왔어요`, amount: s.award.quoteAmount });
@@ -270,9 +287,10 @@ export function danchuNext(s: DanchuSrc, now = Date.now()): { label: string; due
     return null;
   }
   if (["withdrawn", "declined", "ended"].includes(s.stage) || ["selected", "contracting", "closed", "cancelled"].includes(s.rfqStatus)) return null;
+  // 2차 상세 견적 요청을 받고 아직 회신하지 않았으면 (기한이 지나면 쓸 수 없다)
+  if (s.detail?.status === "sent" && !detailExpired(s.detail.replyBy, now)) return { label: "2차 견적 쓰기", due: s.detail.replyBy, href: `/cro/r/${s.inviteId}/detail` };
   if (s.stage === "submitted") return null;
   if (!s.joinedAt) return { label: "참여할지 정하기", due: s.joinBy ?? s.replyBy, href: `/cro/r/${s.inviteId}` };
-  void now;
   return { label: s.stage === "draft" ? "견적 이어 쓰기" : "견적 쓰기", due: s.replyBy, href: `/cro/r/${s.inviteId}/reply` };
 }
 
