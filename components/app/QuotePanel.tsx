@@ -29,7 +29,7 @@ function SelectBody({ col, onAgree }: { col: CompareCol; onAgree: (v: boolean) =
       </dl>
       <label className="qp-agree">
         <input type="checkbox" onChange={(e) => onAgree(e.currentTarget.checked)} />
-        <span>견적서 원본(PDF)을 확인했고, 이 기관과 회사명·담당자 연락처를 계약 협의 목적으로 서로 주고받는 것에 동의합니다</span>
+        <span>{col.hasPdf ? "견적서 원본(PDF)을 확인했고" : "견적 내용을 확인했고"}, 이 기관과 회사명·담당자 연락처를 계약 협의 목적으로 서로 주고받는 것에 동의합니다</span>
       </label>
     </>
   );

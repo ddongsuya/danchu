@@ -6,6 +6,8 @@
 import { buildContractDraft, type ContractDraft } from "./contract-draft";
 import { loadStyle } from "./quote-doc-db";
 import { applyDetailEdits, replyItemsOf } from "./detail-quote";
+import { detailRowsOf } from "./quote-items";
+import type { Values } from "./rfq-schema";
 import { logEvent, notifyUsers } from "./notify";
 import { getSupabaseAdmin } from "./supabase";
 
@@ -20,11 +22,14 @@ export async function draftForAward(award: AwardLite): Promise<ContractDraft | n
   if (!sb) return null;
   const [{ data: q }, { data: r }, { data: org }, { data: detail }] = await Promise.all([
     sb.from("cro_quotes").select("*, cro_quote_items(*)").eq("id", award.quote_id).maybeSingle(),
-    sb.from("rfq_requests").select("rfq_no, company, contact_name, substance").eq("id", award.rfq_id).maybeSingle(),
+    sb.from("rfq_requests").select("rfq_no, company, contact_name, substance, categories, payload").eq("id", award.rfq_id).maybeSingle(),
     award.cro_org_id ? sb.from("cro_orgs").select("id, name, business_no, address, contact_name").eq("id", award.cro_org_id).maybeSingle() : Promise.resolve({ data: null }),
     // 2차 견적을 냈으면 계약서는 2차 금액·기간으로 (선정 금액 fee_basis_amount 와 같은 기준, 0042)
     sb.from("rfq_detail_targets").select("items, total_weeks").eq("quote_id", award.quote_id).eq("status", "submitted").maybeSingle(),
   ]);
+  // 2차 상세 견적에서 의뢰자가 바꾼 조건. 이 견적이 그 조건으로 2차 회신을 냈을 때만 요청서 값 위에 덮는다
+  const { data: second } = detail ? await sb.from("rfq_details").select("detail").eq("rfq_id", award.rfq_id).maybeSingle() : { data: null };
+  const changed = second?.detail && typeof second.detail === "object" && !Array.isArray(second.detail) ? (second.detail as Values) : {};
   if (!q || !r) return null;
   const style = award.cro_org_id ? await loadStyle(award.cro_org_id, org?.name ?? award.cro_name).catch(() => null) : null;
   const firstItems = ((q.cro_quote_items ?? []) as { seq: number; name: string; avail: string | null; amount: number | null; weeks: number | null }[]).map((i) => ({ seq: i.seq, name: i.name, avail: i.avail, amount: i.amount, weeks: i.weeks }));
@@ -43,6 +48,7 @@ export async function draftForAward(award: AwardLite): Promise<ContractDraft | n
       address: style?.supplier.address || org?.address || null,
     },
     items,
+    conditions: ((r.categories ?? []) as string[]).map((category) => ({ category, rows: detailRowsOf({ ...((r.payload ?? {}) as Values), ...changed }, category) })).filter((c) => c.rows.length > 0),
     quote: { pay_terms: q.pay_terms, start_date: q.start_date, report_lang: q.report_lang, includes: q.includes, final_weeks: finalWeeks, revision: q.revision },
     terms: style?.terms ?? null,
   });
