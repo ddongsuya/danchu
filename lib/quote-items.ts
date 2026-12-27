@@ -1,4 +1,4 @@
-import { CATS, type Values } from "./rfq-schema";
+import { CATS, DETAILS, type Cat, type Values } from "./rfq-schema";
 
 /**
  * RFQ payload → CRO 회신 표의 행.
@@ -43,6 +43,27 @@ function condOf(payload: Values, cat: string, noSpecies = false): string {
   const glp = detail(payload, cat, "glpLevel");
   if (typeof glp === "string" && glp && glp !== "미정") parts.push(glp);
   return parts.join(" · ");
+}
+
+/** 시험 항목 표의 행 이름이 되는 칸. 상세 조건 줄에는 다시 싣지 않는다 */
+const ROW_FIELDS = ["items", "segment"];
+
+/**
+ * 참여한 기관이 보는 분야별 상세 조건: 의뢰자가 요청서에 적은 칸 전부.
+ * 보여 줄 칸을 여기서 따로 고르지 않고 요청서 정의(DETAILS)를 그대로 따른다. 요청서에 칸이 늘면 기관 화면에도 같이 나온다.
+ * (condOf 가 고른 칸만 이어 PK 채혈·검체, 효력 군 구성·평가 지표, 개별 분석 시료가 기관에 안 보이던 문제, 2026-12-27)
+ * text: 의뢰자가 직접 적은 글을 거르는 함수 (선정 전 연락처 가림, lib/contact-guard.ts)
+ */
+export function detailRowsOf(payload: Values, cat: string, text: (s: string) => string = (s) => s): [string, string][] {
+  const out: [string, string][] = [];
+  for (const f of DETAILS[cat as Cat] ?? []) {
+    if (ROW_FIELDS.includes(f.id)) continue;
+    const v = detail(payload, cat, f.id);
+    const typed = f.type === "text" || f.type === "textarea";
+    const val = Array.isArray(v) ? v.filter(Boolean).join(" · ") : typeof v === "string" ? (typed ? text(v.trim()) : v.trim()) : "";
+    if (val) out.push([(f.label ?? f.id).replace(/\s*\(알면 선택\)$/, ""), val]);
+  }
+  return out;
 }
 
 /**

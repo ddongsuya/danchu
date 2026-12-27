@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Caret, CheckMark } from "@/components/app/ui";
-import { EMPTY_COMMON, INCL_KEYS, REPORT_LANGS, type ReplyCommon, type ReplyItem, type RfqView, type ScheduleStep, STEP_SEQ_BASE } from "@/lib/cro-data";
+import { EMPTY_COMMON, inclKeysFor, REPORT_LANGS, type ReplyCommon, type ReplyItem, type RfqView, type ScheduleStep, STEP_SEQ_BASE } from "@/lib/cro-data";
 import { planQuote } from "@/lib/schedule";
 import { ItemSchedule, ScheduleCard } from "@/components/cro/ReplySchedule";
 import { md } from "@/lib/format";
@@ -584,7 +584,7 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
                 <div className="fld">
                   <span className="fld__lab">기본 포함 항목</span>
                   <div className="chips">
-                    {INCL_KEYS.map((k) => {
+                    {inclKeysFor(rfq.categories).map((k) => {
                       const on = common.includes.includes(k);
                       return <button key={k} type="button" className="chip" aria-pressed={on} disabled={readOnly} onClick={() => updCommon({ includes: on ? common.includes.filter((x) => x !== k) : [...common.includes, k] })}>{k}</button>;
                     })}
@@ -631,6 +631,14 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
               </div>
             )}
           </section>
+          {rfq.details.map((d, i) => (
+            <section key={d.category} className="card lr-box" aria-labelledby={`lr-detail-${i}`}>
+              <h2 id={`lr-detail-${i}`} className="lr-box__h">{d.category} 조건</h2>
+              <dl className="lr-dl">
+                {d.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+              </dl>
+            </section>
+          ))}
           <section className="card lr-box" aria-labelledby="lr-pdf-title">
             <h2 id="lr-pdf-title" className="lr-box__h">견적서 PDF (선택)</h2>
             <input ref={fileRef} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => pickPdf(e.target.files?.[0] ?? null)} />
