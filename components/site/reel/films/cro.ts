@@ -244,7 +244,7 @@ export function croSteps(cv: HTMLDivElement, P: boolean): Tl {
     rule(s1, rowY(r) + (P ? 60 : 40), dw - 60);
   });
   const save = box(el(s1, "rl-pill", "카탈로그 저장", { fontSize: px(sm + 1) }), dw - 30 - 180, dh - 70, 180, 46);
-  const saved = box(el(s1, "rl-chip", "저장됨", { fontSize: px(sm), background: "#EDEF5C", borderColor: "#1B1B19" }), 30, dh - 64, 96, 36);
+  const saved = box(el(s1, "rl-chip", "저장됨", { fontSize: px(sm), background: "#D2D2CA", borderColor: "#1B1B19" }), 30, dh - 64, 96, 36);
 
   // 2 참여 안내 수신
   const tray = box(el(world, "rl-node", "우리 기관", { fontSize: px(fs + 4), borderWidth: "2px" }), cx(2) - 150, H / 2 + (P ? 170 : 130), 300, 70);
@@ -263,7 +263,7 @@ export function croSteps(cv: HTMLDivElement, P: boolean): Tl {
   box(el(s3, "rl-hd", "이 요청에 참여할까요?", { fontSize: px(P ? 28 : 26) }), 30, 30);
   const yes = box(el(s3, "rl-chip", "참여", { fontSize: px(fs), borderColor: "#1B1B19" }), 30, P ? 120 : 110, (qw - 76) / 2, 60);
   const no = box(el(s3, "rl-chip", "불참", { fontSize: px(fs), borderColor: "#ADADA6", color: "#61615C" }), 30 + (qw - 76) / 2 + 16, P ? 120 : 110, (qw - 76) / 2, 60);
-  const unlock = box(el(world, "rl-chip", "세부 내용 열람", { fontSize: px(sm + 1), background: "#EDEF5C", borderColor: "#1B1B19", fontWeight: "600" }), cx(3) - 100, H / 2 + qh / 2 - 10, 200, 44);
+  const unlock = box(el(world, "rl-chip", "세부 내용 열람", { fontSize: px(sm + 1), background: "#D2D2CA", borderColor: "#1B1B19", fontWeight: "600" }), cx(3) - 100, H / 2 + qh / 2 - 10, 200, 44);
 
   // 4 견적서 회신
   const s4 = docAt(4);
@@ -312,7 +312,7 @@ export function croSteps(cv: HTMLDivElement, P: boolean): Tl {
   tl.fromTo(s0, { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, ease: "expo.out" }, 0.05);
   tl.to(nameChars, { autoAlpha: 1, duration: 0.01, stagger: 0.07 }, 0.4);
   tl.to(glp, { backgroundColor: "#1B1B19", color: "#F4F4F0", borderColor: "#1B1B19", duration: 0.15 }, 1.0);
-  fields.forEach((f, i) => tl.to(f, { backgroundColor: "#EDEF5C", borderColor: "#1B1B19", duration: 0.15 }, 1.3 + i * 0.18));
+  fields.forEach((f, i) => tl.to(f, { backgroundColor: "#D2D2CA", borderColor: "#1B1B19", duration: 0.15 }, 1.3 + i * 0.18));
   tl.to(contact, { scaleX: 1, duration: 0.35, ease: "power3.out" }, 1.9);
   tl.to(apply, { scale: 0.95, duration: 0.1 }, 2.4).to(apply, { scale: 1, duration: 0.25, ease: "back.out(3)" }, 2.5);
   // 1
@@ -324,15 +324,15 @@ export function croSteps(cv: HTMLDivElement, P: boolean): Tl {
   const t2 = S * 2; move(2, t2);
   tl.fromTo(s2, { autoAlpha: 0, y: -H * 0.7, rotation: -6 }, { autoAlpha: 1, y: 0, rotation: -1.5, duration: 0.8, ease: "expo.out" }, t2 + 0.6);
   tl.fromTo(tray, { y: 0 }, { y: 6, duration: 0.1, yoyo: true, repeat: 1 }, t2 + 1.2);
-  tl.to(tray, { backgroundColor: "#F5F6B4", duration: 0.2 }, t2 + 1.2);
+  tl.to(tray, { backgroundColor: "#E4E4DE", duration: 0.2 }, t2 + 1.2);
   // 3
   const t3 = S * 3; move(3, t3);
-  tl.to(yes, { backgroundColor: "#EDEF5C", scale: 0.95, duration: 0.12 }, t3 + 1.2).to(yes, { scale: 1, duration: 0.25, ease: "back.out(3)" }, t3 + 1.32);
+  tl.to(yes, { backgroundColor: "#D2D2CA", scale: 0.95, duration: 0.12 }, t3 + 1.2).to(yes, { scale: 1, duration: 0.25, ease: "back.out(3)" }, t3 + 1.32);
   tl.to(no, { autoAlpha: 0.4, duration: 0.3 }, t3 + 1.3);
   tl.fromTo(unlock, { autoAlpha: 0, y: -16 }, { autoAlpha: 1, y: 0, duration: 0.4, ease: "back.out(2)" }, t3 + 1.6);
   // 4
   const t4 = S * 4; move(4, t4);
-  tl.to(fill, { backgroundColor: "#EDEF5C", color: "#1B1B19", borderColor: "#1B1B19", duration: 0.2 }, t4 + 0.8);
+  tl.to(fill, { backgroundColor: "#D2D2CA", color: "#1B1B19", borderColor: "#1B1B19", duration: 0.2 }, t4 + 0.8);
   tl.to(qBars, { scaleX: 1, duration: 0.45, ease: "expo.out", stagger: 0.1 }, t4 + 0.95);
   tl.fromTo(done, { autoAlpha: 0, scale: 0.9 }, { autoAlpha: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }, t4 + 1.8);
   // 5
@@ -438,7 +438,7 @@ export function croReply(cv: HTMLDivElement, P: boolean): Tl {
   docs.forEach((d, i) => tl.fromTo(d, { autoAlpha: 0, y: 40, rotation: 0 }, { autoAlpha: 1, y: 0, rotation: pos[i][2], duration: 0.6, ease: "expo.out" }, 0.1 + i * 0.15));
   // 금액마다 형광펜 (문서 안 위치 그대로)
   const allRaw = ks.flatMap((k) => raw[k]);
-  tl.fromTo(allRaw, { backgroundColor: "rgba(237,239,92,0)" }, { backgroundColor: "rgba(237,239,92,1)", duration: 0.18, stagger: 0.12 }, 1.0);
+  tl.fromTo(allRaw, { backgroundColor: "rgba(210,210,202,0)" }, { backgroundColor: "rgba(210,210,202,1)", duration: 0.18, stagger: 0.12 }, 1.0);
 
   // 떠올라 날아간다
   const fT = 2.4;
@@ -541,12 +541,12 @@ export function croRules(cv: HTMLDivElement, P: boolean): Tl {
   tl.to(reps[1], { x: -(gap / 2 + (P ? 10 : 18)), duration: 0.3, ease: "power2.in" }, peek)
     .to(reps[1], { x: 0, duration: 0.5, ease: "back.out(3)" }, peek + 0.3)
     .to(walls.map((w) => w.t), { autoAlpha: 1, duration: 0.2 }, peek + 0.25)
-    .fromTo(walls[0].t, { backgroundColor: "#EDEF5C", scale: 1.15 }, { backgroundColor: "#FBFBF8", scale: 1, duration: 0.8, ease: "expo.out" }, peek + 0.28);
+    .fromTo(walls[0].t, { backgroundColor: "#D2D2CA", scale: 1.15 }, { backgroundColor: "#FBFBF8", scale: 1, duration: 0.8, ease: "expo.out" }, peek + 0.28);
   // 회신은 위로, 비교표로만
   const up = 4.8;
   tl.to(client, { autoAlpha: 0, duration: 0.25 }, up).to(board, { autoAlpha: 1, duration: 0.3 }, up + 0.1);
   reps.forEach((d, i) => tl.to(d, { top: 30, left: W / 2 - rw / 2, scale: 0.5, autoAlpha: 0, duration: 0.75, ease: "expo.inOut" }, up + 0.2 + i * 0.1));
-  tl.to(board, { backgroundColor: "#EDEF5C", duration: 0.25 }, up + 1.0);
+  tl.to(board, { backgroundColor: "#D2D2CA", duration: 0.25 }, up + 1.0);
   tl.to({}, { duration: 1.6 }, up + 1.3);
   return tl;
 }

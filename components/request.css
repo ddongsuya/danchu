@@ -3,7 +3,7 @@
   margin: 0 auto;
 }
 .request h1 {
-  font-size: clamp(26px, 4vw, 34px);
+  font-size: clamp(28px, 4vw, 36px);
   letter-spacing: -0.035em;
   line-height: 1.4;
 }
@@ -15,7 +15,7 @@
   font-weight: 600;
 }
 .request__lead {
-  margin: 10px 0 28px;
+  margin: 8px 0 28px;
   color: var(--body);
 }
 .request__top,
@@ -29,7 +29,7 @@
 }
 .request__actions {
   justify-content: flex-start;
-  margin-top: 14px;
+  margin-top: 12px;
 }
 .request__steps {
   display: grid;
@@ -43,7 +43,7 @@
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
-  padding: 14px 2px;
+  padding: 12px 2px;
   text-align: left;
   font: inherit;
   font-size: 14px;
@@ -54,7 +54,7 @@
   font-weight: 600;
 }
 .request__steps span {
-  margin-right: 6px;
+  margin-right: 8px;
   font-variant-numeric: tabular-nums;
 }
 .request__fieldset {
@@ -69,15 +69,15 @@
 }
 .request__section > h2,
 .request__section-head {
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 .request__fields {
   display: grid;
-  gap: 22px;
+  gap: 20px;
 }
 .request__details {
   border-bottom: 1px solid var(--cline);
-  padding: 18px 0;
+  padding: 16px 0;
 }
 .request__details summary {
   cursor: pointer;
@@ -100,7 +100,7 @@
   display: grid;
   grid-template-columns: 140px 1fr;
   gap: 16px;
-  padding: 10px 0;
+  padding: 8px 0;
 }
 .request__summary dt {
   color: var(--muted);
@@ -120,7 +120,7 @@
   background: var(--tint);
   padding: 24px;
   border: 1px solid var(--bline);
-  border-radius: 12px;
+  border-radius: var(--r-lg);
 }
 .request__paths {
   display: grid;
@@ -130,11 +130,11 @@
 .request__paths button {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   padding: 24px;
   background: var(--wh);
   border: 1px solid var(--cline);
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   color: var(--ink);
   text-align: left;
   font: inherit;
@@ -149,7 +149,7 @@
 .request__missing {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   margin-top: 24px;
 }
 .request__missing > div {
@@ -167,7 +167,7 @@
   }
   .request__summary > div {
     grid-template-columns: 100px 1fr;
-    gap: 10px;
+    gap: 8px;
   }
   .request__footer {
     flex-wrap: wrap;
@@ -198,8 +198,8 @@
 .gv__bar b { font-size: 16px; font-weight: 600; }
 .gv__bar .btxt { justify-self: start; color: var(--brand); font-size: 16px; }
 .gv__body { display: flex; flex-direction: column; gap: 16px; padding: 20px 20px 0; }
-.gv__body h2 { font-size: 22px; line-height: 1.35; font-weight: 700; letter-spacing: -0.03em; text-wrap: balance; }
-.gv__lead { margin-top: -8px; color: var(--body); font-size: 15px; line-height: 1.55; }
+.gv__body h2 { font-size: 22px; line-height: 1.35; font-weight: 600; letter-spacing: -0.03em; text-wrap: balance; }
+.gv__lead { margin-top: -8px; color: var(--body); font-size: 16px; line-height: 1.55; }
 .gv__center { text-align: center; }
 .gv__code { letter-spacing: 0.32em; text-align: center; font-weight: 600; caret-color: var(--brand); }
 .gv__row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -219,7 +219,7 @@
   font-style: normal;
   font-weight: 500;
   color: var(--muted);
-  margin-left: 6px;
+  margin-left: 8px;
 }
 .request__paths button {
   cursor: pointer;
@@ -244,10 +244,10 @@
 }
 /* 앱 셸(.pt p { margin: 0 })이 덮어 리드 문장이 카드에 붙던 것을 되살린다 */
 .pt .request__lead {
-  margin: 10px 0 28px;
+  margin: 8px 0 28px;
 }
 
 /* 갈래 탭 (시안 r-new seg) · 확인 단계 묶음 제목 (r-new3 s4) */
 .request .rq-kinds { margin: 0 0 4px; max-width: 100%; overflow-x: auto; }
 .request .rq-kinds button { white-space: nowrap; }
-.request .request__group { margin-top: 8px; font-size: 17px; }
+.request .request__group { margin-top: 8px; font-size: 18px; }

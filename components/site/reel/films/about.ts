@@ -175,7 +175,7 @@ export function about(cv: HTMLDivElement, P: boolean): Tl {
   tl.to(lines, { attr: { "stroke-dashoffset": 1 }, duration: 0.5, ease: "power2.inOut" }, c1 + 0.4);
   cam.to(tl, c1 + 0.6, P ? 300 : 600, P ? 300 : 250, P ? 1.25 : 1.35, 1.1);
   // 합계 위치가 제각각인 곳을 짚는다
-  tl.fromTo(pileTotals, { backgroundColor: "rgba(237,239,92,0)" }, { backgroundColor: "rgba(237,239,92,1)", duration: 0.25, stagger: 0.18 }, c1 + 1.7);
+  tl.fromTo(pileTotals, { backgroundColor: "rgba(210,210,202,0)" }, { backgroundColor: "rgba(210,210,202,1)", duration: 0.25, stagger: 0.18 }, c1 + 1.7);
 
   // ---------- 2. 치우고 요청서 한 장 ----------
   const c2 = C[2];

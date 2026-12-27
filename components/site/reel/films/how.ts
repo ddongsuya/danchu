@@ -159,7 +159,7 @@ export function how(cv: HTMLDivElement, P: boolean): Tl {
   choice.forEach((c, i) => {
     const t = c2 + 0.8 + [0, 0.45, 0.9][i];
     const isNo = c.pick === c.no;
-    tl.to(c.pick, { backgroundColor: isNo ? "#1B1B19" : "#EDEF5C", color: isNo ? "#F4F4F0" : "#1B1B19", borderColor: isNo ? "#1B1B19" : "#1B1B19", scale: 0.95, duration: 0.12 }, t)
+    tl.to(c.pick, { backgroundColor: isNo ? "#1B1B19" : "#D2D2CA", color: isNo ? "#F4F4F0" : "#1B1B19", borderColor: isNo ? "#1B1B19" : "#1B1B19", scale: 0.95, duration: 0.12 }, t)
       .to(c.pick, { scale: 1, duration: 0.25, ease: "back.out(3)" }, t + 0.12);
   });
   tl.to([lanes[2], heads[2], sums[2], choice[2].wrap], { autoAlpha: 0.38, duration: 0.4 }, c2 + 2.1);
@@ -168,7 +168,7 @@ export function how(cv: HTMLDivElement, P: boolean): Tl {
   const c3 = C[3];
   dets.forEach((d, i) => tl.fromTo(d, { autoAlpha: 0, clipPath: "inset(0 0 100% 0)", y: -10 }, { autoAlpha: 1, clipPath: "inset(0 0 0% 0)", y: 0, duration: 0.7, ease: "expo.out" }, c3 + 0.3 + i * 0.12));
   tl.fromTo(cOff, { autoAlpha: 0 }, { autoAlpha: 0.7, duration: 0.3 }, c3 + 0.5);
-  tl.to(sums.slice(0, 2), { backgroundColor: "#F5F6B4", duration: 0.25 }, c3 + 0.2).to(sums.slice(0, 2), { backgroundColor: "#FBFBF8", duration: 0.5 }, c3 + 1.2);
+  tl.to(sums.slice(0, 2), { backgroundColor: "#E4E4DE", duration: 0.25 }, c3 + 0.2).to(sums.slice(0, 2), { backgroundColor: "#FBFBF8", duration: 0.5 }, c3 + 1.2);
 
   // 4. 견적서 회신
   const c4 = C[4];

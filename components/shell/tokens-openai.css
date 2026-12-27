@@ -17,11 +17,11 @@
   --ink: #1b1b19;
   --ink-2: #33332f;
   --body: #33332f;
-  --muted: #64645d;
+  --muted: #5f5f58;
   --placeholder: #6a6a63;
   --faint: #a8a8a0;
 
-  --input-line: #c9c9c0;
+  --input-line: #8a8a82;
   --card-line: #e4e4de;
   --dash: #d2d2ca;
   --track: #ecece8;
@@ -42,6 +42,7 @@
   --r-sm: 6px;
   --r-md: 10px;
   --r-lg: 14px;
+  --r-xl: 20px;
   --r-pill: 999px;
 
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;

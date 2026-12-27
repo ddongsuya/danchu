@@ -1,29 +1,29 @@
 /* 사전예약 안내 네 줄 + 메인 사전예약 알림. 흰 바탕·검은 글씨, 가로 줄 없음
    (2026-11-17 메인 자동 팝업을 아래 한 줄 알림으로 바꿈. 모서리는 사이트 공통 체계: 큰 면 4px, 버튼 2px) */
 .es{margin:0;display:grid}
-.es div{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;padding:7px 0;font-size:16px;line-height:1.5}
-.es dt{color:var(--muted,#61615C)}
+.es div{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;padding:8px 0;font-size:16px;line-height:1.5}
+.es dt{color:var(--muted,#5F5F58)}
 .es dd{margin:0;font-weight:600;color:var(--ink,#1B1B19)}
 
 /* 메인 사전예약 알림 (EarlyNotice). 아래에서 0.28초 올라오고 0.2초 내려간다(둘 다 ease-out, 이동만·흐림 함께) */
 .enote{position:fixed;z-index:var(--z-toast,60);left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:600px;margin:0 auto;
-  display:flex;align-items:center;gap:16px;padding:10px 8px 10px 20px;background:var(--sheet,#FBFBF8);color:var(--ink,#1B1B19);border:1px solid var(--ink,#1B1B19);border-radius:4px;
+  display:flex;align-items:center;gap:16px;padding:8px 8px 8px 20px;background:var(--sheet,#FDFDFB);color:var(--ink,#1B1B19);border:1px solid var(--ink,#1B1B19);border-radius:var(--r-sm);
   transform:translateY(calc(100% + 24px));opacity:0;visibility:hidden;
   transition:transform 200ms cubic-bezier(.23,1,.32,1),opacity 200ms ease,visibility 0s linear 200ms}
 .enote[data-on]{transform:none;opacity:1;visibility:visible;transition:transform 280ms cubic-bezier(.23,1,.32,1),opacity 280ms ease,visibility 0s}
 /* 알림이 떠 있는 동안 Tab 으로 옮긴 초점이 알림 뒤에 가려지지 않게 */
 html:has(.enote[data-on]){scroll-padding-bottom:104px}
-.enote-t{margin:0;flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;font-size:15px;line-height:1.45}
+.enote-t{margin:0;flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;font-size:16px;line-height:1.45}
 .enote-t b{font-weight:600}
-.enote-t > span{color:var(--muted,#61615C)}
+.enote-t > span{color:var(--muted,#5F5F58)}
 .enote-d{color:var(--ink,#1B1B19);font-weight:600;font-variant-numeric:tabular-nums}
 .enote .enote-go{flex:none;height:40px;padding:0 16px;font-size:14px}
-.enote-x{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:2px;background:transparent;color:var(--ink,#1B1B19);cursor:pointer;transition:transform 160ms cubic-bezier(.23,1,.32,1),background-color 160ms ease}
+.enote-x{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--ink,#1B1B19);cursor:pointer;transition:transform 160ms cubic-bezier(.23,1,.32,1),background-color 160ms ease}
 .enote-x:active{transform:scale(.97)}
 .enote-x:focus-visible{outline:2px solid var(--ink,#1B1B19);outline-offset:2px}
-@media (hover:hover) and (pointer:fine){ .enote-x:hover{background:var(--band,#E9E9E4)} }
+@media (hover:hover) and (pointer:fine){ .enote-x:hover{background:var(--band,#ECECE8)} }
 @media (max-width:480px){
- .enote{gap:10px;padding:8px 4px 8px 16px}
+ .enote{gap:8px;padding:8px 4px 8px 16px}
  .enote-t{flex-direction:column;gap:0;font-size:14px}
 }
 /* 스크립트가 꺼진 브라우저: 숨기지 않고 페이지 맨 위 한 줄 띠로 둔다 */

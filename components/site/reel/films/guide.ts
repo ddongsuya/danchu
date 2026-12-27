@@ -31,7 +31,7 @@ export function guideWeeks(cv: HTMLDivElement, P: boolean): Tl {
   const rows = names.map((n, r) => {
     const y = rowY[r];
     const lab = box(el(cv, "", n, { fontSize: px(lblFs), fontWeight: "550", color: r ? "#33332F" : "#1B1B19", whiteSpace: "nowrap" }), M, P ? y - 36 : y + barH / 2 - lblFs * 0.65);
-    const bar = box(el(cv, "", null, { background: r ? "#EDEF5C" : "#1B1B19", transformOrigin: "0 50%", borderRadius: "1px" }), x0, y, maxW, barH);
+    const bar = box(el(cv, "", null, { background: r ? "#D2D2CA" : "#1B1B19", transformOrigin: "0 50%", borderRadius: "1px" }), x0, y, maxW, barH);
     const arrow = r === 0 ? box(el(cv, "", "→", { fontSize: px(barH * 0.8), color: "#F4F4F0", fontWeight: "600" }), 0, y + barH * 0.02) : null;
     // 값 글자: 장면마다 하나, 슬롯처럼 바뀐다
     const vm = box(el(cv, "rl-mask"), 0, y + barH / 2 - valFs * 0.7, P ? 150 : 220, valFs * 1.4);
@@ -39,7 +39,7 @@ export function guideWeeks(cv: HTMLDivElement, P: boolean): Tl {
     return { lab, bar, arrow, vm, vals };
   });
   const sep = box(el(cv, "rl-rule"), M, (rowY[0] + rowY[1]) / 2 + barH / 2 - (P ? 14 : 0), W - M * 2);
-  const notes = box(el(cv, "rl-chip", "임상과 같게", { fontSize: px(P ? 19 : 20), background: "#F5F6B4", borderColor: "#1B1B19", fontWeight: "600" }), 0, (rowY[1] + rowY[2]) / 2 + barH / 2 - 22, P ? 140 : 150, 44);
+  const notes = box(el(cv, "rl-chip", "임상과 같게", { fontSize: px(P ? 19 : 20), background: "#E4E4DE", borderColor: "#1B1B19", fontWeight: "600" }), 0, (rowY[1] + rowY[2]) / 2 + barH / 2 - 22, P ? 140 : 150, 44);
   const diffMk = box(el(cv, "rl-mk", null, { zIndex: "0" }), 0, rowY[2] + barH - 2, P ? 76 : 92, 10);
   const reqY = P ? 590 : 450;
   const reqMask = box(el(cv, "rl-mask"), M, reqY, W - M * 2, 52);
