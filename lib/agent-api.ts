@@ -252,6 +252,8 @@ export type AgentQuoteBrief = {
     overview: [string, string][];
     rows: { seq: number; category: string; name: string; cond: string }[];
     common: [string, string][];
+    /** 분야별 상세 조건: 의뢰자가 요청서에 적은 칸 전부 (기관 화면의 "○○ 조건"과 같은 값) */
+    details: { category: string; rows: [string, string][] }[];
     situation: string[];
     ask: string[];
     replyBy: string;
@@ -297,6 +299,7 @@ export function quoteBriefView(l: Loaded): AgentQuoteBrief {
       overview: r.overview,
       rows: r.rows.map(({ seq, category, name, cond }) => ({ seq, category, name, cond })),
       common: r.common,
+      details: r.details,
       situation: r.situation,
       ask: r.ask,
       replyBy: r.replyBy,

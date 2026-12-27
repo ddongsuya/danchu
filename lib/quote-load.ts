@@ -1,7 +1,7 @@
 import { maskedText } from "./contact-guard";
 import { anonymousFileLabel, confidentialAccess, CRO_TERMS_VERSION, identityVisible, isJoined, maskedClientLabel, needsCda, seatsLabel, type SeatInfo } from "./request-policy";
 import { getSupabaseAdmin } from "./supabase";
-import { quoteRowsFromPayload } from "./quote-items";
+import { detailRowsOf, quoteRowsFromPayload } from "./quote-items";
 import { EMPTY_COMMON, type ReplyCommon, type ReplyDraft, type ReplyItem, type RfqView } from "./cro-data";
 import type { Values } from "./rfq-schema";
 import type { InviteRow, RfqRow } from "./data";
@@ -135,6 +135,7 @@ export function rfqSummaryOf(r: RfqRow, inv: InviteRow, fileCount: number, seats
     overview,
     rows: quoteRowsFromPayload(p, { summary: true }),
     common: [],
+    details: [],
     situation: [],
     ask: [],
     attachments: fileCount ? `${fileCount}건 · 참여 뒤 열람` : "없음",
@@ -180,6 +181,9 @@ export function rfqViewOf(r: RfqRow, inv: InviteRow, files: { id: string; file_n
       ["자료 보관기간", s("archive")],
       ["잔여 시험물질", s("residual")],
       ["다지점시험", s("multisite")],
+      ["함께 보낼 자료", sa("sendWith")],
+      // 시험관리자는 의뢰자 쪽 사람이다. 회사명·연락처와 같이 선정된 기관에만 연다
+      ["시험관리자", awarded ? [s("managerName"), s("managerEmail")].filter(Boolean).join(" · ") : ""],
       // 선정 전에는 요청서 자유 입력의 연락처를 가린다 (lib/contact-guard.ts)
       ["추가 내용", awarded ? s("notes") : maskedText(s("notes"))],
     ] as [string, string][]
@@ -202,6 +206,7 @@ export function rfqViewOf(r: RfqRow, inv: InviteRow, files: { id: string; file_n
     rows: quoteRowsFromPayload(p),
     translation: a("reportTrans").some((x) => x && x !== "없음"),
     common,
+    details: (r.categories ?? []).map((category) => ({ category, rows: detailRowsOf(p, category, awarded ? undefined : maskedText) })).filter((d) => d.rows.length > 0),
     situation: a("advisorAnswers").filter((x) => typeof x === "string").slice(0, 20),
     ask: a("advisorAsk").filter((x) => typeof x === "string").slice(0, 30),
     attachments: masked ? (files.length ? `${files.length}건 · CDA 체결 후 열람` : "없음") : files.length ? `${files.length}건` : "없음",

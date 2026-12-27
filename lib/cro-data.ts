@@ -3,6 +3,7 @@
  * 데이터는 rfq_invites / cro_quotes 에서 읽는다 (lib/quote-load.ts).
  */
 import type { QuoteLineDef } from "./quote-items";
+import { kindOfCategory, type Kind } from "./study-kinds";
 
 export type RfqView = {
   /**
@@ -27,6 +28,8 @@ export type RfqView = {
   overview: [string, string][];
   rows: QuoteLineDef[];
   common: [string, string][];
+  /** 분야별 상세 조건: 의뢰자가 요청서에 적은 칸 전부 (lib/quote-items.ts detailRowsOf). 참여 전 요약에서는 비어 있다 */
+  details: { category: string; rows: [string, string][] }[];
   /** 의뢰자가 제안 받기에서 답한 상황 */
   situation: string[];
   /** 기관마다 달라 회신에서 설명을 요청하는 항목 */
@@ -78,7 +81,23 @@ export type ReplyCommon = {
   includes: string[];   // 기본 포함 항목
 };
 
-export const INCL_KEYS = ["임상병리", "조직병리(검경 포함)", "TK 분석", "조제물분석", "통계분석", "QA 점검", "영문 보고서", "시험물질 보관"];
+/**
+ * 기관이 회신에서 고르는 기본 포함 항목, 갈래별. 비교표가 같은 목록으로 포함·미포함을 견준다.
+ * 독성 목록 하나만 쓰던 때는 임상병리 분석 요청에 "임상병리 미포함", 효력 요청에 "TK 분석 미포함"이 나왔다 (2026-12-27)
+ */
+export const INCL_BY_KIND: Record<Kind, string[]> = {
+  tox: ["임상병리", "조직병리(검경 포함)", "TK 분석", "조제물분석", "통계분석", "QA 점검", "영문 보고서", "시험물질 보관"],
+  pd: ["양성 대조군", "예비시험", "임상병리", "조직병리(검경 포함)", "조제물분석", "통계분석", "영문 보고서", "시험물질 보관"],
+  pk: ["분석법 개발", "분석법 검증", "조제물분석", "PK 파라미터 산출", "QA 점검", "영문 보고서", "검체 보관"],
+  other: ["시료 전처리", "QC 시료 분석", "원자료 제공", "통계분석", "QA 점검", "영문 보고서", "시료 보관"],
+};
+/** 저장할 때 받는 값: 모든 갈래의 항목 */
+export const INCL_KEYS = [...new Set(Object.values(INCL_BY_KIND).flat())];
+/** 요청의 분야(대분류)에 해당하는 갈래들의 포함 항목. 분야를 모르면 독성 목록 */
+export function inclKeysFor(categories: string[]): string[] {
+  const kinds = [...new Set(categories.map(kindOfCategory))];
+  return kinds.length ? [...new Set(kinds.flatMap((k) => INCL_BY_KIND[k]))] : INCL_BY_KIND.tox;
+}
 export const REPORT_LANGS = ["국문", "영문", "국문 + 영문 번역", "일문"];
 
 export const EMPTY_COMMON: ReplyCommon = { validUntil: "", startDate: "", payTerms: "", substanceQty: "", reportLang: "", includes: [] };

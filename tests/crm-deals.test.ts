@@ -30,6 +30,33 @@ const deal = (o: Partial<CrmDeal> = {}): CrmDeal => ({
   invite_id: null, rfq_no: "", memo: "", import_id: null, created_by: null, created_at: iso("2026-11-02T09:00:00"), updated_at: iso("2026-11-02T09:00:00"), ...o,
 });
 
+describe("2차 상세 견적 요청 → 안건 기록과 다음 할 일", () => {
+  const det = (o: Record<string, unknown> = {}) => ({ sentAt: iso("2026-11-06T10:00:00"), replyBy: "2026-11-12", status: "sent", respondedAt: null, total: null, ...o });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const withDetail = (d: any, i: any = inv({ status: "submitted", quote: quote(), rfq: { ...inv().rfq, status: "compared", compared_at: iso("2026-11-06T09:00:00") } })) => danchuSrcOf(i, null, d);
+  it("받고 회신 전이면 다음 할 일이 2차 견적 쓰기, 기한은 2차 회신 기한", () => {
+    expect(danchuNext(withDetail(det()), NOW)).toEqual({ label: "2차 견적 쓰기", due: "2026-11-12", href: `/cro/r/${U(1)}/detail` });
+  });
+  it("기한이 지났거나 회신했으면 다음 할 일이 없다", () => {
+    expect(danchuNext(withDetail(det({ replyBy: "2026-11-08" })), NOW)).toBeNull();
+    expect(danchuNext(withDetail(det({ status: "submitted", respondedAt: iso("2026-11-08T10:00:00"), total: 251_000_000 })), NOW)).toBeNull();
+  });
+  it("받지 않았으면 전과 같다", () => {
+    expect(danchuNext(withDetail(null), NOW)).toBeNull();
+  });
+  it("안건 기록에 요청 받음과 2차 견적 제출이 순서대로 남는다", () => {
+    const s = withDetail(det({ status: "submitted", respondedAt: iso("2026-11-08T10:00:00"), total: 251_000_000 }));
+    const tl = buildTimeline({ activities: [], history: [], quotes: [], tasks: [], contacts: [], members: [], danchu: [{ dealId: U(100), src: s, contacts: 0 }] });
+    const titles = tl.map((e) => e.title);
+    expect(titles).toContain("2차 상세 견적 요청 받음");
+    expect(tl.find((e) => e.title === "2차 견적 제출")?.amount).toBe(251_000_000);
+  });
+  it("2차 견적을 내면 안건 금액이 2차 총액을 따른다, 1차 그대로면 1차 총액", () => {
+    expect(danchuTarget(withDetail(det({ status: "submitted", respondedAt: iso("2026-11-08T10:00:00"), total: 251_000_000 })), NOW)!.amount).toBe(251_000_000);
+    expect(danchuTarget(withDetail(det({ status: "kept", respondedAt: iso("2026-11-08T10:00:00") })), NOW)!.amount).toBe(238_000_000);
+  });
+});
+
 describe("단추 요청 → 안건", () => {
   it("참여 전이면 안건이 아니다 (오늘 화면의 참여 결정)", () => {
     expect(danchuTarget(src(inv({ joined_at: null })), NOW)).toBeNull();

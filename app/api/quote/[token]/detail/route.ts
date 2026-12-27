@@ -58,7 +58,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
   if (rfq?.user_id) {
     await notifyUsers(
       [rfq.user_id],
-      { kind: "견적", title: `${got.croName} 2차 회신 · ${rfq.rfq_no}`, body: `${got.croName}이(가) ${what}.${res.left ? ` 아직 답하지 않은 기관 ${res.left}곳.` : " 받는 기관이 모두 답했어요."}`, href: `/app/r/${rfq.rfq_no}/compare` },
+      { kind: "견적", title: `${got.croName} 2차 회신 · ${rfq.rfq_no}`, body: `${got.croName}에서 ${what}.${res.left ? ` 아직 답하지 않은 기관 ${res.left}곳.` : " 받는 기관이 모두 답했어요."}`, href: `/app/r/${rfq.rfq_no}/compare` },
       { to: [rfq.email] },
     ).catch((e) => console.error("detail reply notify", e));
   }

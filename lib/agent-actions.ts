@@ -739,14 +739,14 @@ export const AGENT_ACTIONS: readonly ActionDef[] = [
   // ─ 기관: 계약서(안) (2026-11-20, 서명 전까지) ─
   {
     name: "contract_draft", role: "cro", scope: "rfq", level: "read", area: "contract", label: "계약서(안) 보기",
-    description: "선정된 견적으로 만든 계약서(안)의 금액·조항 수와 단추 화면 주소, 의뢰자에게 보냈는지. 선정 전이면 404.",
+    description: "선정된 견적으로 만든 계약서(안)의 금액·조항 수, 별표에 실리는 분야별 시험 조건, 단추 화면 주소, 의뢰자에게 보냈는지. 선정 전이면 404.",
     input: obj({}),
     run: async (c) => {
       const award = await awardForOrgByRfq(c.s.org!.id, c.no!);
       if (!award) return notFound();
       const [draft, sentAt] = await Promise.all([draftForAward(award), draftSentAt(award.rfq_id)]);
       if (!draft) return notFound();
-      return { status: 200, body: { draft: { awardId: award.id, path: `/cro/awards/${award.id}/contract`, tests: draft.tests.length, supply: draft.supply, vat: draft.vat, total: draft.total, articles: draft.articles.length, sentAt, contractStatus: award.contract_status } } };
+      return { status: 200, body: { draft: { awardId: award.id, path: `/cro/awards/${award.id}/contract`, tests: draft.tests.length, supply: draft.supply, vat: draft.vat, total: draft.total, articles: draft.articles.length, conditions: draft.conditions, sentAt, contractStatus: award.contract_status } } };
     },
   },
   {

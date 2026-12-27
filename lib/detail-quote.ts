@@ -30,10 +30,14 @@ export const PROGRESS_FIELDS: Field[] = [
 /** 기관에 보내지 않는 키 */
 export const PRIVATE_KEYS = ["budget"];
 
-/** 시험마다 1차와 다르게 할 수 있는 핵심 조건 (비교표가 쓰는 조건과 같다) */
-const CORE = ["species", "recovery", "tk", "formulation", "histopath", "doseRange", "exposure"];
+/**
+ * 시험마다 1차와 다르게 할 수 있는 조건: 요청서의 분야별 칸 전부 (DETAILS 를 그대로 따른다).
+ * 독성 칸 7개만 적어 둔 목록을 쓰던 때는 효력·PK 는 동물종만 바꿀 수 있었고 개별 분석은 이 단계가 나오지 않았다 (2026-12-27).
+ * 시험 종류(회신 표의 행)는 2차에서 바꾸지 않는다
+ */
+const ROW_FIELDS = ["items", "segment"];
 export function coreFields(cat: Cat): Field[] {
-  return (DETAILS[cat] ?? []).filter((f) => CORE.includes(f.id));
+  return (DETAILS[cat] ?? []).filter((f) => !ROW_FIELDS.includes(f.id));
 }
 
 export const cleanLabel = (label = "") => label.replace(/\s*\(.*\)\s*$/, "").replace(/ 포함$| 병행$/, "");

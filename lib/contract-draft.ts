@@ -20,6 +20,8 @@ export type ContractDraft = {
   sponsor: ContractParty;
   cro: ContractParty;
   tests: ContractTest[];
+  /** 별표의 시험 조건: 요청서에 적은 분야별 상세 조건 (2차에서 바꾼 값을 덮은 것). 없으면 빈 배열 */
+  conditions: { category: string; rows: [string, string][] }[];
   supply: number;
   vat: number;
   total: number;
@@ -43,6 +45,8 @@ export type ContractInput = {
   cro: ContractParty;
   items: { seq: number; name: string; avail: string | null; amount: number | null; weeks: number | null }[];
   quote: { pay_terms: string | null; start_date: string | null; report_lang: string | null; includes: string[] | null; final_weeks: number | null; revision: number | null; glp?: boolean; submitted_at?: string | null };
+  /** 요청서의 분야별 상세 조건 (lib/quote-items.ts detailRowsOf) */
+  conditions?: { category: string; rows: [string, string][] }[];
   /** 기관 견적서 양식의 조건 (lib/quote-doc QuoteStyle.terms) */
   terms?: { extra?: string; note?: string } | null;
 };
@@ -91,7 +95,7 @@ export function buildContractDraft(a: ContractInput): ContractDraft {
       no: 2,
       title: "시험의 범위",
       body: [
-        `시험의 범위와 조건은 별표(시험 목록)와 을이 단추 요청 ${a.rfqNo}에 제출한 견적${a.quote.revision ? `(제${a.quote.revision}판)` : ""}에 따른다.`,
+        `시험의 범위와 조건은 별표(시험 목록과 시험 조건)와 을이 단추 요청 ${a.rfqNo}에 제출한 견적${a.quote.revision ? `(제${a.quote.revision}판)` : ""}에 따른다.`,
         "세부 설계와 일정은 을이 작성하고 갑이 확인한 시험계획서에 따른다.",
       ],
     },
@@ -136,6 +140,7 @@ export function buildContractDraft(a: ContractInput): ContractDraft {
     sponsor: a.sponsor,
     cro: a.cro,
     tests,
+    conditions: a.conditions ?? [],
     supply,
     vat,
     total,
