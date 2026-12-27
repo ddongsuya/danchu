@@ -180,8 +180,11 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
   const saveAbort = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    // 늦게 온 응답이 견적서에서 채운 금액을 덮지 않게 한다
+    let on = true;
     (preview ? Promise.resolve(preview) : fetch(`/api/quote/${token}`).then((r) => r.json()))
       .then((d: ReplyLoaded & { error?: string }) => {
+        if (!on) return;
         if (d.error) throw new Error(d.error);
         if (d.joined === false) {
           // 참여 전 요약에는 회신 표를 채울 내용이 없다. 요청 화면으로 돌려보내 참여를 먼저 결정하게 한다
@@ -196,7 +199,8 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
         setPdfName(d.draft?.pdfName ?? "");
         if (d.draft && !d.draft.prefilled) setSaved("saved");
       })
-      .catch((e) => setError(e instanceof Error ? e.message : "불러오지 못했어요."));
+      .catch((e) => { if (on) setError(e instanceof Error ? e.message : "불러오지 못했어요."); });
+    return () => { on = false; };
   }, [token, backHref, router, preview]);
 
   // 견적서에서 "회신 보내기"로 왔으면 시험별 금액·기간을 한 번 채운다 (요청 행 번호가 같은 시험만)
@@ -454,9 +458,9 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
       {data.draft?.prefilled && !readOnly && (
         <div className="note lr-note">
           <span>
-            <b>시험 목록으로 초안을 채웠어요.</b>{" "}
+            <b>시험 표준으로 초안을 채웠어요.</b>{" "}
             {pending ? `요청 조건이 등록한 기본 조건과 다른 항목 ${pending}건에 "확인 필요"가 붙어 있어요.` : "금액·기간을 확인하고 제출해 주세요."}{" "}
-            {catalogHref && <Link href={catalogHref} style={{ color: "var(--brand)", fontWeight: 600 }}>시험 목록 고치기</Link>}
+            {catalogHref && <Link href={catalogHref} style={{ color: "var(--brand)", fontWeight: 600 }}>시험 표준 고치기</Link>}
           </span>
         </div>
       )}
@@ -486,7 +490,7 @@ export function ReplyForm({ token, backHref, doneHref, orgCerts, docFill, docLin
                 const needReason = it.avail === "불가" || it.avail === "조건부 가능";
                 const perSample = it.unit === "per_sample";
                 const checks = it.checks ?? [];
-                const src = it.source === "catalog" ? "시험 목록" : it.source === "learned" ? "최근 회신" : "";
+                const src = it.source === "catalog" ? "시험 표준" : it.source === "learned" ? "최근 회신" : "";
                 const ok = done(it) && !checks.length;
                 const itemErr = tried && !ok ? (!it.avail ? "가능 여부를 골라 주세요." : needReason && !it.reason ? "사유를 적어 주세요." : !no && (!it.amount || !it.weeks) ? "금액과 기간을 적어 주세요." : checks.length ? "확인 필요 항목을 확인해 주세요." : "") : "";
                 return (

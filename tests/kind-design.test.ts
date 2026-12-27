@@ -97,15 +97,20 @@ describe("시험 목록 → 견적서", () => {
     expect(have.lines.map((l) => l.amount)).toEqual([-6_000_000]);
     // 48시간 한 시점 추가 = 6마리 × 1시점 × 45,000 만 더한다
     const more = testLines({ ...t, kd: { pk: { ...pk, times: [...pk.times, "48시간"] } } });
-    expect(more.lines.map((l) => l.amount)).toEqual([6 * 45_000]);
+    expect(more.lines.map((l) => [l.kind, l.amount, !!l.gap])).toEqual([["draw", 0, true], ["sample", 6 * 45_000, false]]);
     // 마리를 줄이면 차감
     const less = testLines({ ...t, kd: { pk: { ...pk, groups: pk.groups.map((g) => ({ ...g, n: 2 })) } } });
-    expect(less.lines.map((l) => l.amount)).toEqual([-16 * 45_000]);
+    expect(less.lines.map((l) => [l.kind, l.amount, !!l.gap])).toEqual([["animal", 0, true], ["sample", -16 * 45_000, false]]);
   });
   it("약동학: 설계가 없으면 시험 목록 검체당 단가만 가져온다", () => {
-    const t = testFromCatalog(base({ category: "PK/TK/ADME·생체시료분석", unit: "per_sample", std_price: 45_000 }), []);
+    const t = testFromCatalog(base({ category: "PK/TK/ADME·생체시료분석", item: "PK(약물동태)", unit: "per_sample", std_price: 45_000 }), []);
     expect(t.kd?.pk?.perSample).toBe(45_000);
     expect(t.kd?.pk?.groups).toEqual([]);
+  });
+  it("동물이 없는 약동학 시험은 채혈 설계 없이 검체당 단가로 견적한다", () => {
+    const t = testFromCatalog(base({ category: "PK/TK/ADME·생체시료분석", item: "CYP 억제", unit: "per_sample", std_price: 45_000 }), []);
+    expect(t.kind).toBe("other");
+    expect(t.kd?.other?.perSample).toBe(45_000);
   });
   it("개별 분석: 검체 수 × 검체당 단가 + 접수·보고서", () => {
     const t = testFromCatalog(base({ category: "기타(임상병리·조직병리 등)", unit: "per_sample", kd: { other: { sample: "랫드 간", n: 40, perSample: 60_000, setup: 300_000, report: 800_000 } } }), []);
@@ -165,7 +170,7 @@ describe("변경 수와 회신 칸", () => {
     const pk = { types: [], groups: [{ id: "a", label: "경구군", route: "", dose: "", n: 3 }], times: ["1시간", "2시간"], matrix: ["혈장"], method: "" as const, params: [], animal: 1_000_000, perSample: 40_000, dev: null, report: 500_000 };
     const t = testFromCatalog(base({ category: "PK/TK/ADME·생체시료분석", unit: "per_sample", kd: { pk } }), []);
     expect(testLines(t).changes).toBe(0);
-    expect(testLines({ ...t, kd: { pk: { ...pk, times: ["1시간"] } } }).changes).toBe(1);
+    expect(testLines({ ...t, kd: { pk: { ...pk, times: ["1시간"] } } }).changes).toBe(2);
   });
   it("효력 회신 칸: 비용 다섯 칸과 군·일정·지표", () => {
     const x = kdExtra("pd", { pd: { ...pd, lanes: [{ id: "l", name: "투여", start: 1, weeks: 2 }] } });

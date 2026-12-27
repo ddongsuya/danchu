@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "효력 요청 반영 검토 · 단�
 const NAV: NavItem[] = [
   { href: "/cro/requests", label: "받은 요청", icon: "inbox" },
   { href: "/design-preview/pd-quote", label: "견적서", icon: "quote" },
-  { href: "/design-preview/cro-model", label: "시험 목록", icon: "list" },
+  { href: "/design-preview/cro-model", label: "시험 표준", icon: "list" },
 ];
 
 /**

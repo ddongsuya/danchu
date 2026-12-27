@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pdPrice, pdPriceDiff, type PriceGroup, type PriceUse } from "@/lib/pd-price";
+import { DEFAULT_SHEET } from "@/lib/price-sheet";
 import { parseItem, parseMargin, parsePrice, previewImport, type PriceItem } from "@/lib/price-book";
 
 // 효력시험 견적 툴 시안(2026-11-18)의 예시 단가. 실제 기관 단가가 아니다
@@ -87,8 +88,9 @@ describe("단가표 입력 검사", () => {
     for (const bad of ["약 4만", "3.8만", "38000~40000", "38,00", -1, 1.5, ""]) expect(parsePrice(bad)).toBeNull();
   });
 
-  it("분류에 맞는 단위만, 모르는 칸은 버린다", () => {
-    expect(parseItem({ category: "animal", name: "BALB/c nude", unit: "head_day", price: 1 })).toMatchObject({ ok: false });
+  it("처음 단위와 기관이 추가한 단위만, 모르는 칸은 버린다", () => {
+    expect(parseItem({ category: "animal", name: "BALB/c nude", unit: "u:상자당", price: 1 })).toMatchObject({ ok: false });
+    expect(parseItem({ category: "animal", name: "BALB/c nude", unit: "u:상자당", price: 1 }, { ...DEFAULT_SHEET, units: ["u:상자당"] })).toMatchObject({ ok: true });
     const p = parseItem({ category: "animal", name: "BALB/c nude", unit: "head", price: "45,000", attrs: { strain: "BALB/c nude", sex: "암컷", hack: "x" } });
     expect(p).toEqual({ ok: true, value: { category: "animal", name: "BALB/c nude", unit: "head", price: 45_000, memo: "", attrs: { strain: "BALB/c nude", sex: "암컷" } } });
   });

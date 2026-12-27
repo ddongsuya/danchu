@@ -11,13 +11,13 @@ import { kindRows } from "../kind-fixtures";
 import "@/components/cro/catalog/catalog.css";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "시험 목록 검토 · 단추", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "시험 표준 검토 · 단추", robots: { index: false, follow: false } };
 
 const NAV: NavItem[] = [
   { href: "/cro/requests", label: "받은 요청", icon: "inbox" },
   { href: "/cro/quotes", label: "제출한 견적", icon: "doc" },
   { href: "/cro/docs", label: "견적서", icon: "quote" },
-  { href: "/design-preview/catalog", label: "시험 목록", icon: "list" },
+  { href: "/design-preview/catalog", label: "시험 표준", icon: "list" },
   { href: "/cro/notifications", label: "알림", icon: "bell" },
   { href: "/cro/org", label: "기관", icon: "org" },
 ];

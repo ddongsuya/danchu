@@ -4,10 +4,11 @@
 import type { Admin } from "./supabase";
 import type { Via } from "./db-types";
 import { itemFromDb, previewImport, type ImportRow, type ItemInput, type PriceItem } from "./price-book";
+import { DEFAULT_SHEET, cleanSheet, type PriceSheet } from "./price-sheet";
 
 export type PriceLog = { id: number; item_name: string; before: number | null; after: number | null; via: string; changed_at: string };
 /** applyTox (0051): 독성시험 동물 단가에도 쓴다. 없으면 끔 */
-export type PriceBook = { items: PriceItem[]; marginPct: number; log: PriceLog[]; applyTox?: boolean };
+export type PriceBook = { items: PriceItem[]; marginPct: number; log: PriceLog[]; applyTox?: boolean; /** 단가표 모양 (0061). 없으면 처음 모양 */ sheet?: PriceSheet };
 
 export async function loadPriceBook(sb: Admin, orgId: string, opts: { archived?: boolean } = {}): Promise<PriceBook> {
   let q = sb.from("cro_price_items").select("*").eq("org_id", orgId);
@@ -23,6 +24,7 @@ export async function loadPriceBook(sb: Admin, orgId: string, opts: { archived?:
     items: (items.data ?? []).flatMap((r) => itemFromDb(r as Record<string, unknown>) ?? []),
     marginPct: Number(set.data?.margin_pct ?? 0) || 0,
     applyTox: (set.data as { apply_tox?: unknown } | null)?.apply_tox === true,
+    sheet: (set.data as { sheet?: unknown } | null)?.sheet ? cleanSheet((set.data as { sheet?: unknown }).sheet) : DEFAULT_SHEET,
     log: (log.data ?? []) as PriceLog[],
   };
 }
@@ -75,6 +77,11 @@ export async function setMargin(sb: Admin, orgId: string, pct: number): Promise<
   if (error) throw error;
 }
 
+export async function saveSheet(sb: Admin, orgId: string, sheet: PriceSheet): Promise<void> {
+  const { error } = await sb.from("cro_price_settings").upsert({ org_id: orgId, sheet: sheet as unknown as Record<string, unknown>, updated_at: new Date().toISOString() }, { onConflict: "org_id" });
+  if (error) throw error;
+}
+
 /** 단가표를 독성시험 동물 단가에도 쓸지 (0051). 관리비 % 는 건드리지 않는다 */
 export async function setApplyTox(sb: Admin, orgId: string, on: boolean): Promise<void> {
   const { error } = await sb.from("cro_price_settings").upsert({ org_id: orgId, apply_tox: on, updated_at: new Date().toISOString() }, { onConflict: "org_id" });
@@ -87,7 +94,7 @@ export async function setApplyTox(sb: Admin, orgId: string, on: boolean): Promis
  */
 export async function importItems(sb: Admin, orgId: string, rows: unknown[], mode: "preview" | "apply", by: string | null, via: Via): Promise<{ rows: ImportRow[]; added: number; changed: number }> {
   const book = await loadPriceBook(sb, orgId);
-  const res = previewImport(rows, book.items);
+  const res = previewImport(rows, book.items, book.sheet);
   if (mode === "preview") return { rows: res, added: 0, changed: 0 };
   let added = 0;
   let changed = 0;

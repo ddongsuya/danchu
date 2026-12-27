@@ -4,7 +4,7 @@
  * 사용량은 설계(군 구성·횟수)에서 나온다. 금액은 코드만 계산한다 (AI 가 쓴 금액은 받지 않는다).
  */
 import { COST_KEYS, type CostKey, type PdDesign, type PdRole } from "./kind-design";
-import { CAT_BUCKET, PRICE_UNIT_LABEL, type PriceItem, type PriceUnit } from "./price-book";
+import { againPrice, bucketOf, unitLabel, type AnyUnit, type PriceItem } from "./price-book";
 
 /** 사용량 규칙 한 줄. 사용량 = 대상 마리 × times × per (대상이 none 이면 1 × times × per) */
 export type PriceUse = {
@@ -17,6 +17,8 @@ export type PriceUse = {
   per: number;
   /** 견적서 비용 묶음. 없으면 분류 기본값 */
   bucket?: CostKey;
+  /** times 가운데 같은 날 2회째부터인 회수. 단가표의 2회째부터 단가로 계산한다 (0061) */
+  again?: number;
   /** 장부에 보일 이름 (없으면 단가표 항목 이름) */
   label?: string;
 };
@@ -24,7 +26,7 @@ export type PriceUse = {
 export type PriceGroup = { id: string; role: PdRole; n: number };
 
 export type PriceLine = {
-  itemId: string; name: string; unit: PriceUnit; price: number;
+  itemId: string; name: string; unit: AnyUnit; price: number;
   usage: number; amount: number; bucket: CostKey;
   /** "40마리 × 17일 × 2,500" 같은 계산식 */
   formula: string;
@@ -53,15 +55,16 @@ export function animalsOf(groups: PriceGroup[], who: PriceUse["who"]): number {
   return groups.reduce((a, g) => a + (who === "all" || g.role !== "normal" ? v0(g.n) : 0), 0);
 }
 
-const TIMES_WORD: Partial<Record<PriceUnit, string>> = { head_day: "일", cage_day: "일", head_time: "회", head_hour: "시간" };
-const PER_WORD: Partial<Record<PriceUnit, string>> = { sample_item: "항목", sample_panel: "패널", slide: "장" };
+const TIMES_WORD: Partial<Record<AnyUnit, string>> = { head_day: "일", cage_day: "일", head_time: "회", head_hour: "시간" };
+const PER_WORD: Partial<Record<AnyUnit, string>> = { sample_item: "항목", sample_panel: "패널", slide: "장" };
 
-function formulaOf(u: PriceUse, unit: PriceUnit, animals: number, price: number): string {
+function formulaOf(u: PriceUse, unit: AnyUnit, animals: number, price: number, next: number): string {
   const bits: string[] = [];
   if (u.who !== "none") bits.push(`${won(animals)}마리`);
   if (u.times !== 1 || TIMES_WORD[unit]) bits.push(`${won(u.times)}${TIMES_WORD[unit] ?? "회"}`);
   if (u.per !== 1 || PER_WORD[unit]) bits.push(`${won(u.per)}${PER_WORD[unit] ?? ""}`);
-  if (!bits.length) bits.push(PRICE_UNIT_LABEL[unit]);
+  if (!bits.length) bits.push(unitLabel(unit));
+  if (u.again && next !== price) return `${bits.join(" × ")} (${won(u.times - u.again)}회 ${won(price)}, 같은 날 2회째부터 ${won(u.again)}회 ${won(next)})`;
   return `${bits.join(" × ")} × ${won(price)}`;
 }
 
@@ -75,10 +78,12 @@ export function pdPrice(groups: PriceGroup[], uses: PriceUse[], items: PriceItem
     const animals = animalsOf(groups, u.who);
     const usage = Math.round(animals * times * per * 100) / 100;
     if (!it || it.archived) {
-      return { itemId: u.itemId, name: u.label || it?.name || "단가표에 없는 항목", unit: it?.unit ?? "lot", price: 0, usage, amount: 0, bucket: u.bucket ?? (it ? CAT_BUCKET[it.category] : "cost_report"), formula: "", missing: true };
+      return { itemId: u.itemId, name: u.label || it?.name || "단가표에 없는 항목", unit: it?.unit ?? "lot", price: 0, usage, amount: 0, bucket: u.bucket ?? (it ? bucketOf(it.category) : "cost_report"), formula: "", missing: true };
     }
-    const amount = Math.round(usage * it.price);
-    return { itemId: it.id, name: u.label || it.name, unit: it.unit, price: it.price, usage, amount, bucket: u.bucket ?? CAT_BUCKET[it.category], formula: formulaOf({ ...u, times, per }, it.unit, animals, it.price), missing: false };
+    const again = Math.min(times, v0(u.again));
+    const next = againPrice(it);
+    const amount = Math.round(animals * per * ((times - again) * it.price + again * next));
+    return { itemId: it.id, name: u.label || it.name, unit: it.unit, price: it.price, usage, amount, bucket: u.bucket ?? bucketOf(it.category), formula: formulaOf({ ...u, times, per, again }, it.unit, animals, it.price, next), missing: false };
   });
   const sum = lines.reduce((a, l) => a + l.amount, 0);
   const pct = Math.max(0, marginPct);
@@ -94,7 +99,7 @@ export function pdPrice(groups: PriceGroup[], uses: PriceUse[], items: PriceItem
   return { lines, sum, marginPct: pct, margin, total, buckets, missing: lines.filter((l) => l.missing).length };
 }
 
-export type PriceDiffLine = { itemId: string; name: string; unit: PriceUnit; before: number; after: number; delta: number; usageBefore: number; usageAfter: number };
+export type PriceDiffLine = { itemId: string; name: string; unit: AnyUnit; before: number; after: number; delta: number; usageBefore: number; usageAfter: number };
 
 /** 표준 설계 대비 바뀐 항목 (요청 반영 화면의 금액 장부). 사용량이 같은 줄은 뺀다 */
 export function pdPriceDiff(std: PriceResult, cur: PriceResult): { lines: PriceDiffLine[]; sumDelta: number; marginDelta: number; totalDelta: number } {

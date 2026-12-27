@@ -38,7 +38,7 @@ export function JoinPanel({ token, seats, afterDeclineHref, operator = false, de
 
   const lead = rejoinBy
     ? `이 요청에는 불참으로 처리했어요. 참여 결정 기한(${rejoinBy})까지는 남은 자리가 있으면 다시 참여할 수 있어요.`
-    : `지금은 요약만 보여요. 참여하면 시험물질명, 의뢰자 설명, 첨부가 열${prefill ? "리고, 시험 목록을 채워 두셨다면 회신 초안이 채워져요." : "려요."}`;
+    : `지금은 요약만 보여요. 참여하면 시험물질명, 의뢰자 설명, 첨부가 열${prefill ? "리고, 시험 표준을 채워 두셨다면 회신 초안이 채워져요." : "려요."}`;
 
   return (
     <section className="card join" aria-labelledby="join-title">

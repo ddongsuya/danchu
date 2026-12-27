@@ -8,7 +8,7 @@
  *   - applyReplyFields: 회신의 금액 아닌 칸(가능 여부·사유·기간·공통 조건)만 고친다.
  * 순수 함수만 둔다(테스트 대상). DB 읽기·쓰기는 lib/agent-actions.ts.
  */
-import { docTotals, replyExtra, testKind, testLines, type DocData, type DocHead, type DocTest, type TestCond } from "./quote-doc";
+import { docTotals, replyLines, testKind, testLines, type DocData, type DocHead, type DocTest, type TestCond } from "./quote-doc";
 import type { ReplyCommon, ReplyItem } from "./cro-data";
 import { REPORT_LANGS } from "./cro-data";
 
@@ -49,7 +49,7 @@ export function hasCatalogPrice(t: DocTest): boolean {
 export function docView(head: DocHead, data: DocData): DocView {
   const totals = docTotals(data);
   const tests = data.tests.map((t): DocLineView => {
-    const l = testLines(t);
+    const l = testLines(t, data.rules);
     const catalog = hasCatalogPrice(t);
     return {
       uid: t.uid,
@@ -75,6 +75,22 @@ export function docView(head: DocHead, data: DocData): DocView {
     terms: data.terms,
     manualNeeded: tests.filter((t) => t.source === "manual" && t.total === 0).map((t) => t.title),
   };
+}
+
+/** 견적서 초안 요약 (에이전트 앱 결과 카드). 금액은 단추가 계산한 값만 */
+export type DraftSummary = {
+  tests: number;
+  grand: number;
+  /** 금액을 넣어야 하는 줄 (시험 목록·단가표에 금액이 없다) */
+  manualNeeded: string[];
+  /** 이번에 넣은 "기본 포함" 규칙. 이미 있던 견적서를 열었으면 null (다시 넣지 않았다) */
+  applied: { test: string; label: string }[] | null;
+  /** 아직 넣지 않은 규칙 칩 (담당자가 고른다) */
+  chips: { test: string; label: string }[];
+};
+
+export function draftSummary(v: DocView, chips: { test: string; label: string }[], applied: { test: string; label: string }[] | null): DraftSummary {
+  return { tests: v.tests.length, grand: v.totals.grand, manualNeeded: v.manualNeeded, applied, chips: chips.slice(0, 10) };
 }
 
 /* ── 설계 고치기 ── */
@@ -196,7 +212,7 @@ export function applyDocEdits(data: DocData, edits: DocEdits): { data: DocData; 
   for (const e of edits.tests ?? []) {
     const t = next.tests.find((x) => x.uid === e.uid);
     if (!t) return "not_found";
-    const before = testLines(t).total;
+    const before = testLines(t, data.rules).total;
     const fields: string[] = [];
     if (e.cond) {
       for (const [k, v] of Object.entries(e.cond)) if (t.cond[k as keyof TestCond] !== v) { t.cond[k as keyof TestCond] = v as string; fields.push(`cond.${k}`); }
@@ -222,7 +238,7 @@ export function applyDocEdits(data: DocData, edits: DocEdits): { data: DocData; 
     if (e.weeks !== undefined && t.weeks !== e.weeks) { t.weeks = e.weeks; fields.push("weeks"); }
     if (e.why !== undefined && (t.why ?? "") !== e.why) { t.why = e.why; fields.push("why"); }
     if (e.asks !== undefined) { t.asks = e.asks; fields.push("asks"); }
-    if (fields.length) diffs.push({ uid: t.uid, title: t.title, before, after: testLines(t).total, fields });
+    if (fields.length) diffs.push({ uid: t.uid, title: t.title, before, after: testLines(t, data.rules).total, fields });
   }
   if (edits.terms) next.terms = { ...next.terms, ...edits.terms };
   return { data: next, diffs, before: docTotals(data).supply, after: docTotals(next).supply };
@@ -281,13 +297,10 @@ export function spreadDiscount(totals: number[], discount: number): number[] {
  */
 export function replyFromDoc(data: DocData, items: ReplyItem[]): { items: ReplyItem[]; filled: number[]; empty: number[] } {
   const linked = data.tests.filter((t) => typeof t.rfqSeq === "number");
-  const totals = spreadDiscount(linked.map((t) => testLines(t).total), docTotals(data).discount);
-  const bySeq = new Map<number, { amount: number; weeks: number | null; extra: Record<string, string | string[]> }>();
-  linked.forEach((t, i) => {
-    const prev = bySeq.get(t.rfqSeq!);
-    // 같은 회신 줄에 시험이 둘이면 더한다
-    bySeq.set(t.rfqSeq!, { amount: (prev?.amount ?? 0) + totals[i], weeks: Math.max(prev?.weeks ?? 0, t.weeks ?? 0) || null, extra: { ...(prev?.extra ?? {}), ...replyExtra(t) } });
-  });
+  // 합계 절사(0055)도 할인처럼 나눠 넣어 행 금액 합이 공급가액과 같게 한다 (올림이면 0)
+  const tt = docTotals(data);
+  const totals = spreadDiscount(linked.map((t) => testLines(t, data.rules).total), tt.sum - tt.supply);
+  const bySeq = new Map(replyLines(data, new Map(linked.map((t, i) => [t.uid, totals[i]]))).map((l) => [l.seq, l]));
   const filled: number[] = [];
   const empty: number[] = [];
   const next = items.map((it) => {
@@ -363,7 +376,7 @@ export function applyReplyFields(draft: { items: ReplyItem[]; common: ReplyCommo
 export function submitFromDoc(data: DocData, items: ReplyItem[], rowNames: Map<number, string>):
   | { ok: true; items: ReplyItem[]; overridden: number[] }
   | { ok: false; error: "amount_missing" | "mismatched"; seqs: number[] } {
-  const mismatched = data.tests.filter((t) => typeof t.rfqSeq === "number" && t.item && rowNames.has(t.rfqSeq) && rowNames.get(t.rfqSeq) !== t.item).map((t) => t.rfqSeq as number);
+  const mismatched = data.tests.filter((t) => typeof t.rfqSeq === "number" && !t.partOf && t.item && rowNames.has(t.rfqSeq) && rowNames.get(t.rfqSeq) !== t.item).map((t) => t.rfqSeq as number);
   const live = items.filter((it) => it.avail !== "불가");
   const bad = [...new Set(mismatched)].filter((s) => live.some((it) => it.seq === s));
   if (bad.length) return { ok: false, error: "mismatched", seqs: bad };
@@ -406,7 +419,7 @@ export function submitPreview(data: DocData, rowNames: Map<number, string>): Sub
   const seqs = [...rowNames.keys()];
   const r = replyFromDoc(data, seqs.map((seq) => ({ seq, avail: "가능", amount: "", weeks: "" })));
   const filled = new Set(r.filled);
-  const mismatched = [...new Set(data.tests.filter((t) => typeof t.rfqSeq === "number" && t.item && rowNames.has(t.rfqSeq) && rowNames.get(t.rfqSeq) !== t.item).map((t) => t.rfqSeq as number))];
+  const mismatched = [...new Set(data.tests.filter((t) => typeof t.rfqSeq === "number" && !t.partOf && t.item && rowNames.has(t.rfqSeq) && rowNames.get(t.rfqSeq) !== t.item).map((t) => t.rfqSeq as number))];
   const rows = r.items.map((it): SubmitPreviewRow => {
     const ex = filled.has(it.seq) && it.design?.extra && typeof it.design.extra === "object" ? (it.design.extra as Record<string, unknown>) : {};
     return {
@@ -414,7 +427,7 @@ export function submitPreview(data: DocData, rowNames: Map<number, string>): Sub
       amount: filled.has(it.seq) ? Number(it.amount) : null,
       weeks: filled.has(it.seq) && it.weeks ? Number(it.weeks) : null,
       extra: Object.fromEntries(Object.entries(ex).filter((e): e is [string, string] => typeof e[1] === "string")),
-      tests: data.tests.filter((t) => t.rfqSeq === it.seq).map((t) => ({ uid: t.uid, title: t.title || t.item, total: testLines(t).total, manual: !hasCatalogPrice(t) })),
+      tests: data.tests.filter((t) => t.rfqSeq === it.seq).map((t) => ({ uid: t.uid, title: t.title || t.item, total: testLines(t, data.rules).total, manual: !hasCatalogPrice(t) })),
     };
   });
   return {

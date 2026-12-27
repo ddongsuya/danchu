@@ -35,14 +35,28 @@ export type DetailReplyView = {
   draftAt?: string | null;
 };
 
+/** 2차 견적서에서 1차와 달라진 줄만 고른 입력. 의뢰자에게 남길 말은 쓰던 것을 둔다 */
+function draftFromDoc(view: DetailReplyView, lines: { seq: number; amount: number; weeks: number | null }[], had: DetailDraft | null): DetailDraft | null {
+  const moved = lines.flatMap((l) => {
+    const it = view.first.items.find((x) => x.seq === l.seq);
+    return it && l.amount > 0 && (l.amount !== it.amount || (l.weeks && l.weeks !== it.weeks)) ? [l] : [];
+  });
+  if (!moved.length) return had;
+  return {
+    revise: true, picked: moved.map((l) => l.seq),
+    amt: Object.fromEntries(moved.map((l) => [l.seq, String(l.amount)])), wk: Object.fromEntries(moved.flatMap((l) => (l.weeks ? [[l.seq, String(l.weeks)]] : []))),
+    assumed: had?.assumed ?? {}, reason: had?.reason ?? {}, totalWk: had?.totalWk ?? "", note: had?.note ?? "",
+  };
+}
+
 type Mode = "revise" | "keep" | "decline";
 const digits = (v: string) => Number(v.replace(/[^\d]/g, "")) || 0;
 const num = (n: number) => n.toLocaleString("ko-KR");
 /** 차이 표시: +6,000,000 / -6,000,000 */
 const delta = (n: number) => `${n >= 0 ? "+" : "-"}${num(Math.abs(n))}`;
 
-/** firstDocId: 1차 견적서(견적서 툴)가 있으면 복사해 2차 견적서를 쓰는 버튼을 단다 (기관 포털만, 2026-11-26 시안 v7) */
-export function DetailReply({ token, view, backHref, fileToken, operator = false, preview = false, firstDocId }: { token: string; view: DetailReplyView; backHref: string; fileToken?: string; operator?: boolean; preview?: boolean; firstDocId?: string }) {
+/** firstDocId: 1차 견적서(견적서 툴)가 있으면 그 수정 견적으로 2차 견적서를 쓰는 버튼을 단다 (기관 포털만, 2026-11-26 시안 v7) */
+export function DetailReply({ token, view, backHref, fileToken, operator = false, preview = false, firstDocId, doc }: { token: string; view: DetailReplyView; backHref: string; fileToken?: string; operator?: boolean; preview?: boolean; firstDocId?: string; /** 2차 견적서. force: 견적서 화면에서 "회신에 첨부"로 왔다 */ doc?: { no: string; lines: { seq: number; amount: number; weeks: number | null }[]; force: boolean } }) {
   const router = useRouter();
   const [docBusy, setDocBusy] = useState(false);
   const [docErr, setDocErr] = useState("");
@@ -54,7 +68,7 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
       const r = await fetch(`/api/cro/docs/${firstDocId}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "round2" }) });
       const j = (await r.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!r.ok || !j.id) throw new Error(j.error || "견적서를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.");
-      router.push(`/cro/docs/${j.id}`);
+      router.push(`/cro/docs/${j.id}/check`);
     } catch (e) {
       setDocErr(e instanceof Error ? e.message : "견적서를 만들지 못했어요.");
       setDocBusy(false);
@@ -64,7 +78,8 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
   const open = view.status === "sent" && !view.expired && !view.closed;
   const [done, setDone] = useState<Mode | null>(open ? null : view.status === "submitted" ? "revise" : view.status === "kept" ? "keep" : view.status === "declined" ? "decline" : null);
   // 자동 저장한 입력이 있으면 그 자리에서 이어 쓴다 (0053)
-  const dr = open ? view.draft ?? null : null;
+  const dr0 = open ? view.draft ?? null : null;
+  const dr = open && doc && (doc.force || !dr0) ? draftFromDoc(view, doc.lines, dr0) : dr0;
   const [revise, setRevise] = useState(dr?.revise ?? false);
   const [picked, setPicked] = useState<number[]>(dr?.picked ?? []);
   const [amt, setAmt] = useState<Record<number, string>>(dr?.amt ?? {});
@@ -80,7 +95,8 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
 
   // 입력이 멈추고 0.8초 뒤 저장한다. 첫 화면(불러온 값 그대로)은 저장하지 않는다
   const draftJson = JSON.stringify({ revise, picked, amt, wk, assumed, reason, totalWk, note } satisfies DetailDraft);
-  const lastSaved = useRef(draftJson);
+  // 견적서에서 채운 값은 아직 저장되지 않았다
+  const lastSaved = useRef(dr === dr0 ? draftJson : "");
   useEffect(() => {
     if (!live || preview || draftJson === lastSaved.current) return;
     const ctl = new AbortController();
@@ -316,9 +332,9 @@ export function DetailReply({ token, view, backHref, fileToken, operator = false
               <div className="lr-sec__head"><h2 id="dr-doc-title">견적서</h2></div>
               <ul className="dr-list">
                 <li className="dr-doc">
-                  <b>2차 견적서</b>
-                  <span>1차 견적서를 복사해 고침</span>
-                  <button type="button" className="b2 bsm" disabled={docBusy || preview} onClick={makeRound2}>{docBusy ? "만드는 중" : "만들기"}</button>
+                  <b>{doc ? doc.no : "2차 견적서"}</b>
+                  {!doc && <span>달라진 조건만 다시 계산</span>}
+                  <button type="button" className="b2 bsm" disabled={docBusy || preview} onClick={makeRound2}>{docBusy ? "여는 중" : doc ? "열기" : "만들기"}</button>
                 </li>
               </ul>
               {docErr && <p className="fld__err" role="alert">{docErr}</p>}

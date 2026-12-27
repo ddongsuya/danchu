@@ -74,7 +74,7 @@ export default async function CroOrgPage() {
         <nav className="card card--rows lq-set__links" aria-label="바로가기">
           {canUse(s.org, "tests", todaySeoul()) && (
             <Link href="/cro/catalog" className="kv">
-              <span>시험 목록 <small>자주 하는 조건, 소요 기간, 표준가</small></span>
+              <span>시험 표준 <small>자주 하는 조건, 소요 기간, 표준가</small></span>
               <CaretRight size={16} aria-hidden="true" />
             </Link>
           )}

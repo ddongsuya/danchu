@@ -7,6 +7,7 @@
 .tl__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 28px; }
 .tl__head p, .tp__lead, .tw__lead { color: var(--muted); font-size: 15px; line-height: 1.6; margin-top: 8px; max-width: 62ch; text-wrap: pretty; }
 .pt .tl__add { gap: 8px; flex: none; }
+.tl__more { display: flex; gap: 8px; margin-left: auto; flex: none; }
 
 .tl__tools { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 28px; }
 .tl__chips, .tp__cats { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -272,3 +273,32 @@
 .td__rates--wide .td__unit { font-size: 14px; color: var(--muted); }
 .td__rates--wide input.td__unit { color: var(--ink); }
 @media (max-width: 1000px) { .td__rates--wide { grid-template-columns: 1fr 1fr; } .td__rates--wide > .td__rh { display: none; } .td__rates--wide .td__rl, .td__rates--wide > input.inp:first-child { grid-column: 1 / -1; } .td__rates--wide .td__end { grid-column: 1 / -1; justify-content: flex-start; } }
+
+/* ── 시험 표준 엑셀 올린 결과 (2026-12-24) ── */
+.tl__more { flex-wrap: wrap; justify-content: flex-end; position: relative; }
+.tp__xls { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 4px; }
+.tp__xls .sx__err { text-align: left; }
+.sx__err { color: var(--red, #b42318); font-size: 13.5px; margin-top: 8px; flex-basis: 100%; text-align: right; }
+.sx__wrap { overflow-x: auto; }
+.sx__table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.sx__table th { padding: 8px 12px; font-size: 12.5px; font-weight: 400; color: var(--muted); text-align: left; white-space: nowrap; }
+.sx__table td { padding: 14px 12px; vertical-align: top; }
+.sx__table tbody tr:nth-child(odd) { background: var(--wh); }
+.sx__table td:first-child, .sx__table td:nth-child(2) { white-space: nowrap; }
+.sx__table td:nth-child(3) b { display: block; font-weight: 600; }
+.sx__table td:nth-child(3) span { font-size: 13px; color: var(--muted); }
+.sx__table tr[data-err="1"] td:first-child { box-shadow: inset 2px 0 0 var(--red, #b42318); color: var(--red, #b42318); font-weight: 600; }
+.sx__table tr[data-same="1"] { color: var(--muted); }
+.sx__table ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.sx__table li span { color: var(--muted); margin-right: 8px; }
+.sx__table li s { color: var(--muted); }
+.sx__table li b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.sx__bad { color: var(--red, #b42318); }
+.sx__foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 24px; }
+@media (max-width: 759px) {
+  .tl__head { flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+  .tl__more { justify-content: flex-start; margin-left: 0; width: 100%; }
+  .tl__more .b2 { height: 40px; padding: 0 14px; font-size: 14px; }
+  .sx__table th:nth-child(2), .sx__table td:nth-child(2) { display: none; }
+  .sx__foot .b1 { flex: 1; }
+}

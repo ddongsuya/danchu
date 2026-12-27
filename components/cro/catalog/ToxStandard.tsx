@@ -17,14 +17,18 @@ import type { PriceItem } from "@/lib/price-book";
 import { animalPriceFor } from "@/lib/tox-price";
 import { useToast } from "@/components/ui/Toast";
 import type { Cat, Values } from "@/lib/rfq-schema";
-import { CondPick, CondPrices, DesignFields, IncludesField, Int, MethodField, Money, OptionsField, RateRow, baseLabel, multi, postJson, priceOf } from "./TestList";
+import { CondPick, CondPrices, DesignFields, IncludesField, Int, MethodField, Money, NonGlpPrice, OptionsField, RateRow, baseLabel, multi, postJson, priceOf } from "./TestList";
 import { TIn } from "./ModelStandard";
+import { CompanionFields, LinkedStandards } from "./StandardLinks";
+import { isRepeatDose } from "@/lib/companions";
 import { useLeaveGuard } from "@/components/cro/leave-guard";
 
 type Props = {
   row: CatalogRow;
   /** 같은 시험의 줄들 (저장은 시험 단위로 보낸다) */
   siblings: CatalogRow[];
+  /** 우리 기관의 회복시험·TK 표준 (반복투여 본시험에서 연결해 보인다) */
+  linked?: CatalogRow[];
   rates?: Rate[];
   /** 단가표 (독성 동물 단가에도 쓰는 기관이면 빈 단가 칸에 단가표 금액을 보인다) */
   book: { applyTox: boolean; items: PriceItem[] } | null;
@@ -38,7 +42,7 @@ type Props = {
 const won = (n: number) => n.toLocaleString("ko-KR");
 const FROM_BOOK = new Set<Rate["kind"]>(["animal", "recovery"]);
 
-export function ToxStandard({ row: initial, siblings, rates, book, readOnly = false, local = false, tab: tab0 = "design" }: Props) {
+export function ToxStandard({ row: initial, siblings, linked = [], rates, book, readOnly = false, local = false, tab: tab0 = "design" }: Props) {
   const [d, setD] = useState<CatalogRow>({ ...initial, std_price: priceOf(initial) });
   const [rs, setRs] = useState<Rate[] | null>(rates?.length ? rates : null);
   const [dirty, setDirty] = useState(false);
@@ -130,7 +134,7 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
     <div className="ms tx">
       <header className="ms__head">
         <div>
-          <span className="ms__crumb"><Link href="/cro/catalog">시험 목록</Link> / {d.category}</span>
+          <span className="ms__crumb"><Link href="/cro/catalog">시험 표준</Link> / {d.category}</span>
           <div className="ms__title">
             <h1 className="tx__h1">{d.item}</h1>
             <span className="ms__chip">표준 설계</span>
@@ -147,6 +151,7 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
           <section aria-labelledby="tx-cond" className="tx__sec" hidden={tab !== "design"}>
             <div className="ms__sec"><h2 id="tx-cond">조건</h2></div>
             <div className="tx__body">
+              <CompanionFields row={d} onChange={set} disabled={readOnly} />
               <CondPick row={d} onChange={set} k={k} small />
               <div className="tf__grid">
                 <MethodField id={`${k}-method`} row={d} onChange={set} />
@@ -208,6 +213,10 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
             </div>
           </section>
 
+          {tab === "design" && isRepeatDose(d.category, d.item) && (
+            <LinkedStandards row={d} linked={linked} dirty={dirty} readOnly={readOnly} onSplit={(host) => { setD({ ...host, std_price: priceOf(host) }); toast("표준을 나눴어요"); }} />
+          )}
+
           <section aria-labelledby="tx-evals" className="tx__sec" hidden={tab !== "design"}>
             <div className="ms__sec"><h2 id="tx-evals">평가항목</h2><span className="ms__mut">켠 항목이 표준가에 들어 있어요</span></div>
             <div className="tx__body"><IncludesField row={d} onChange={set} label="" /></div>
@@ -234,7 +243,7 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
                 <p className="ms__mut">차감을 비우면 추가와 같은 금액을 빼고, 0을 적으면 빼지 않아요.</p>
                 {bookUsed && (
                   <p className="tx__book">
-                    비워 둔 동물 단가는 <Link href="/cro/prices">단가표</Link> 금액으로 계산해요. {fromBook.map((x) => `${x.sp} ${won(x.price)}원`).join(", ")}
+                    비워 둔 동물 단가는 <Link href="/cro/prices?k=pd">단가표</Link> 금액으로 계산해요. {fromBook.map((x) => `${x.sp} ${won(x.price)}원`).join(", ")}
                   </p>
                 )}
               </div>
@@ -253,7 +262,7 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
               <div><dt>효력시험 견적</dt><dd>켬</dd></div>
               <div><dt>독성 동물 수·평가항목</dt><dd>{book?.applyTox ? "켬" : "꺼짐"}</dd></div>
             </dl>
-            <p className="ms__mut">기관이 켜는 설정이고 기본은 꺼짐이에요. <Link href="/cro/prices">단가표</Link></p>
+            <p className="ms__mut">기관이 켜는 설정이고 기본은 꺼짐이에요. <Link href="/cro/prices?k=pd">단가표</Link></p>
           </section>
 
           {extras.length > 0 && (
@@ -274,6 +283,7 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
         <aside className="ms__led tx__led" aria-labelledby="tx-led">
           <div className="ms__lh"><span id="tx-led">표준가</span><span className="ms__mut">부가세 별도</span></div>
           <Money id={`${k}-price`} label={multi(d) ? `${baseLabel(d)} 기준` : perSample ? "검체당 단가" : "이 설계 금액"} value={d.std_price ?? null} onChange={(v) => set({ std_price: v })} help={multi(d) ? "다른 조건 금액은 조건 아래에 적어요" : "이 설계 그대로일 때 금액"} />
+          <NonGlpPrice row={d} onChange={set} k={k} />
           <Int id={`${k}-wk`} label="소요 기간" value={d.weeks} onChange={(v) => set({ weeks: v })} unit="주" max={200} />
           <dl className="tx__sum">
             <div><dt>군</dt><dd className="ms__num">{hasGroups ? `${groups.length}군` : "-"}</dd></div>

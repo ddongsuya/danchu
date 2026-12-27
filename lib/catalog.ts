@@ -57,6 +57,8 @@ export type CatalogRow = {
   after_keys?: string[];
   /** 0036: 표준가 (표준 설계 금액). 시험 목록에서 바꾸고, 저장할 때 price_min 에도 같은 값이 들어간다 */
   std_price?: number | null;
+  /** 0055: 비GLP 표준가. 견적서 계산 규칙이 "별도 가격"일 때 비GLP 전환 금액을 정한다 (비우면 계산하지 않는다) */
+  std_price_nonglp?: number | null;
   /** 2026-11-07: 갈래별 표준 설계 (효력·약동학·개별 분석). DB 에서는 extra.kd */
   kd?: KindDesign;
 };
@@ -75,6 +77,8 @@ export function catalogItems(): CatalogItem[] {
     const names = (f?.options ?? []).filter((o) => o !== "기타");
     if (names.length === 0) names.push(cat);
     for (const item of names) out.push({ key: itemKey(cat, item), category: cat, item });
+    // 요청서에는 "회복시험 2주" 조건으로 들어오고 시험 이름으로는 고르지 않는다. 기관 표준은 따로 등록한다 (lib/companions)
+    if (cat === "일반독성") out.push({ key: itemKey(cat, "회복시험"), category: cat, item: "회복시험" });
   }
   return out;
 }

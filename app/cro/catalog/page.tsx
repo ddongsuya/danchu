@@ -21,7 +21,7 @@ export default async function CroCatalogPage() {
     loaded = dbReady() ? await Promise.all([loadCatalog(org.id), loadRates(org.id)]) : [[], new Map()];
   } catch {
     // 목록 자리에만 오류와 다시 불러오기 (시안 c-catalog err)
-    return <><div className="ph"><div><h1>시험 목록</h1></div></div><ErrorState title="시험 목록을 불러오지 못했어요" /></>;
+    return <><div className="ph"><div><h1>시험 표준</h1></div></div><ErrorState title="시험 표준을 불러오지 못했어요" /></>;
   }
   const [rows, rates] = loaded;
   return (

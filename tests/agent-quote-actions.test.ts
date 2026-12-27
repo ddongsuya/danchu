@@ -13,6 +13,8 @@ const fx = vi.hoisted(() => ({
   saveChanged: false,
   draftStatus: "draft" as "draft" | "submitted",
   puts: [] as Record<string, unknown>[],
+  reqTests: [] as unknown[] | "not_joined" | null,
+  created: null as null | { id: string; created: boolean; applied?: { test: string; label: string }[] },
 }));
 
 vi.mock("@/lib/supabase", () => ({ getSupabaseAdmin: () => null }));
@@ -27,6 +29,9 @@ vi.mock("@/lib/agent-act", async (orig) => ({
 vi.mock("@/lib/quote-doc-db", async (orig) => ({
   ...(await orig<object>()),
   docForInvite: async () => (fx.doc ? { id: "d1", docNo: "Q-1" } : null),
+  requestTestsFor: async () => fx.reqTests,
+  requestInputFor: async () => ({ inviteId: "inv1", rfqNo: "DC-2026-0003", substance: "", rows: [], payload: {} }),
+  createDocFromRequest: async () => fx.created,
   loadDoc: async () => (fx.doc ? structuredClone(fx.doc) : null),
   saveDoc: async (_o: string, _id: string, raw: Record<string, unknown>, opts: Record<string, unknown>) => (fx.saved.push({ raw, opts }), fx.saveChanged ? { ok: false, changed: true } : { ok: true, updatedAt: "v2" }),
 }));
@@ -71,6 +76,49 @@ describe("견적서 도구 목록", () => {
   it("견적서 도구는 견적서 툴 요금제 기능, 회신 칸 고치기는 요금제와 상관없다", () => {
     for (const n of ["quote_doc_get", "quote_doc_edit", "quote_doc_set_amount", "quote_doc_preview", "quote_submit_preview", "quote_from_doc"]) expect(findAction("cro", n)?.feature, n).toBe("quote_tool");
     expect(findAction("cro", "quote_reply_fields")?.feature).toBeUndefined();
+  });
+});
+
+describe("견적서 초안 만들기 (quote_doc)", () => {
+  it("새로 만들면 넣은 기본 포함 규칙과 단추 계산 요약을 돌려준다", async () => {
+    fx.created = { id: "d1", created: true, applied: [{ test: "반복투여 4주", label: "TK 병행 추가" }] };
+    const r = await runAgentAction(cro, REQ, "quote_doc", NO, {});
+    expect(r.status).toBe(200);
+    const d = (r.body as { draft: Record<string, unknown> }).draft;
+    expect(d).toMatchObject({ tests: 2, applied: [{ test: "반복투여 4주", label: "TK 병행 추가" }], manualNeeded: ["특수 분석"], chips: [] });
+    expect(typeof d.grand).toBe("number");
+  });
+  it("이미 있던 견적서를 열면 규칙을 다시 넣지 않았다고 표시한다 (applied=null)", async () => {
+    fx.created = { id: "d1", created: false };
+    const r = await runAgentAction(cro, REQ, "quote_doc", NO, {});
+    expect(r).toMatchObject({ status: 200, body: { created: false, draft: { applied: null } } });
+  });
+});
+
+describe("우리 기관 지난 견적 보기 (quote_memory)", () => {
+  it("비서가 바로 부르는 읽기 도구, 견적서 툴 기능", () => {
+    expect(catalogFor(cro).find((a) => a.name === "quote_memory")).toMatchObject({ scope: "rfq", level: "read", tool: true });
+    expect(findAction("cro", "quote_memory")?.feature).toBe("quote_tool");
+  });
+  it("견적서가 없으면 요청서의 시험으로 찾는다 (from=request)", async () => {
+    fx.doc = null;
+    fx.reqTests = [];
+    expect(await runAgentAction(cro, REQ, "quote_memory", NO, {})).toMatchObject({ status: 200, body: { on: false, from: "request" } });
+  });
+  it("견적서가 없고 참여 전이면 not_joined", async () => {
+    fx.doc = null;
+    fx.reqTests = "not_joined";
+    expect(await runAgentAction(cro, REQ, "quote_memory", NO, {})).toMatchObject({ status: 409, body: { error: "not_joined" } });
+  });
+  it("견적서도 요청도 없으면 404", async () => {
+    fx.doc = null;
+    fx.reqTests = null;
+    expect((await runAgentAction(cro, REQ, "quote_memory", NO, {})).status).toBe(404);
+  });
+  it("기관 기억을 쓸 수 없으면 on=false 만 돌려준다 (기록을 읽지 않는다)", async () => {
+    const r = await runAgentAction(cro, REQ, "quote_memory", NO, {});
+    expect(r).toMatchObject({ status: 200, body: { on: false, from: "doc" } });
+    expect(Object.keys(r.body).sort()).toEqual(["from", "on"]);
   });
 });
 

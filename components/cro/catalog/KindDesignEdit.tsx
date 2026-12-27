@@ -3,16 +3,16 @@
 import { useState } from "react";
 import { Plus, X } from "@phosphor-icons/react";
 import type { CatalogRow } from "@/lib/catalog";
-import { kdFromCatalog } from "@/lib/quote-doc";
+import { kdFromCatalog, kindOfRow } from "@/lib/quote-doc";
 import { modelsOf } from "@/lib/efficacy";
 import {
-  COST_KEYS, COST_LABEL, PD_ROLE, PK_MATRIX, PK_PARAMS, PK_TIMES, PK_TYPES, kindOfCategory, kindStdPrice, newPdGroup, newPkGroup, pdLanes, pkSamples,
+  COST_KEYS, COST_LABEL, PD_ROLE, PK_COLLECT, PK_MATRIX, PK_PARAMS, PK_TIMES, PK_TYPES, kindStdPrice, newPdGroup, newPkGroup, pdLanes, pkAnimals, pkSamples, pkSampleText,
   type KindDesign, type Lane, type OtherDesign, type PdDesign, type PdRole, type PkDesign,
 } from "@/lib/kind-design";
 
 /**
  * 시험 목록에서 효력·약동학·개별 분석의 기관 표준 설계 (2026-11-07).
- * 견적서의 "기관 표준"이 이 값이다. 견적서는 여기서 달라진 칸만 노랗게 표시하고 금액을 맞춘다.
+ * 견적서의 "기관 표준"이 이 값이다. 견적서는 여기서 달라진 칸만 표시하고 금액을 맞춘다.
  * - Structure: 질환 모델·군·일정·지표 / 시험 종류·군·채혈·검체 / 시료
  * - Money: 비용 다섯 칸 기준가와 군당·마리당 금액 / 동물 실험·검체당·개발·보고서 / 검체당·접수·보고서
  * 저장하면 lib/catalog-db toDb 가 std_price 를 이 금액에 맞춘다.
@@ -25,13 +25,13 @@ const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x
 
 /** 이 줄의 갈래 설계. 아직 없으면 기존 칸(군 수·마릿수·시험법)으로 틀을 만든다 */
 export function kdOf(r: CatalogRow): KindDesign {
-  const k = kindOfCategory(r.category);
+  const k = kindOfRow(r);
   return r.kd && (r.kd.pd || r.kd.pk || r.kd.other) ? r.kd : kdFromCatalog(k, r) ?? {};
 }
 
 /** 목록 한 줄의 설계 요약 */
 export function kindLine(r: CatalogRow): string {
-  const k = kindOfCategory(r.category);
+  const k = kindOfRow(r);
   const kd = r.kd;
   if (k === "pd" && kd?.pd) {
     const g = kd.pd.groups;
@@ -47,7 +47,7 @@ export function kindLine(r: CatalogRow): string {
 
 /** 목록 금액 칸 */
 export function kindPriceLabel(r: CatalogRow): string | null {
-  const k = kindOfCategory(r.category);
+  const k = kindOfRow(r);
   if (k === "pd" && r.kd?.pd) { const v = kindStdPrice("pd", r.kd); return v == null ? null : `${n(v)}원`; }
   if (k === "pk" && r.kd?.pk?.perSample != null) return `검체당 ${n(r.kd.pk.perSample)}원`;
   if (k === "other" && r.kd?.other?.perSample != null) return `검체당 ${n(r.kd.other.perSample)}원`;
@@ -95,7 +95,7 @@ function Chips({ label, all, on, onChange, own }: { label: string; all: string[]
 /* ── 설계 (구조) ─────────────────────────────────────── */
 
 export function KindStructure({ row, onChange, k }: { row: CatalogRow; onChange: Set; k: string }) {
-  const kind = kindOfCategory(row.category);
+  const kind = kindOfRow(row);
   const kd = kdOf(row);
   const setKd = (p: KindDesign) => onChange({ kd: { ...kd, ...p } });
   if (kind === "pd" && kd.pd) return <PdStructure pd={kd.pd} models={modelsOf(row.item)} set={(pd) => setKd({ pd })} k={k} onMethod={(m) => onChange({ method: m || null, kd: { ...kd, pd: { ...kd.pd!, model: m } } })} />;
@@ -174,13 +174,30 @@ function PdStructure({ pd, models, set, k, onMethod }: { pd: PdDesign; models: s
   );
 }
 
+/** 채혈 방식과 그 방식에만 있는 수량 (시험 표준, 견적서 질문, 직접 만들기가 함께 쓴다) */
+export function PkCollectFields({ pk, set, k, disabled = false }: { pk: PkDesign; set: (p: PkDesign) => void; k: string; disabled?: boolean }) {
+  const cur = pk.collect ?? "serial", ex = pk.matrix.some((m) => m === "뇨" || m === "분변");
+  return (
+    <div className="fld">
+      <span className="fld__lab">채혈 방식</span>
+      <div className="seg" role="group" aria-label="채혈 방식">{PK_COLLECT.map(([v, l]) => <button key={v} type="button" aria-pressed={cur === v} disabled={disabled} onClick={() => set({ ...pk, collect: v })}>{l}</button>)}</div>
+      {(cur === "sparse" || ex) && (
+        <div className="tk__extra">
+          {cur === "sparse" && <label htmlFor={`${k}-pp`}>시점마다 채혈하는 동물 (군당)<span className="numin"><input id={`${k}-pp`} type="text" inputMode="numeric" disabled={disabled} value={pk.perPoint || ""} onChange={(e) => set({ ...pk, perPoint: Number(digits(e.target.value, 3)) || undefined })} /><span>마리</span></span></label>}
+          {ex && <label htmlFor={`${k}-ex`}>뇨·분변 수집 구간<span className="numin"><input id={`${k}-ex`} type="text" inputMode="numeric" disabled={disabled} value={pk.excreta || ""} onChange={(e) => set({ ...pk, excreta: Number(digits(e.target.value, 2)) || undefined })} /><span>구간</span></span></label>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PkStructure({ pk, set }: { pk: PkDesign; set: (p: PkDesign) => void }) {
   const N = pkSamples(pk);
   return (
     <>
       <Chips label="시험 종류" all={PK_TYPES} on={pk.types} onChange={(types) => set({ ...pk, types })} />
       <div className="fld">
-        <span className="fld__lab">표준 군 <em className="tk__n">{pk.groups.length ? `${pk.groups.length}군 · ${pk.groups.reduce((a, g) => a + g.n, 0)}마리` : "비우면 요청마다 정해요"}</em></span>
+        <span className="fld__lab">표준 군 <em className="tk__n">{pk.groups.length ? `${pk.groups.length}군 · ${pkAnimals(pk)}마리` : "비우면 요청마다 정해요"}</em></span>
         {pk.groups.length > 0 && (
           <div className="tk__rows">
             <div className="tk__k tk__hd" aria-hidden="true"><span>군</span><span>경로</span><span>용량</span><span className="r">마리</span><span /></div>
@@ -197,10 +214,11 @@ function PkStructure({ pk, set }: { pk: PkDesign; set: (p: PkDesign) => void }) 
         )}
         <div className="chips"><button type="button" className="chip chip--md" onClick={() => set({ ...pk, groups: [...pk.groups, newPkGroup(pk.groups[0]?.n ?? 0)] })}><Plus size={14} aria-hidden="true" /> 군 추가</button></div>
       </div>
+      <PkCollectFields pk={pk} set={set} k="std" />
       <Chips label="채혈 시점" all={PK_TIMES} on={pk.times} onChange={(times) => set({ ...pk, times })} own="예: 72시간" />
       <Chips label="검체" all={PK_MATRIX} on={pk.matrix} onChange={(matrix) => set({ ...pk, matrix })} />
       <Chips label="받을 파라미터" all={PK_PARAMS} on={pk.params} onChange={(params) => set({ ...pk, params })} />
-      {N > 0 && <p className="tk__calc tnum">기관 표준 검체 수: {pk.groups.reduce((a, g) => a + g.n, 0)}마리 × {pk.times.length}시점{pk.matrix.length > 1 ? ` × ${pk.matrix.length}종` : ""} = <b>{N}검체</b></p>}
+      {N > 0 && <p className="tk__calc tnum">기관 표준 검체 수: <b>{pkSampleText(pk)}</b></p>}
     </>
   );
 }
@@ -223,7 +241,7 @@ function OtherStructure({ o, set, k }: { o: OtherDesign; set: (p: OtherDesign) =
 /* ── 금액 ───────────────────────────────────────────── */
 
 export function KindMoney({ row, onChange, k }: { row: CatalogRow; onChange: Set; k: string }) {
-  const kind = kindOfCategory(row.category);
+  const kind = kindOfRow(row);
   const kd = kdOf(row);
   const setKd = (p: KindDesign) => onChange({ kd: { ...kd, ...p } });
   if (kind === "pd" && kd.pd) {
