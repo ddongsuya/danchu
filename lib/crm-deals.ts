@@ -75,12 +75,17 @@ export type DanchuSrc = {
   award: { id: string; awardedAt: string; quoteAmount: number | null; contractReportedAt: string | null; contractStatus: string; contractAmount: number | null; substanceAt: string | null } | null;
   /** 2차 상세 견적 요청을 받았으면 (rfq_details + rfq_detail_targets 의 우리 줄). 받지 않았으면 null */
   detail: DetailSrc | null;
+  /** 이 초대에서 주고받은 질의 (본문은 담지 않는다. 다른 기관 질의는 넣지 않는다) */
+  qna: QnaSrc[];
   /** 선정된 요청만. 회사·담당자 */
   client: { key: string; company: string; contactName: string; email: string; phone: string; orgType: string } | null;
 };
 
 /** 2차 상세 견적에서 우리 기관이 받은 요청과 우리 회신 (다른 기관 것은 담지 않는다) */
 export type DetailSrc = { sentAt: string; replyBy: string; status: string; respondedAt: string | null; total: number | null };
+
+/** 질의 한 건: sponsor = 의뢰자가 우리에게, cro = 우리가 의뢰자에게 */
+export type QnaSrc = { at: string; direction: string; answeredAt: string | null };
 
 type Inv = {
   id: string; rfq_no: string; sent_at: string; joined_at?: string | null; status: string; withdrawn_at?: string | null; revoked_at?: string | null; reply_by: string | null;
@@ -93,7 +98,7 @@ type Aw = {
 };
 
 /** 초대 + 선정을 안건 규칙이 보는 모양으로 */
-export function danchuSrcOf(i: Inv, award: Aw | null, detail: DetailSrc | null = null): DanchuSrc {
+export function danchuSrcOf(i: Inv, award: Aw | null, detail: DetailSrc | null = null, qna: QnaSrc[] = []): DanchuSrc {
   const ours = i.quote?.id ?? null;
   const sel = i.rfq?.selected_quote_id ?? null;
   const awarded = !!award;
@@ -114,6 +119,7 @@ export function danchuSrcOf(i: Inv, award: Aw | null, detail: DetailSrc | null =
     quote: i.quote ? { status: i.quote.status, total: i.quote.total_amount, firstSubmittedAt: i.quote.first_submitted_at ?? (i.quote.status === "submitted" ? i.quote.submitted_at : null), submittedAt: i.quote.submitted_at, validUntil: i.quote.valid_until, revision: i.quote.revision ?? 1 } : null,
     award: award ? { id: award.id, awardedAt: award.awarded_at, quoteAmount: award.quoteAmount, contractReportedAt: award.contract_reported_at, contractStatus: award.contract_status, contractAmount: award.contract_amount, substanceAt: award.substance_updated_at ?? null } : null,
     detail,
+    qna,
     client: awarded && identityVisible({ awarded }) && key
       ? { key, company: (award.rfq?.company ?? i.rfq?.company ?? "").trim(), contactName: (award.rfq?.contact_name ?? "").trim(), email: award.rfq?.email ?? "", phone: award.rfq?.phone ?? "", orgType: award.rfq?.org_type ?? "" }
       : null,
@@ -271,6 +277,11 @@ export function danchuEvents(s: DanchuSrc, opts: { contacts?: number } = {}): Da
     else if (d.respondedAt && d.status === "kept") out.push({ at: d.respondedAt, title: "2차 회신 · 1차 그대로", sub: "단추" });
     else if (d.respondedAt && d.status === "declined") out.push({ at: d.respondedAt, title: "2차 견적 내지 않음", sub: "단추" });
   }
+  for (const q of s.qna) {
+    const ours = q.direction === "cro";
+    out.push({ at: q.at, title: ours ? "의뢰자에게 질의 보냄" : "의뢰자 질의 받음", sub: "단추 질의응답" });
+    if (q.answeredAt) out.push({ at: q.answeredAt, title: ours ? "의뢰자 답변 받음" : "의뢰자 질의에 답변", sub: "단추 질의응답" });
+  }
   if (s.award) {
     const n = opts.contacts ?? 1;
     out.push({ at: s.award.awardedAt, title: "단추 비교에서 선정됨", sub: `고객사와 담당자 ${n}명이 들어왔어요`, amount: s.award.quoteAmount });
@@ -289,6 +300,8 @@ export function danchuNext(s: DanchuSrc, now = Date.now()): { label: string; due
   if (["withdrawn", "declined", "ended"].includes(s.stage) || ["selected", "contracting", "closed", "cancelled"].includes(s.rfqStatus)) return null;
   // 2차 상세 견적 요청을 받고 아직 회신하지 않았으면 (기한이 지나면 쓸 수 없다)
   if (s.detail?.status === "sent" && !detailExpired(s.detail.replyBy, now)) return { label: "2차 견적 쓰기", due: s.detail.replyBy, href: `/cro/r/${s.inviteId}/detail` };
+  // 의뢰자 질의에 아직 답하지 않았으면 (선정 전까지 답할 수 있다, lib/qna.ts qnaWindow). 기한이 있는 2차 견적이 먼저다
+  if (s.joinedAt && s.qna.some((q) => q.direction === "sponsor" && !q.answeredAt)) return { label: "의뢰자 질의 답하기", due: null, href: `/cro/r/${s.inviteId}/qna` };
   if (s.stage === "submitted") return null;
   if (!s.joinedAt) return { label: "참여할지 정하기", due: s.joinBy ?? s.replyBy, href: `/cro/r/${s.inviteId}` };
   return { label: s.stage === "draft" ? "견적 이어 쓰기" : "견적 쓰기", due: s.replyBy, href: `/cro/r/${s.inviteId}/reply` };

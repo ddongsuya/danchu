@@ -57,6 +57,31 @@ describe("2차 상세 견적 요청 → 안건 기록과 다음 할 일", () => 
   });
 });
 
+describe("질의응답 → 안건 기록과 다음 할 일", () => {
+  const sub = inv({ status: "submitted", quote: quote(), rfq: { ...inv().rfq, status: "compared", compared_at: iso("2026-11-06T09:00:00") } });
+  const asked = { at: iso("2026-11-07T10:00:00"), direction: "sponsor", answeredAt: null };
+  it("의뢰자 질의에 답하지 않았으면 다음 할 일이 의뢰자 질의 답하기", () => {
+    expect(danchuNext(danchuSrcOf(sub as never, null, null, [asked]), NOW)).toEqual({ label: "의뢰자 질의 답하기", due: null, href: `/cro/r/${U(1)}/qna` });
+  });
+  it("답했거나 우리가 물은 질의면 다음 할 일이 아니다", () => {
+    expect(danchuNext(danchuSrcOf(sub as never, null, null, [{ ...asked, answeredAt: iso("2026-11-07T15:00:00") }]), NOW)).toBeNull();
+    expect(danchuNext(danchuSrcOf(sub as never, null, null, [{ ...asked, direction: "cro" }]), NOW)).toBeNull();
+  });
+  it("2차 견적 요청이 함께 있으면 기한이 있는 2차 견적 쓰기가 먼저다", () => {
+    const detail = { sentAt: iso("2026-11-07T09:00:00"), replyBy: "2099-01-05", status: "sent", respondedAt: null, total: null };
+    expect(danchuNext(danchuSrcOf(sub as never, null, detail, [asked]), NOW)?.label).toBe("2차 견적 쓰기");
+  });
+  it("선정이 끝난 요청에서는 답할 수 없으니 다음 할 일이 아니다", () => {
+    const done = inv({ status: "submitted", quote: quote(), rfq: { ...inv().rfq, status: "selected", selected_quote_id: U(77) } });
+    expect(danchuNext(danchuSrcOf(done as never, null, null, [asked]), NOW)).toBeNull();
+  });
+  it("안건 기록에 받은 질의와 답변, 보낸 질의와 받은 답변이 남는다", () => {
+    const s = danchuSrcOf(sub as never, null, null, [{ ...asked, answeredAt: iso("2026-11-07T15:00:00") }, { at: iso("2026-11-03T10:00:00"), direction: "cro", answeredAt: iso("2026-11-04T10:00:00") }]);
+    const titles = buildTimeline({ activities: [], history: [], quotes: [], tasks: [], contacts: [], members: [], danchu: [{ dealId: U(100), src: s, contacts: 0 }] }).map((e) => e.title);
+    for (const t of ["의뢰자 질의 받음", "의뢰자 질의에 답변", "의뢰자에게 질의 보냄", "의뢰자 답변 받음"]) expect(titles).toContain(t);
+  });
+});
+
 describe("단추 요청 → 안건", () => {
   it("참여 전이면 안건이 아니다 (오늘 화면의 참여 결정)", () => {
     expect(danchuTarget(src(inv({ joined_at: null })), NOW)).toBeNull();

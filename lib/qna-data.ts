@@ -4,6 +4,7 @@ import { quoteRowsFromPayload } from "./quote-items";
 import { croItems, partyLabels, qnaClosedNote, qnaWindow, sponsorItems, type QnaItem, type QnaRow, type QnaTarget } from "./qna";
 import type { RfqRow } from "./data";
 import type { Values } from "./rfq-schema";
+import type { QnaSrc } from "./crm-deals";
 
 /** 요청서 시험 행 이름 (seq → 이름) */
 export function testNames(payload: Values): Map<number, string> {
@@ -112,6 +113,16 @@ export async function loadCroQna(inviteId: string, rfqId: string): Promise<CroQn
     closed: qnaClosedNote(rfq, sel.at),
     failed,
   };
+}
+
+/** 기관이 주고받은 질의를 초대별로 (CRM 안건 기록·다음 할 일, lib/crm-deals.ts QnaSrc). 본문은 읽지 않는다 */
+export async function qnaSrcByInvite(orgId: string): Promise<Map<string, QnaSrc[]>> {
+  const out = new Map<string, QnaSrc[]>();
+  const sb = getSupabaseAdmin();
+  if (!sb) return out;
+  const { data } = await sb.from("rfq_questions").select("invite_id, direction, created_at, answered_at").eq("cro_org_id", orgId).order("created_at");
+  for (const r of data ?? []) out.set(r.invite_id, [...(out.get(r.invite_id) ?? []), { at: r.created_at, direction: r.direction, answeredAt: r.answered_at }]);
+  return out;
 }
 
 /** 요청 화면 바로가기에 붙일 숫자: 의뢰자는 답할 기관 질의, 기관은 답할 의뢰자 질의 + 내 질의 수 */

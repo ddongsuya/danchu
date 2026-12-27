@@ -6,8 +6,9 @@
 import { getSupabaseAdmin } from "./supabase";
 import { listAwardsForOrg, listInvitesForOrg, type InviteWithQuote } from "./data";
 import { OTHER_CATS } from "./study-kinds";
-import { danchuPatch, danchuSrcOf, danchuTarget, type DanchuSrc, type DetailSrc } from "./crm-deals";
+import { danchuPatch, danchuSrcOf, danchuTarget, type DanchuSrc, type DetailSrc, type QnaSrc } from "./crm-deals";
 import { detailSrcByInvite } from "./detail-data";
+import { qnaSrcByInvite } from "./qna-data";
 import {
   findCompanyByName, normName,
   type CrmActivity, type CrmCompany, type CrmContact, type CrmDeal, type CrmEvent, type CrmQuote, type CrmTask, type CrmTaskAction, type DealHistory, type Member,
@@ -103,7 +104,7 @@ export const companyDomain = (email: string) => {
  * - 그 요청에 쓴 견적서(invite_id 같음)를 안건에 묶는다
  * 돌려주는 값: 바뀐 행이 있으면 true (화면이 다시 읽는다)
  */
-export async function syncDanchu(orgId: string, invites: InviteWithQuote[], awards: Award[], data: CrmData, by: string | null, now = Date.now(), details: Map<string, DetailSrc> = new Map()): Promise<boolean> {
+export async function syncDanchu(orgId: string, invites: InviteWithQuote[], awards: Award[], data: CrmData, by: string | null, now = Date.now(), details: Map<string, DetailSrc> = new Map(), qna: Map<string, QnaSrc[]> = new Map()): Promise<boolean> {
   const sb = getSupabaseAdmin();
   if (!sb || !data.ready) return false;
   let changed = false;
@@ -115,7 +116,7 @@ export async function syncDanchu(orgId: string, invites: InviteWithQuote[], awar
   for (const i of [...invites].sort((x, y) => x.sent_at.localeCompare(y.sent_at))) {
     if (i.revoked_at && !i.joined_at) continue;
     const award = awardBy.get(i.id) ?? null;
-    const src = danchuSrcOf(i as never, award as never, details.get(i.id) ?? null);
+    const src = danchuSrcOf(i as never, award as never, details.get(i.id) ?? null, qna.get(i.id) ?? []);
     const t = danchuTarget(src, now);
     if (!t) continue;
     let deal = dealBy.get(i.id) ?? null;
@@ -193,11 +194,11 @@ export type CrmBundle = { data: CrmData; invites: InviteWithQuote[]; awards: Awa
 
 /** CRM 화면을 열 때: 읽고, 단추 요청을 안건으로 맞추고, 바뀌었으면 다시 읽는다 */
 export async function loadCrmSynced(orgId: string, opts: { userId: string; demo?: boolean }): Promise<CrmBundle> {
-  const [data, invites, awards, details] = await Promise.all([loadCrm(orgId), listInvitesForOrg(orgId), listAwardsForOrg(orgId), detailSrcByInvite(orgId)]);
+  const [data, invites, awards, details, qna] = await Promise.all([loadCrm(orgId), listInvitesForOrg(orgId), listAwardsForOrg(orgId), detailSrcByInvite(orgId), qnaSrcByInvite(orgId)]);
   const awardBy = new Map(awards.filter((a) => a.invite_id).map((a) => [a.invite_id as string, a]));
-  const danchu = new Map(invites.map((i) => [i.id, danchuSrcOf(i as never, (awardBy.get(i.id) ?? null) as never, details.get(i.id) ?? null)]));
+  const danchu = new Map(invites.map((i) => [i.id, danchuSrcOf(i as never, (awardBy.get(i.id) ?? null) as never, details.get(i.id) ?? null, qna.get(i.id) ?? [])]));
   if (opts.demo || !data.ready) return { data, invites, awards, danchu };
-  const changed = await syncDanchu(orgId, invites, awards, data, opts.userId, Date.now(), details).catch((e) => { console.error("crm sync", e); return false; });
+  const changed = await syncDanchu(orgId, invites, awards, data, opts.userId, Date.now(), details, qna).catch((e) => { console.error("crm sync", e); return false; });
   return { data: changed ? await loadCrm(orgId) : data, invites, awards, danchu };
 }
 
