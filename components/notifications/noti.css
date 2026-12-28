@@ -5,7 +5,7 @@
 .nt-sp { flex: 1; }
 .nt-seg, .nt-kinds { display: inline-flex; padding: 4px; gap: 2px; background: var(--track); border-radius: var(--r-md); }
 .pt .nt-seg a, .pt .nt-kinds a { padding: 4px 12px; border-radius: calc(var(--r-md) - 2px); font-size: 14px; color: var(--muted); text-decoration: none; }
-.pt .nt-seg a[aria-current="page"], .pt .nt-kinds a[aria-current="page"] { background: var(--white); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(27, 27, 25, 0.12); }
+.pt .nt-seg a[aria-current="page"], .pt .nt-kinds a[aria-current="page"] { background: var(--white); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(27,27,27, 0.12); }
 .nt-kinds { flex-wrap: wrap; align-self: flex-start; }
 .nt-list { list-style: none; margin: 0; padding: 0; }
 .nt-list > li + li { border-top: 1px solid var(--card-line); }

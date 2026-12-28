@@ -2,7 +2,7 @@
    모서리 규칙: 사이트 공통은 2px. 사전예약 흐름(갈래·카드·입력·선택지·버튼)만 승인 시안대로 10~16px 로 둔다.
    휴대폰(860px 이하)은 한 화면에 제목·안내·갈래·"사전예약하기"만 두고, 설문은 화면 전체로 연다 (긴 스크롤 금지). */
 
-.a:has(.ea2){--paper:#F3F3EF;--soft:#EFEFEB;--edge:#DEDED8;--field:#C9C9C2;background:var(--paper)}
+.a:has(.ea2){--paper:#fdfdfd;--soft:#efefef;--edge:#dedede;--field:#c9c9c9;background:var(--paper)}
 
 .a .ea2{padding:56px 0 72px}
 .a .ea2-hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:64px;align-items:end}
@@ -26,7 +26,7 @@
 .a .ef2-x{display:none;margin:0 -12px 0 0;font-size:22px}
 .a .ef2-back:active,.a .ef2-x:active{transform:scale(.94)}
 .a .ef2-who{margin:0;font-size:13px;color:var(--muted)}
-.a .ef2-n{margin-left:auto;padding:4px 12px;border-radius:var(--r-pill);background:#E9E9E3;color:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums}
+.a .ef2-n{margin-left:auto;padding:4px 12px;border-radius:var(--r-pill);background:#e9e9e9;color:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums}
 .a .ef2-body,.a .ef2-done{display:flex;flex-direction:column;flex:1;min-height:0}
 .a .ef2-body .ef2-who{margin-top:8px}
 .a .ef2 h2{margin:8px 0 0;font-size:28px;line-height:1.3;letter-spacing:-.03em;font-weight:600;text-wrap:balance}
@@ -36,8 +36,8 @@
 .a .ef2-fields{display:flex;flex-direction:column;gap:16px;margin-top:24px}
 .a .ef2-f{display:flex;flex-direction:column;gap:8px}
 .a .ef2-f label{font-size:14px;font-weight:600;color:var(--ink)}
-.a .ef2-f input{height:48px;width:100%;padding:0 16px;border:1px solid var(--field);border-radius:var(--r-md);background:#FEFEFC;color:var(--ink);font:inherit;font-size:16px;transition:border-color 160ms ease}
-.a .ef2-f input::placeholder{color:#8A8A84}
+.a .ef2-f input{height:48px;width:100%;padding:0 16px;border:1px solid var(--field);border-radius:var(--r-md);background:#fefefe;color:var(--ink);font:inherit;font-size:16px;transition:border-color 160ms ease}
+.a .ef2-f input::placeholder{color:#8a8a8a}
 .a .ef2-f input:focus-visible{outline:2px solid var(--ink);outline-offset:1px;border-color:var(--ink)}
 
 .a .ef2-opts{display:flex;flex-direction:column;gap:8px;margin-top:24px}
@@ -63,7 +63,7 @@
 .a .ef2-err{margin:16px 0 0;font-size:14px;line-height:1.5;color:var(--warn)}
 .a .ef2-foot{margin-top:auto;padding-top:24px}
 .a .ef2 .ef2-go{width:100%;height:52px;border-radius:var(--r-lg);font-size:18px;font-weight:600}
-.a .ef2 .ef2-go:disabled{opacity:.55;cursor:default}
+.a .ef2 .ef2-go:disabled{cursor:default}
 .a .ef2-hint{margin:0;min-height:52px;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted)}
 .a .ef2-done h2{margin-top:auto;font-size:36px}
 .a .ef2-done > p:not(.ef2-who){margin:12px 0 0;font-size:16px;line-height:1.6;color:var(--muted)}
@@ -72,8 +72,8 @@
 .a .ef2-start{display:none}
 
 @media (hover:hover) and (pointer:fine){
- .a .ea2-seg a:not([aria-current]):hover{background:#F3F3EF}
- .a .ef2-opt:not([aria-pressed=true]):hover{border-color:#9A9A94}
+ .a .ea2-seg a:not([aria-current]):hover{background:#f3f3f3}
+ .a .ef2-opt:not([aria-pressed=true]):hover{border-color:#9a9a9a}
  .a .ef2-back:hover,.a .ef2-x:hover{background:var(--soft)}
 }
 

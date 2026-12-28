@@ -272,7 +272,7 @@ function FileDrop({
           add(e.dataTransfer.files);
         }}
       >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6F6E6B" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6e6e6e" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 16V5M7 10l5-5 5 5" />
           <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" />
         </svg>

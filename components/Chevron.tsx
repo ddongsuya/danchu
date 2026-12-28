@@ -1,4 +1,4 @@
-export function Chevron({ size = 18, color = "#61615c", className = "chev" }: { size?: number; color?: string; className?: string }) {
+export function Chevron({ size = 18, color = "#5d5d5d", className = "chev" }: { size?: number; color?: string; className?: string }) {
   return (
     <svg
       className={className}

@@ -46,7 +46,7 @@ export function Diag() {
   }, []);
   if (!lines) return null;
   return (
-    <pre style={{ position: "fixed", left: 8, bottom: 8, zIndex: 9999, maxWidth: "calc(100vw - 16px)", margin: 0, padding: "10px 12px", background: "#1B1B19", color: "#F4F4F0", font: "12px/1.5 ui-monospace, monospace", whiteSpace: "pre-wrap", wordBreak: "break-all", borderRadius: 2 }}>
+    <pre style={{ position: "fixed", left: 8, bottom: 8, zIndex: 9999, maxWidth: "calc(100vw - 16px)", margin: 0, padding: "10px 12px", background: "#0d0d0d", color: "#f4f4f4", font: "12px/1.5 ui-monospace, monospace", whiteSpace: "pre-wrap", wordBreak: "break-all", borderRadius: 2 }}>
       {lines.join("\n")}
     </pre>
   );

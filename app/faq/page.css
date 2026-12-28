@@ -39,7 +39,7 @@
  .a .faqs .ph{padding:0 0 24px}
  .a .faqs .faq{padding-top:24px}
  .a .fc{position:static;display:flex;flex-wrap:wrap;gap:8px;padding-bottom:4px}
- .a .fc label{border:1px solid var(--line);border-radius:var(--r-sm);padding:0 12px;height:36px;display:inline-flex;align-items:center;white-space:nowrap}
+ .a .fc label{border:1px solid var(--line);border-radius:var(--r-pill);padding:0 12px;height:36px;display:inline-flex;align-items:center;white-space:nowrap}
  .a #f-all:checked ~ .fc label[for=f-all],.a #f-cost:checked ~ .fc label[for=f-cost],.a #f-plan:checked ~ .fc label[for=f-plan],.a #f-time:checked ~ .fc label[for=f-time],.a #f-conf:checked ~ .fc label[for=f-conf],.a #f-cmp:checked ~ .fc label[for=f-cmp],.a #f-deal:checked ~ .fc label[for=f-deal],.a #f-cro:checked ~ .fc label[for=f-cro]{border-color:var(--ink)}
  .a .q summary{font-size:18px;padding:20px 0}
  .a .ans p{font-size:16px}

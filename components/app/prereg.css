@@ -34,9 +34,9 @@
 .pr-tbl tbody td { background: var(--surface); }
 .pr-tbl tbody td:last-child { border-radius: 0 var(--r-md) var(--r-md) 0; }
 .pr-tbl tbody td:nth-child(2) { border-radius: var(--r-md) 0 0 var(--r-md); }
-.pr-tbl td[data-diff] { background: var(--acc-fill); color: #1b1b19; font-weight: 600; }
+.pr-tbl td[data-diff] { background: var(--acc-fill); color: #0d0d0d; font-weight: 600; }
 .pr-note { margin: 0; font-size: 14px; color: var(--muted); }
-.pr-note mark { background: var(--acc-fill); color: #1b1b19; padding: 0 4px; border-radius: var(--r-sm); }
+.pr-note mark { background: var(--acc-fill); color: #0d0d0d; padding: 0 4px; border-radius: var(--r-sm); }
 .pr-kv { display: grid; gap: 4px; margin: 0; }
 .pr-kv div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; padding: 8px 12px; border-radius: var(--r-md); background: var(--surface); font-size: 14px; }
 .pr-kv dt { color: var(--muted); }

@@ -1,16 +1,24 @@
 /* 공개 화면(.a: 랜딩·안내·요청서·로그인) 모양을 로그인 뒤 화면과 맞춘다. 값은 globals.css.
    화면별 css 보다 이기도록 ":root .a" 로 시작한다. 이 파일을 빼면 모양만 되돌아간다. */
-:root .a :is(.btn, .menu, .tag, .chip, .auth__tabs, .auth__tabs button, .auth__tabs a, .enote-x, .g-chip, .flag, .src, .st) { border-radius: var(--r-pill); }
+:root .a.a :is(.btn, .menu) { border-radius: var(--r-md); }
+:root .a :is(.tag, .chip, .auth__tabs, .auth__tabs button, .auth__tabs a, .enote-x, .g-chip, .flag, .src, .st) { border-radius: var(--r-pill); }
 :root .a :is(.btn, .menu) { font-weight: 600; }
 :root .a .btn { padding-inline: 20px; }
 :root .a .btn.sm { height: 36px; padding-inline: 16px; font-size: 14px; }
-:root .a .btn.ghost { border-color: var(--input-line); }
+:root .a.a :is(.btn.ghost, .menu) { background: var(--track); border-color: transparent; color: var(--ink); }
 :root .a :is(.inp, .input, .sel, .chkcard) { border-radius: var(--r-md); border-color: var(--input-line); }
 :root .a :is(h1, h2) { font-weight: 600; }
 :root .a :is(h3, .rows dt) { font-weight: 600; }
 :root .a :is(.frame, .sheet, .sheet2, .node, .win, .org, .demo, .card, .auth__note, .auth__ban, .tx, .gm-card) { border-radius: var(--r-lg); }
 :root .a :is(.frame, .demo) { overflow: hidden; }
 :root .auth__tabs { background: var(--band); }
-:root .a .auth__tabs :is(button[aria-pressed="true"], a[aria-current="page"]) { background: var(--white); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(27, 27, 25, .12), 0 0 0 1px var(--card-line); }
+:root .a .auth__tabs :is(button[aria-pressed="true"], a[aria-current="page"]) { background: var(--white); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(27,27,27, .12), 0 0 0 1px var(--card-line); }
 :root .a ::selection { background: var(--ink); color: var(--white); }
-:root .auth .btn--next, :root .auth .btn--ghost { border-radius: var(--r-pill); font-weight: 600; }
+:root .auth .btn--next, :root .auth .btn--ghost { border-radius: var(--r-md); font-weight: 600; }
+/* 조건을 채우기 전 버튼: 흐리게 하지 않고 회색 바탕 + 읽히는 글자(4.5:1) */
+:root .a.a :is(.act:not(:has(.chk)), .act:has(.chk input:not(:checked)), .act:has(#hs0:checked)) .btn.gate, :root .a.a .btn:disabled { opacity: 1; background: var(--band); border-color: transparent; color: var(--muted); }
+/* 약관·방침: 조 제목 22, 제목과 본문 12, 조 사이 40. 공개 화면의 h2·p 여백 초기화가 globals.css 의 .legal 값을 지우던 것 */
+:root .a .legal h2 { font-size: 22px; line-height: 1.35; margin: 40px 0 12px; padding-top: 24px; }
+:root .a .legal h2:first-of-type { margin-top: 32px; padding-top: 0; }
+:root .a .legal p { margin: 0 0 12px; }
+:root .a .legal h1 + p { margin: 12px 0 24px; }

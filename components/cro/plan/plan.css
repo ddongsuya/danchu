@@ -6,7 +6,7 @@
 .pln-tabs a { font-size: 14px; color: var(--muted); text-decoration: none; padding: 8px 0; }
 .pln-tabs a[aria-current="page"] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ink); }
 
-.pln-cur { background: var(--white); border-radius: var(--r-lg); box-shadow: 0 1px 2px rgba(27, 27, 25, 0.06); padding: 20px 24px; }
+.pln-cur { background: var(--white); border-radius: var(--r-lg); box-shadow: 0 1px 2px rgba(27,27,27, 0.06); padding: 20px 24px; }
 .pln-cur__k { font-size: 13px; color: var(--muted); }
 .pln-cur h2 { margin-top: 4px; font-size: 28px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; }
 .pln-cur h2 small { margin-left: 12px; font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
@@ -39,9 +39,9 @@
 .pln-err { margin-top: 12px; padding: 8px 12px; background: var(--error-bg); color: var(--error-fg); border-radius: var(--r-sm); font-size: 14px; }
 
 /* 변경 확인: 휴대폰은 아래 시트, 넓은 화면은 가운데 창 */
-.pln-dlg { border: 0; padding: 0; margin: auto auto 0; width: 100vw; max-width: 100vw; background: var(--white); color: var(--ink); border-radius: var(--r-md) var(--r-md) 0 0; box-shadow: 0 -12px 32px rgba(27, 27, 25, 0.16); opacity: 1; transform: none; transition: opacity 220ms var(--ease-drawer), transform 260ms var(--ease-drawer), overlay 260ms allow-discrete, display 260ms allow-discrete; }
+.pln-dlg { border: 0; padding: 0; margin: auto auto 0; width: 100vw; max-width: 100vw; background: var(--white); color: var(--ink); border-radius: var(--r-md) var(--r-md) 0 0; box-shadow: 0 -12px 32px rgba(27,27,27, 0.16); opacity: 1; transform: none; transition: opacity 220ms var(--ease-drawer), transform 260ms var(--ease-drawer), overlay 260ms allow-discrete, display 260ms allow-discrete; }
 @starting-style { .pln-dlg[open] { opacity: 0; transform: translateY(24px); } }
-.pln-dlg::backdrop { background: rgba(27, 27, 25, 0.36); }
+.pln-dlg::backdrop { background: rgba(27,27,27, 0.36); }
 .pln-dlg__in { padding: 18px 22px calc(22px + env(safe-area-inset-bottom)); }
 .pln-dlg__hd { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .pln-dlg__hd h2 { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
@@ -62,7 +62,7 @@
 .pln-dlg__ft { margin-top: 16px; }
 .pln-dlg__ft .btn { width: 100%; }
 @media (min-width: 720px) {
-  .pln-dlg { margin: auto; width: min(520px, calc(100vw - 32px)); border-radius: var(--r-lg); box-shadow: 0 24px 64px rgba(27, 27, 25, 0.24); }
+  .pln-dlg { margin: auto; width: min(520px, calc(100vw - 32px)); border-radius: var(--r-lg); box-shadow: 0 24px 64px rgba(27,27,27, 0.24); }
   @starting-style { .pln-dlg[open] { opacity: 0; transform: scale(0.97); } }
   .pln-dlg__in { padding: 24px 28px; }
 }

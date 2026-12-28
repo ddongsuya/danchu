@@ -19,7 +19,7 @@
 .a .actk{font-size:16px;font-weight:500;margin:0 0 12px}
 .a .act{display:grid;gap:24px}
 .a .chk{display:grid;gap:0;border-top:1px solid var(--acc)}
-.a .chk label{display:flex;align-items:center;gap:12px;min-height:54px;border-bottom:1px solid rgba(27,27,25,.22);font-size:18px;cursor:pointer}
+.a .chk label{display:flex;align-items:center;gap:12px;min-height:54px;border-bottom:1px solid rgba(27,27,27,.22);font-size:18px;cursor:pointer}
 .a .chk input{width:20px;height:20px;accent-color:var(--acc);margin:0}
 .a .btn.gate{opacity:.42;pointer-events:none}
 .a .act:has(.chk input:not(:checked)) .btn.gate{opacity:.42}
@@ -35,7 +35,7 @@
  .a .ft2 .ftop{flex-direction:column;align-items:flex-start;gap:20px}
 }
 .a .ph.vis{grid-template-columns:minmax(0,1fr) minmax(0,30em);align-items:center;padding:72px 0}
-.a .draft{border:1px solid var(--line);background:#FDFDFB;border-radius:var(--r-sm);box-shadow:0 18px 40px -24px rgba(27,27,25,.28)}
+.a .draft{border:1px solid var(--line);background:#fdfdfd;border-radius:var(--r-sm);box-shadow:0 18px 40px -24px rgba(27,27,27,.28)}
 .a .draft header{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line)}
 .a .draft header b{font-weight:500;font-size:16px}
 .a .draft ul{list-style:none;margin:0;padding:4px 20px 8px}
@@ -102,7 +102,7 @@
 /* rules network */
 .a .net{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) minmax(0,18em);max-width:64rem;align-items:center;border-top:1px solid var(--ink);padding-top:36px}
 .a .orgs{display:grid;gap:0}
-.a .org{height:56px;display:flex;align-items:center;padding:0 20px;border:1px solid var(--ink);font-weight:500;background:#FDFDFB}
+.a .org{height:56px;display:flex;align-items:center;padding:0 20px;border:1px solid var(--ink);font-weight:500;background:#fdfdfd}
 .a .blk2{height:44px;display:flex;align-items:center;font-size:12px;color:var(--warn);padding-left:20px;margin-left:24px;border-left:1.5px dashed var(--warn)}
 .a .wires{display:grid;align-content:center;height:100%;padding:28px 0}
 .a .wires{grid-template-rows:56px 44px 56px 44px 56px}
@@ -113,7 +113,7 @@
 .a .wires i::after{content:"";position:absolute;right:0;top:-4px;border:4.5px solid transparent;border-left:7px solid var(--ink);border-right:0}
 .a .req{border:1px solid var(--ink);background:var(--ink);color:var(--paper);padding:20px;display:grid;gap:4px}
 .a .req b{font-weight:500;font-size:18px}
-.a .req > span{font-size:13px;color:#C3C3BF}
+.a .req > span{font-size:13px;color:#c3c3c3}
 .a .req .r{display:grid;gap:4px;margin-top:8px}
 .a .req .r em{font-style:normal;font-size:13px;color:var(--ink);background:var(--accfill);padding:4px 12px;border-radius:var(--r-sm)}
 .a .rule3{display:flex;flex-wrap:wrap;gap:8px;margin-top:32px}
@@ -147,7 +147,7 @@
 .a .pzi:checked + label .p2{display:inline}
 /* stage */
 .a .fst{position:relative;aspect-ratio:1;container-type:inline-size;border-radius:var(--r-sm);overflow:hidden;background-color:var(--band);box-shadow:inset 0 0 0 1px var(--line)}
-.a .grid{left:-10%;top:-10%;width:130%;height:130%;background-image:radial-gradient(circle,rgba(27,27,25,.13) 1px,transparent 1.4px);background-size:4cqw 4cqw}
+.a .grid{left:-10%;top:-10%;width:130%;height:130%;background-image:radial-gradient(circle,rgba(27,27,27,.13) 1px,transparent 1.4px);background-size:4cqw 4cqw}
 .a .cam{position:absolute;inset:0;transform-origin:50% 50%}
 .a .cam > .fe{box-sizing:border-box}
 /* actors */
@@ -158,7 +158,7 @@
 /* sheets */
 /* messy replies */
 .a .fst .w{color:var(--warn)}
-.a .fst .fm{border:1px solid var(--line);background:#FDFDFB;box-shadow:0 1.4cqw 3.6cqw -1.8cqw rgba(27,27,25,.26)}
+.a .fst .fm{border:1px solid var(--line);background:#fdfdfd;box-shadow:0 1.4cqw 3.6cqw -1.8cqw rgba(27,27,27,.26)}
 /* text */
 .a .fst .tx{display:flex;align-items:center;font-size:3.1cqw;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1}
 .a .fst .tx.k{color:var(--muted)}
@@ -186,7 +186,7 @@
 /* star film */
 /* scroll scene */
 .a .xsc{position:relative;height:440px}
-.a .xf{position:absolute;left:0;width:300px;padding:16px 20px;display:grid;gap:8px;font-size:16px;line-height:1.4;background:#FDFDFB;border:1px solid var(--line);box-shadow:0 18px 36px -22px rgba(27,27,25,.32);--tx:430px}
+.a .xf{position:absolute;left:0;width:300px;padding:16px 20px;display:grid;gap:8px;font-size:16px;line-height:1.4;background:#fdfdfd;border:1px solid var(--line);box-shadow:0 18px 36px -22px rgba(27,27,27,.32);--tx:430px}
 .a .xf em{font-style:normal;font-family:var(--font-mono);font-size:12px;color:var(--muted);border:1px solid var(--line);padding:2px 8px;justify-self:start;letter-spacing:.04em}
 .a .xf s{color:var(--faint)}
 .a .w{color:var(--warn)}
@@ -236,7 +236,7 @@
 /* craft pass: the film lives on the page, not in a box */
 .a .film.open .fst{background:none;box-shadow:none;overflow:visible}
 .a .film.open .grid{display:none}
-.a .fst .dk{background:#FDFDFB;border-radius:var(--r-sm);box-shadow:0 .2cqw .4cqw rgba(27,27,25,.06),0 2.4cqw 4.8cqw -2cqw rgba(27,27,25,.26),0 0 0 1px rgba(27,27,25,.07);overflow:hidden;font-variant-numeric:tabular-nums;color:var(--ink);will-change:transform}
+.a .fst .dk{background:#fdfdfd;border-radius:var(--r-sm);box-shadow:0 .2cqw .4cqw rgba(27,27,27,.06),0 2.4cqw 4.8cqw -2cqw rgba(27,27,27,.26),0 0 0 1px rgba(27,27,27,.07);overflow:hidden;font-variant-numeric:tabular-nums;color:var(--ink);will-change:transform}
 /* spreadsheet */
 /* pdf quote */
 .a .fst .pdf{padding:3.6cqw 3.4cqw;display:grid;align-content:start;gap:1.6cqw}
@@ -269,7 +269,7 @@
 .a .fee-t th,.a .fee-t td{padding:8px 12px;text-align:right;font-weight:400;white-space:nowrap}
 .a .fee-t th[scope="row"],.a .fee-t thead th:first-child{text-align:left}
 .a .fee-t thead th{font-size:12px;color:var(--muted);padding-top:0;padding-bottom:4px}
-.a .fee-t tbody tr:nth-child(odd) > *{background:rgba(27,27,25,.06)}
+.a .fee-t tbody tr:nth-child(odd) > *{background:rgba(27,27,27,.06)}
 .a .fee-t tbody th{color:var(--ink)}
 .a .fee-t tr.none td{color:var(--muted)}
 .a .fee .fee-c{margin:8px 0 0;font-size:12px;color:var(--muted)}

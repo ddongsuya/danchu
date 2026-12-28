@@ -119,18 +119,18 @@ export function marker(parent: HTMLElement, x: number, y: number, w: number, h: 
  * 그 위에 공식 로고(danchu + 네 칸 마크) 하나만 남는다. 광고 끝 화면처럼 로고에만 눈이 가게 한다.
  * from 을 주면 그 자리(예: 영상 속 단추 상자)에서 펼쳐진다. 모든 변화가 트윈이라 되감기·단계 이동에도 맞다.
  */
-export function endCard(tl: Tl, cv: HTMLElement, W: number, H: number, from?: { x: number; y: number; w: number; h: number } | null, veilColor = "var(--rl-band,#E9E9E4)") {
+export function endCard(tl: Tl, cv: HTMLElement, W: number, H: number, from?: { x: number; y: number; w: number; h: number } | null, veilColor = "var(--rl-band,#e9e9e9)") {
   const t0 = tl.duration();
   const bw = Math.round(Math.min(W * 0.34, 220)), bh = Math.round(bw * 0.29);
   const r = from ?? { x: (W - bw) / 2, y: (H - bh) / 2, w: bw, h: bh };
   // 메뉴 영상(.rl-cv)과 랜딩 장면 모두에서 쓰므로 위치·색을 직접 적는다
   const full = { position: "absolute", left: "0", top: "0", width: px(W), height: px(H), pointerEvents: "none" };
   const veil = el(cv, "end-veil", null, { ...full, background: veilColor, zIndex: "100" });
-  const panel = el(cv, "end-panel", null, { ...full, background: "var(--ink,#1B1B19)", zIndex: "101" });
+  const panel = el(cv, "end-panel", null, { ...full, background: "var(--ink,#0d0d0d)", zIndex: "101" });
   const LW = Math.round(Math.min(W * (W > H ? 0.42 : 0.62), 520)), LH = Math.round((LW * 900) / 3440);
   const cells = MARK_PATH.split("Z").filter((c) => c.trim()).map((c) => `<path class="end-c" d="${c}Z"/>`).join("");
   const lock = el(cv, "end-logo", `<svg viewBox="0 0 3440 900" fill="currentColor" aria-hidden="true" style="position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible"><path class="end-w" d="${WORDMARK}"/><g transform="translate(3130 500) scale(3.1)">${cells}</g></svg>`,
-    { position: "absolute", left: px((W - LW) / 2), top: px((H - LH) / 2), width: px(LW), height: px(LH), color: "var(--paper,#F4F4F0)", zIndex: "102", pointerEvents: "none" });
+    { position: "absolute", left: px((W - LW) / 2), top: px((H - LH) / 2), width: px(LW), height: px(LH), color: "var(--paper,#f4f4f4)", zIndex: "102", pointerEvents: "none" });
   const word = lock.querySelector(".end-w")!, cellEls = [...lock.querySelectorAll(".end-c")];
   const ins = (a: { x: number; y: number; w: number; h: number }) => `inset(${a.y}px ${W - a.x - a.w}px ${H - a.y - a.h}px ${a.x}px)`;
   const bar0 = ins({ x: r.x + r.w / 2, y: r.y, w: 0, h: r.h });

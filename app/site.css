@@ -3,7 +3,7 @@
    토큰 값은 app/globals.css 와 같다. 색 변수 이름(--paper, --ink, --line …)은 시안 생성기와 맞춘 것.
    ───────────────────────────────────────────────────────────── */
 
-.a{--paper:#F3F3EF;--band:#ECECE8;--ink:#1B1B19;--ink2:#33332F;--muted:#5F5F58;--faint:#ADADA6;--line:#E4E4DE;--acc:#1B1B19;--accfill:#D2D2CA;--accsoft:#ECECE8;--warn:#B4322A;--warnsoft:#F8E1DE;
+.a{--paper:#fdfdfd;--band:#f3f3f3;--ink:#0d0d0d;--ink2:#2b2b2b;--muted:#5d5d5d;--faint:#adadad;--line:#e6e6e6;--acc:#0d0d0d;--accfill:#d4d4d4;--accsoft:#ececec;--warn:#B4322A;--warnsoft:#F8E1DE;
   --eo:cubic-bezier(.23,1,.32,1);--eio:cubic-bezier(.77,0,.175,1);
   font-family:var(--font-sans);color:var(--ink);background:var(--paper);word-break:keep-all;-webkit-font-smoothing:antialiased;caret-color:var(--acc)}
 .a *{box-sizing:border-box}
@@ -15,7 +15,7 @@
 .a .skip:focus{top:12px}
 .a nav.top{height:68px;display:flex;align-items:center;gap:36px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30}
 /* 화면 끝까지 닿는 반투명 바탕은 가상 요소에 둔다. (nav 자체에 backdrop-filter+clip-path+100vmax 그림자를 겹치면 iOS 사파리·앱 내 브라우저에서 메뉴가 통째로 안 그려진다) */
-.a nav.top::before{content:"";position:absolute;top:0;bottom:-1px;left:-50vw;right:-50vw;z-index:-1;background:rgba(244,244,240,.86);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);pointer-events:none}
+.a nav.top::before{content:"";position:absolute;top:0;bottom:-1px;left:-50vw;right:-50vw;z-index:-1;background:rgba(253,253,253,.86);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);pointer-events:none}
 .a{overflow-x:clip}
 .a .logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:22px;letter-spacing:-.02em;color:var(--ink);text-decoration:none}
 .a .mark{--d:22px;width:var(--d);height:var(--d);background:var(--ink);display:grid;grid-template-columns:repeat(2,calc(var(--d)*.228));grid-auto-rows:calc(var(--d)*.228);gap:calc(var(--d)*.136);place-content:center;flex:none}
@@ -68,16 +68,16 @@
 .a .cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;font-size:14px}
 .a .cols b{display:block;font-weight:500;margin-bottom:12px}
 .a .cols a{display:block;color:var(--muted);text-decoration:none;margin-bottom:8px}
-.a .word{font-size:clamp(96px,19vw,270px);line-height:.9;font-weight:600;letter-spacing:-.06em;color:#E2E2DC;margin:64px 0 12px;display:flex;align-items:center;gap:.05em;overflow:hidden}
-.a .bigmark{--d:.3em;width:var(--d);height:var(--d);align-self:flex-end;margin-bottom:.09em;background:#E2E2DC;display:grid;grid-template-columns:repeat(2,calc(var(--d)*.228));grid-auto-rows:calc(var(--d)*.228);gap:calc(var(--d)*.136);place-content:center;flex:none}
+.a .word{font-size:clamp(96px,19vw,270px);line-height:.9;font-weight:600;letter-spacing:-.06em;color:#e2e2e2;margin:64px 0 12px;display:flex;align-items:center;gap:.05em;overflow:hidden}
+.a .bigmark{--d:.3em;width:var(--d);height:var(--d);align-self:flex-end;margin-bottom:.09em;background:#e2e2e2;display:grid;grid-template-columns:repeat(2,calc(var(--d)*.228));grid-auto-rows:calc(var(--d)*.228);gap:calc(var(--d)*.136);place-content:center;flex:none}
 .a .bigmark i{border-radius:50%;background:var(--paper)}
 .a .fine{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 /* forms */
 .a .fld{display:grid;gap:8px}
 .a .fld label,.a .fld .lab{font-size:14px;font-weight:500}
 .a .fld .req{color:var(--acc)}
-.a .inp{height:48px;width:100%;padding:0 16px;border:1px solid var(--line);border-radius:var(--r-sm);background:#FDFDFB;font:inherit;font-size:16px;color:var(--ink);transition:border-color 160ms ease}
-.a .inp::placeholder{color:#7C7C76}
+.a .inp{height:48px;width:100%;padding:0 16px;border:1px solid var(--line);border-radius:var(--r-sm);background:#fdfdfd;font:inherit;font-size:16px;color:var(--ink);transition:border-color 160ms ease}
+.a .inp::placeholder{color:#7c7c7c}
 .a .inp:focus{outline:2px solid var(--acc);outline-offset:-1px;border-color:var(--acc)}
 .a .help{font-size:13px;line-height:1.6;color:var(--muted)}
 .a .err{font-size:13px;color:#B4322A}
@@ -160,8 +160,8 @@ svg.lw{display:block;height:.9em;width:auto;flex:none;overflow:visible}
 .a .burger i{display:block;width:20px;height:2px;background:currentColor}
 .mnav{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--ink);z-index:var(--z-overlay);font-family:var(--font-sans)}
 .mnav::backdrop{background:transparent}
-.mnav__bg{position:absolute;inset:0;background:rgba(27,27,25,.4)}
-.mnav__panel{position:absolute;top:0;right:0;bottom:0;width:min(88vw,360px);background:var(--paper,#F3F3EF);display:flex;flex-direction:column;padding:12px 20px 28px;border-left:1px solid var(--line,#E4E4DE);animation:mnav-in 220ms var(--ease-drawer)}
+.mnav__bg{position:absolute;inset:0;background:rgba(27,27,27,.4)}
+.mnav__panel{position:absolute;top:0;right:0;bottom:0;width:min(88vw,360px);background:var(--paper,#f3f3f3);display:flex;flex-direction:column;padding:12px 20px 28px;border-left:1px solid var(--line,#e6e6e6);animation:mnav-in 220ms var(--ease-drawer)}
 @keyframes mnav-in{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
 /* 닫힘: 들어올 때와 같은 방향으로 0.2초 (SiteNav 가 data-closing 을 붙이고 끝나면 닫는다) */
 .mnav[data-closing] .mnav__panel{animation:mnav-out 200ms var(--ease-out,cubic-bezier(.23,1,.32,1)) forwards}
@@ -172,7 +172,7 @@ svg.lw{display:block;height:.9em;width:auto;flex:none;overflow:visible}
 .mnav__ttl{font-weight:500;font-size:14px;color:var(--muted)}
 .mnav__x{width:44px;height:44px;margin-right:-12px;border:0;background:none;color:var(--ink);font-size:22px;line-height:1;cursor:pointer}
 .mnav__links{display:flex;flex-direction:column;margin-top:8px}
-.mnav__links a{display:flex;align-items:center;min-height:52px;font-size:18px;font-weight:500;color:var(--ink);border-top:1px solid var(--line,#E4E4DE);text-decoration:none}
+.mnav__links a{display:flex;align-items:center;min-height:52px;font-size:18px;font-weight:500;color:var(--ink);border-top:1px solid var(--line,#e6e6e6);text-decoration:none}
 .mnav__links a[aria-current="page"]{text-decoration:underline;text-underline-offset:6px}
 .mnav__foot{margin-top:auto;display:flex;flex-direction:column;gap:8px}
 .mnav__foot .btn{width:100%}
@@ -202,13 +202,13 @@ html:has(.a.onescreen main details[open]){scroll-snap-type:none}
  html:has(.a.onescreen){scroll-snap-type:y proximity}
  .a.onescreen main > section,.a.onescreen main > div.bandw{scroll-snap-stop:normal;scroll-snap-align:start}
  /* 스크롤 중 블러 재계산이 iOS에서 프레임을 떨어뜨린다. 모바일은 블러 없이 거의 불투명한 바탕 */
- .a nav.top::before{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(244,244,240,.96)}
+ .a nav.top::before{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(253,253,253,.96)}
 }
 /* 설명 영상은 화면에 들어올 때까지 0초에 멈춰 둔다 (FilmPlay가 hold를 붙였다 뗀다) */
 .a .hold .fe{animation-play-state:paused}
 
 /* ---- 첫 화면 내려가기 안내(ScrollCue): 모든 공개 페이지 공통. 글자 한 줄 + 잉크색 가는 세로선 + 꺾쇠, 화면 아래 고정, 첫 화면이 끝나면 사라진다 ---- */
-.a .cue{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;padding:30px 16px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--paper) 58%,rgba(244,244,240,0));transition:opacity 200ms ease;pointer-events:none}
+.a .cue{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;padding:30px 16px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--paper) 58%,rgba(253,253,253,0));transition:opacity 200ms ease;pointer-events:none}
 .a .cue a{display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 20px 2px;color:var(--muted);font-size:12px;letter-spacing:.01em;text-decoration:none;pointer-events:auto}
 .a .cue.off{opacity:0}
 .a .cue.off a{pointer-events:none}
@@ -237,7 +237,7 @@ html:has(.a.onescreen main details[open]){scroll-snap-type:none}
 .a .film2.player:not(:has(.cap)) .s2g > div:not(.fst):not(.tabs2){display:contents}
 .a .film2.player:not(:has(.cap)) .s2g h2{order:-2;margin-bottom:24px}
 .a .film2.player:not(:has(.cap)) .tabs2{order:-1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:4px;margin:0 0 12px !important}
-.a .film2.player:not(:has(.cap)) .tabs2 label{position:static;height:20px;padding:0;border:0;font-size:0;line-height:0;background:linear-gradient(rgba(27,27,25,.16),rgba(27,27,25,.16)) top/100% 2px no-repeat}
+.a .film2.player:not(:has(.cap)) .tabs2 label{position:static;height:20px;padding:0;border:0;font-size:0;line-height:0;background:linear-gradient(rgba(27,27,27,.16),rgba(27,27,27,.16)) top/100% 2px no-repeat}
 .a .film2.player:not(:has(.cap)) .tabs2 label i{position:relative;display:block;inset:auto;height:2px;background:var(--ink)}
 .a .film2.player:not(:has(.cap)) .tabs2 .tb{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .a .film2.player:not(:has(.cap)) .tabs2 .tt{position:absolute;left:0;right:0;top:auto;bottom:0;text-align:center;white-space:normal;font-size:clamp(22px,2.2vw,28px);font-weight:500;letter-spacing:-.03em;line-height:1.25;color:var(--ink)}

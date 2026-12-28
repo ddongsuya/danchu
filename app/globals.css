@@ -16,47 +16,47 @@
 
 :root {
   /* 기본 행동 = 흑연. 이름은 예전 코드가 쓰던 그대로 둔다 */
-  --brand: #1b1b19;
-  --brand-dark: #33332f;
-  --brand-tint: #ecece8;   /* 형광펜 옅게: 차이·강조 채움 */
-  --brand-line: #d2d2ca;
-  --acc-fill: #e4e4de;     /* 형광펜 진하게 */
+  --brand: #0d0d0d;
+  --brand-dark: #2b2b2b;
+  --brand-tint: #ececec;   /* 형광펜 옅게: 차이·강조 채움 */
+  --brand-line: #d4d4d4;
+  --acc-fill: #e6e6e6;     /* 형광펜 진하게 */
 
-  --ink: #1b1b19;
-  --body: #33332f;
-  --ink-2: #33332f;
-  --muted: #5f5f58;
-  --placeholder: #61615c;
-  --faint: #adada6;
+  --ink: #0d0d0d;
+  --body: #2b2b2b;
+  --ink-2: #2b2b2b;
+  --muted: #5d5d5d;
+  --placeholder: #5d5d5d;
+  --faint: #adadad;
 
-  --input-line: #8a8a82;
-  --card-line: #e4e4de;
-  --dash: #adada6;
-  --track: #e9e9e4;
+  --input-line: #8a8a8a;
+  --card-line: #e6e6e6;
+  --dash: #adadad;
+  --track: #e9e9e9;
 
-  --surface: #f3f3ef;      /* 종이 */
-  --white: #fdfdfb;        /* 종이 위 한 장 더 밝은 면 */
-  --band: #ecece8;         /* 띠 */
-  --dark-body: #cbcbc6;
+  --surface: #fdfdfd;      /* 종이 */
+  --white: #fdfdfd;        /* 종이 위 한 장 더 밝은 면 */
+  --band: #f3f3f3;         /* 띠 */
+  --dark-body: #cbcbcb;
 
   --error-bg: #f8e1de;
   --error-fg: #b4322a;
-  --ok-bg: #e6efe6;
+  --ok-bg: #ececec;
   --ok-fg: #2b5d38;
   --warn-bg: #f6edc9;
   --warn-fg: #6f4f12;
-  --on-brand: #f4f4f0;
+  --on-brand: #f4f4f4;
 
   /* 반전 면(꼬리말 등) */
-  --inverse-surface: #1b1b19;
-  --inverse-ink: #f4f4f0;
-  --inverse-body: #c9c9c2;
-  --inverse-muted: #9a9a93;
+  --inverse-surface: #0d0d0d;
+  --inverse-ink: #f4f4f4;
+  --inverse-body: #c9c9c9;
+  --inverse-muted: #9a9a9a;
 
   --r-sm: 6px;    /* 작은 표시·체크칸 */
-  --r-md: 10px;   /* 입력·안쪽 상자 */
-  --r-lg: 14px;   /* 카드·패널 */
-  --r-xl: 20px;   /* 창·시트 */
+  --r-md: 8px;   /* 입력·안쪽 상자 */
+  --r-lg: 12px;   /* 카드·패널 */
+  --r-xl: 16px;   /* 창·시트 */
   --r-pill: 999px;
 
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
@@ -83,28 +83,28 @@
 }
 
 :root[data-theme="dark"] {
-  --brand: #efefea;
-  --brand-dark: #d6d6d0;
-  --brand-tint: #33332f;
-  --brand-line: #5a5a55;
-  --acc-fill: #4a4a46;
+  --brand: #efefef;
+  --brand-dark: #d6d6d6;
+  --brand-tint: #2b2b2b;
+  --brand-line: #5a5a5a;
+  --acc-fill: #4a4a4a;
 
-  --ink: #efefea;
-  --body: #d6d6d0;
-  --ink-2: #c4c4be;
-  --muted: #a2a29e;
-  --placeholder: #9a9a94;
-  --faint: #6a6a65;
+  --ink: #efefef;
+  --body: #d6d6d6;
+  --ink-2: #c4c4c4;
+  --muted: #a2a2a2;
+  --placeholder: #9a9a9a;
+  --faint: #6a6a6a;
 
-  --input-line: #4a4a46;
-  --card-line: #353531;
-  --dash: #5a5a55;
-  --track: #2a2a27;
+  --input-line: #4a4a4a;
+  --card-line: #353535;
+  --dash: #5a5a5a;
+  --track: #2a2a2a;
 
-  --surface: #191916;
-  --white: #222220;
-  --band: #262623;
-  --dark-body: #d6d6d0;
+  --surface: #191919;
+  --white: #222222;
+  --band: #262626;
+  --dark-body: #d6d6d6;
 
   --error-bg: #3a2320;
   --error-fg: #f0a597;
@@ -112,12 +112,12 @@
   --ok-fg: #8fd39d;
   --warn-bg: #3a2e12;
   --warn-fg: #e8c46e;
-  --on-brand: #191916;
+  --on-brand: #191919;
 
-  --inverse-surface: #0e0f0e;
-  --inverse-ink: #efefea;
-  --inverse-body: #a9a9a4;
-  --inverse-muted: #7c7c77;
+  --inverse-surface: #0f0f0f;
+  --inverse-ink: #efefef;
+  --inverse-body: #a9a9a9;
+  --inverse-muted: #7c7c7c;
 
   color-scheme: dark;
 }
@@ -150,7 +150,7 @@ code, kbd, samp, .mono { font-family: var(--font-mono); font-variant-numeric: ta
 table { font-variant-numeric: tabular-nums; }
 
 /* 우리가 그리지 않은 표면도 같은 팔레트로 */
-::selection { background: var(--acc-fill); color: #1b1b19; }
+::selection { background: var(--acc-fill); color: #0d0d0d; }
 input, textarea { caret-color: var(--brand); }
 * { scrollbar-color: var(--dash) transparent; scrollbar-width: thin; }
 *::-webkit-scrollbar { width: 10px; height: 10px; }

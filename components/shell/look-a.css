@@ -1,24 +1,24 @@
-/* ── 방향 A "조용한 작업대" 모양 규칙 (2026-11-30 사용자 선택, 로그인 뒤 화면 전체) ─────────────
-   토큰(색·글꼴·모서리 값)은 tokens-openai.css. 여기서는 부품 모양만 A로 맞춘다.
-   시안: https://claude.ai/artifact/7aRj8TBgkWTKPfdZPppjgt "시각 방향 A·B"
-     - 버튼·칩·세그먼트·상태 배지: 알약. 입력: 10. 카드·패널: 14
+/* ── 오픈AI 디자인 시스템 모양 규칙 (2026-12-28 사용자 선택, 로그인 뒤 화면 전체) ─────────────
+   토큰(색·글꼴·모서리 값)은 tokens-openai.css. 여기서는 부품 모양만 맞춘다. 같은 기준을 공개 화면(app/look-site.css)과 에이전트 앱도 쓴다.
+     - 버튼·입력: 8. 카드·패널: 12. 창: 16. 필터·칩·상태·아이콘 버튼만 알약
+     - 주 버튼은 검정 바탕, 보조 버튼은 회색 바탕에 테두리 없음
      - 표: 세로선 없음, 가로선 하나, 머리는 바탕 없이 회색 글자, 줄 높이 50 안팎, 마우스를 올린 줄만 옅게
      - 차이·강조: 바탕색 대신 값 앞 점 + 굵게
      - 상태색은 실패·완료에만. 진행 중·지금 단계 표시는 잉크
      - 사이드바 현재 메뉴: 왼쪽 막대 없이 둥근 바탕만
-   앞선 덮어쓰기(portal.css 의 ".pt .x", 화면별 css)보다 이기도록 ":root .pt" 로 시작한다.
-   이 파일을 빼면 바로 이전 모양으로 돌아간다. */
+   앞선 덮어쓰기(portal.css 의 ".pt .x", 화면별 css)보다 이기도록 ":root .pt" 로 시작한다. */
 
-/* ── 버튼: 알약, 굵기 600 ── */
-:root .pt .b1, :root .pt .b2, :root .pt .bsm, :root .pt .b1.blg, :root .pt .b2.blg { border-radius: var(--r-pill); font-weight: 600; }
-:root .pt .b2 { background: var(--wh); border-color: var(--iline); }
-:root .pt .b2--danger { color: var(--err); border-color: color-mix(in srgb, var(--err) 35%, var(--wh)); }
+/* ── 버튼: 8, 굵기 600. 보조는 회색 바탕 ── */
+:root .pt .b1, :root .pt .b2, :root .pt .bsm, :root .pt .b1.blg, :root .pt .b2.blg { border-radius: var(--r-md); font-weight: 600; }
+:root .pt :is(.b2, .rs-todo__go, .bsm:not(.b1)) { background: var(--track); border-color: transparent; color: var(--ink); }
+:root .pt .b1.bsm { background: var(--ink); color: var(--on-brand); }
+:root .pt .b2.b2--danger { background: var(--wh); color: var(--err); border-color: color-mix(in srgb, var(--err) 35%, var(--wh)); }
 @media (hover: hover) and (pointer: fine) {
-  :root .pt .b2:hover:not(:disabled) { background: var(--band); }
+  :root .pt .b2:hover:not(:disabled) { background: color-mix(in srgb, var(--track) 92%, var(--ink)); }
   :root .pt .b1:hover:not(:disabled) { background: var(--brand-dark); }
 }
-:root .pt .cb-pick, :root .pt .rs-todo__go, :root .pt .crm-filters a, :root .pt .crm-people a, :root .pt .rs-chips button, :root .pt .rs-toc a { border-radius: var(--r-pill); }
-:root .pt .rs-todo__go { background: var(--wh); color: var(--ink); }
+:root .pt .cb-pick, :root .pt .rs-todo__go { border-radius: var(--r-md); }
+:root .pt .crm-filters a, :root .pt .crm-people a, :root .pt .rs-chips button, :root .pt .rs-toc a { border-radius: var(--r-pill); }
 
 /* ── 칩·배지·태그·세그먼트: 알약 ── */
 :root .pt .chip, :root .pt .chip--sm, :root .pt .pill, :root .pt .tag, :root .pt .pt__role, :root .pt .crm-tag, :root .pt .crm-st, :root .pt .crm-names span, :root .pt .cb-tag, :root .pt .rs-pill { border-radius: var(--r-pill); }
@@ -33,20 +33,20 @@
 /* 세그먼트: 옅은 홈 안에 고른 칸만 흰 알약 (시안 .segp) */
 :root .pt .seg { border-radius: var(--r-pill); background: var(--band); border-color: var(--cline); padding: 4px; gap: 2px; height: 40px; overflow: visible; }
 :root .pt .seg button { border-radius: var(--r-pill); background: transparent; color: var(--muted); font-weight: 600; font-size: 13px; padding: 0 16px; transition: background-color 140ms ease, color 140ms ease; }
-:root .pt .seg button[aria-pressed="true"] { background: var(--wh); color: var(--ink); box-shadow: 0 1px 2px rgba(27, 27, 25, .12), 0 0 0 1px var(--cline); }
+:root .pt .seg button[aria-pressed="true"] { background: var(--wh); color: var(--ink); box-shadow: 0 1px 2px rgba(27,27,27, .12), 0 0 0 1px var(--cline); }
 :root .pt .seg--full { height: 44px; }
 :root .pt .seg--full button { border-left: 0; margin-left: 0; }
 :root .pt .seg--full button[aria-pressed="true"], :root .pt .seg--full button[aria-pressed="true"][data-no="1"] { background: var(--wh); color: var(--ink); }
 :root .pt .crm-seg, :root .pt .cal__seg { border-radius: var(--r-pill); background: var(--band); box-shadow: inset 0 0 0 1px var(--cline); }
 :root .pt .crm-seg button, :root .pt .cal__seg a { border-radius: var(--r-pill); }
 
-/* ── 입력: 10 ── */
+/* ── 입력: 8 ── */
 :root .pt .inp, :root .pt .ta, :root .pt .sel, :root .pt .numin input, :root .pt .request-search, :root .pt .rs-search { border-radius: var(--r-md); }
 :root .pt .optcard, :root .pt .chkcard { border-radius: var(--r-lg); }
 :root .pt .inp:focus, :root .pt .ta:focus, :root .pt .sel:focus, :root .pt .numin input:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--track); }
 :root .pt .optcard[aria-pressed="true"], :root .pt .chkcard[aria-pressed="true"] { background: var(--wh); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 
-/* ── 카드·패널: 14 ── */
+/* ── 카드·패널: 12 ── */
 :root .pt .card, :root .pt .request-summary, :root .pt .compare-status, :root .pt .request-panel { border-radius: var(--r-lg); }
 :root .pt .card { border-color: var(--cline); }
 :root .pt .empty { border-radius: var(--r-lg); }
@@ -94,8 +94,8 @@
 :root .pt .pt__dot { border-radius: var(--r-pill); }
 
 /* ── 창·시트·토스트 ── */
-:root .pt .ix-dialog { border-radius: var(--r-xl); box-shadow: 0 24px 60px -20px rgba(20, 20, 10, .35), 0 0 0 1px var(--cline); }
-:root .pt .ix-dialog::backdrop { background: rgba(24, 24, 20, .22); }
+:root .pt .ix-dialog { border-radius: var(--r-xl); box-shadow: 0 24px 60px -20px rgba(19,19,19, .35), 0 0 0 1px var(--cline); }
+:root .pt .ix-dialog::backdrop { background: rgba(24,24,24, .22); }
 @media (max-width: 639px) {
   :root .pt .ix-dialog { border-radius: var(--r-xl) var(--r-xl) 0 0; }
 }
@@ -104,7 +104,7 @@
 /* ── 기관·운영자 작업판(board.css)·CRM ── */
 :root .pt .bd-seg { border-radius: var(--r-pill); padding: 4px; box-shadow: inset 0 0 0 1px var(--cline); }
 :root .pt .bd-seg a { border-radius: var(--r-pill); padding: 0 12px; }
-:root .pt .bd-seg a[aria-current="page"] { font-weight: 600; box-shadow: 0 1px 2px rgba(27, 27, 25, .12), 0 0 0 1px var(--cline); }
+:root .pt .bd-seg a[aria-current="page"] { font-weight: 600; box-shadow: 0 1px 2px rgba(27,27,27, .12), 0 0 0 1px var(--cline); }
 :root .pt .cx-diff { background: none; padding: 0; font-weight: 600; color: var(--ink); }
 :root .pt .cx-diff::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 4px; vertical-align: 2px; }
 :root .pt .bd-tb th { height: 40px; padding: 0 16px; font-weight: 600; font-size: 12px; }
@@ -119,35 +119,39 @@
 :root .pt .bd-fn { gap: 0; background: var(--wh); border-radius: var(--r-lg); box-shadow: 0 0 0 1px var(--cline); overflow: hidden; }
 :root .pt .bd-fn a { background: transparent; border-radius: 0; border-right: 1px solid var(--cline); }
 :root .pt .bd-fn a:last-child { border-right: 0; }
-/* CRM (crm.css .cx-*): 칩·필터·세그먼트·작은 버튼도 알약 */
+/* CRM (crm.css .cx-*): 칩·필터·세그먼트는 알약 */
 :root .pt .cx-chip, :root .pt .cx-flag, :root .pt .cx-now, :root .pt .cx-pill, :root .pt .cx-dd summary, :root .pt .cx-won, :root .pt .cx-lost, :root .pt .cx-mstages a, :root .pt .cx-tabs button { border-radius: var(--r-pill); }
 :root .pt .cx-seg { border-radius: var(--r-pill); }
 :root .pt .cx-seg a { border-radius: var(--r-pill); }
 :root .pt .cx-compose--m .cx-tabs { border-radius: var(--r-pill); }
 :root .pt .cx-ev__q, :root .pt .cx-ppl li, :root .pt .cx .cx-qv a, :root .pt .cx-copy, :root .pt .cx-danchu-note { border-radius: var(--r-md); }
-/* 글자 버튼·아이콘 버튼: 알약·원 (시안 .b, .close) */
-:root .pt .tl__kinds button, :root .pt .qsty__sw button, :root .pt .cr-doc__toolbtn, :root .pt .qa-back { border-radius: var(--r-pill); }
+/* 글자 버튼 8, 고르기 칩·아이콘 버튼은 알약·원 */
+:root .pt .qsty__sw button, :root .pt .cr-doc__toolbtn { border-radius: var(--r-md); }
+:root .pt .tl__kinds button, :root .pt .qa-back { border-radius: var(--r-pill); }
 :root .pt .qp-ib, :root .pt .cr-x, :root .pt .td__x, :root .pt .pln-x, :root .pt .qf__x, :root .pt .paysch__x, :root .pt .crm-x, :root .pt .ix-toast__x, :root .pt .pt__baric, :root .pt .pt__menu, :root .pt .rq-srch__x, :root .pt .pt__toplib, :root .pt .cx-icon { border-radius: var(--r-pill); }
 
-/* ── 대화형 요청서·2차 요청(chat-request.css .cr-*): 답 버튼·칩·보내기 알약, 입력 10, 바뀐 값은 굵게 ── */
-:root .pt .cr-o, :root .pt .cr-ms button, :root .pt .cr-comp button, :root .pt .cr-docbtn, :root .pt .cr-fold, :root .pt .cr-x, :root .pt .cr-past button { border-radius: var(--r-pill); }
+/* ── 대화형 요청서·2차 요청(chat-request.css .cr-*): 답 버튼·입력 8, 칩·보내기 알약, 바뀐 값은 굵게 ── */
+:root .pt .cr-o, :root .pt .cr-docbtn, :root .pt .cr-fold, :root .pt .cr-past button { border-radius: var(--r-md); }
+:root .pt .cr-ms button, :root .pt .cr-comp button, :root .pt .cr-x { border-radius: var(--r-pill); }
 :root .pt .cr-comp input { border-radius: var(--r-md); }
 :root .pt .cr-me { border-radius: var(--r-xl) var(--r-xl) var(--r-sm) var(--r-xl); }
 :root .pt .cr-now { background: none; box-shadow: none; padding: 0; border-radius: 0; font-weight: 600; }
 :root .pt .cr-err { border-radius: var(--r-md); }
 
 /* ── 공통 기준 (네 화면 통일) ─────────────
-   누르는 것만 알약이다. 상태 표시는 모서리 6 + 옅은 바탕, 테두리 없음. */
-:root .pt :is(.pill, .bd-pill, .crm-st, .cx-now, .cx-won, .cx-lost, .tag, .crm-tag, .cb-tag, .rs-pill, .cx-flag) { border-radius: var(--r-sm); box-shadow: none; border: 0; }
+   상태 표시는 알약 + 옅은 바탕, 테두리 없음. 버튼은 8 이라 모양으로 구분된다. */
+:root .pt :is(.pill, .bd-pill, .crm-st, .cx-now, .cx-won, .cx-lost, .tag, .crm-tag, .cb-tag, .rs-pill, .cx-flag) { border-radius: var(--r-pill); box-shadow: none; border: 0; }
 :root .pt :is(.pill--warn, .bd-pill--o, .pill--tint, .pill--sf, .bd-pill--w) { background: var(--track); color: var(--ink); }
 :root .pt .bd-pill--b { background: var(--ink); color: var(--white); }
 /* 양식: 칸 사이 16 이상. .pt .card 의 display:block 이 .stack 간격을 지우던 것 */
 :root .pt .card.stack { display: flex; }
 /* 화면 제목 하나: PC 28, 휴대폰 22, 굵기 600 */
-:root .pt :is(.ph h1, .pl__head h1, .crm-ph h1, .crm-d__t h1, .cal__h h1, .rq-head h1, .rp-h1) { font-size: 28px; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
-@media (max-width: 959px) { :root .pt :is(.ph h1, .pl__head h1, .crm-ph h1, .crm-d__t h1, .cal__h h1, .rq-head h1, .rp-h1) { font-size: 22px; } }
+:root .pt :is(.ph h1, .pl__head h1, .crm-ph h1, .crm-d__t h1, .cal__h h1, .rq-head h1, .rp-h1, .nt-head h1, .bd-hd h1, .rs-h1, .request h1) { font-size: 28px; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
+@media (max-width: 959px) { :root .pt :is(.ph h1, .pl__head h1, .crm-ph h1, .crm-d__t h1, .cal__h h1, .rq-head h1, .rp-h1, .nt-head h1, .bd-hd h1, .rs-h1, .request h1) { font-size: 22px; } }
 :root .pt .ix-dialog { border-radius: var(--r-xl); }
 @media (max-width: 639px) { :root .pt .ix-dialog { border-radius: var(--r-xl) var(--r-xl) 0 0; } }
-:root .pt .nt-new { border-radius: var(--r-sm); border: 0; box-shadow: none; background: var(--track); color: var(--ink); }
+:root .pt .nt-new { border-radius: var(--r-pill); border: 0; box-shadow: none; background: var(--track); color: var(--ink); }
 :root .pt .lq-set__hd { margin-bottom: 24px; }
 :root .pt .pln-pick > .b1 { margin-top: 16px; }
+/* 누를 수 없는 버튼: 흐리게 하지 않고 옅은 바탕 + 읽히는 글자(4.5:1) */
+:root .pt :is(.b1, .b2, .bsm):is(:disabled, [aria-disabled="true"]):not(.is-loading) { opacity: 1; background: var(--surface); border-color: transparent; color: var(--muted); }

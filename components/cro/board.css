@@ -118,7 +118,7 @@
   .bd-tb th:nth-child(3), .bd-tb td:nth-child(3) { display: none; }
 }
 @media (max-width: 959px) {
-  .bd-hd { padding-top: 4px; min-height: 0; }
+  .bd-hd { padding-top: 20px; min-height: 0; }
   .bd-hd h1 { font-size: 18px; width: 100%; }
   .bd-search { display: none; }
   .bd-flt { padding-top: 8px; }

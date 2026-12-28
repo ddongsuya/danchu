@@ -13,7 +13,7 @@
 .a .pr-plans{width:100%;max-width:76rem;margin:56px auto 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
 .a .pr-plan{padding:32px 32px 36px;display:flex;flex-direction:column}
 .a .pr-plan+.pr-plan{box-shadow:inset 1px 0 0 var(--line)}
-.a .pr-plan--lift{background:#FDFDFB;box-shadow:0 1px 2px rgba(27,27,25,.06),0 12px 32px rgba(27,27,25,.08) !important;border-radius:var(--r-sm);margin:-12px 0}
+.a .pr-plan--lift{background:#fdfdfd;box-shadow:0 1px 2px rgba(27,27,27,.06),0 12px 32px rgba(27,27,27,.08) !important;border-radius:var(--r-sm);margin:-12px 0}
 .a .pr-plan h3{font-size:22px;font-weight:600}
 .a .pr-who{margin-top:4px;font-size:16px;color:var(--muted)}
 .a .pr-price{margin-top:24px;display:flex;align-items:baseline;gap:4px}
@@ -38,16 +38,16 @@
 .a .pr-cmp tbody th{color:var(--ink2)}
 .a .pr-cmp tbody tr.g th{padding:28px 20px 8px;font-weight:600;color:var(--ink)}
 .a .pr-cmp tbody:first-of-type tr.g th{padding-top:8px}
-.a .pr-cmp tbody tr:not(.g):nth-of-type(even) th,.a .pr-cmp tbody tr:not(.g):nth-of-type(even) td{background:rgba(27,27,25,.035)}
+.a .pr-cmp tbody tr:not(.g):nth-of-type(even) th,.a .pr-cmp tbody tr:not(.g):nth-of-type(even) td{background:rgba(27,27,27,.035)}
 .a .pr-cmp td svg{vertical-align:-3px}
 
 .a .pr-fees{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:48px;align-items:start;align-content:center}
 .a .pr-fees .lead{margin-top:12px;font-size:16px}
-.a .pr-fee{width:100%;border-collapse:collapse;background:#FDFDFB;border-radius:var(--r-sm);box-shadow:0 1px 2px rgba(27,27,25,.06)}
+.a .pr-fee{width:100%;border-collapse:collapse;background:#fdfdfd;border-radius:var(--r-sm);box-shadow:0 1px 2px rgba(27,27,27,.06)}
 .a .pr-fee th,.a .pr-fee td{text-align:left;padding:16px 24px;font-size:16px}
 .a .pr-fee thead th{font-size:13px;font-weight:500;color:var(--muted);padding-bottom:8px}
 .a .pr-fee tbody th{font-weight:500}
-.a .pr-fee tbody tr:nth-child(even) th,.a .pr-fee tbody tr:nth-child(even) td{background:rgba(27,27,25,.03)}
+.a .pr-fee tbody tr:nth-child(even) th,.a .pr-fee tbody tr:nth-child(even) td{background:rgba(27,27,27,.03)}
 .a .pr-fee tfoot td{padding:12px 24px 16px;font-size:14px;color:var(--muted)}
 
 .a .pr-faqw{max-width:55rem}
@@ -71,8 +71,8 @@
 .a .prm-body{flex:1;min-height:0;display:flex;flex-direction:column;padding-top:12px}
 .a .prm-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--band);border-radius:var(--r-sm);padding:4px}
 .a .prm-seg button{appearance:none;border:0;background:none;font:inherit;font-size:16px;height:40px;border-radius:var(--r-sm);color:var(--ink2);cursor:pointer;transition:background-color 160ms ease}
-.a .prm-seg button[aria-checked="true"]{background:#FDFDFB;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(27,27,25,.12)}
-.a .prm-plan{margin-top:12px;flex:1;display:flex;flex-direction:column;background:#FDFDFB;border-radius:var(--r-sm);box-shadow:0 1px 2px rgba(27,27,25,.06);padding:16px 20px 16px}
+.a .prm-seg button[aria-checked="true"]{background:#fdfdfd;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(27,27,27,.12)}
+.a .prm-plan{margin-top:12px;flex:1;display:flex;flex-direction:column;background:#fdfdfd;border-radius:var(--r-sm);box-shadow:0 1px 2px rgba(27,27,27,.06);padding:16px 20px 16px}
 .a .prm-plan .pr-price{margin-top:0}
 .a .prm-plan .pr-price b{font-size:36px}
 .a .prm-plan .pr-terms{margin-top:4px}
