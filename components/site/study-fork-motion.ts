@@ -7,7 +7,7 @@
  */
 export type Kind = "tox" | "pd" | "pk" | "other";
 export const W = 340, H = 260;
-const INK = "#1b1b19", FAINT = "#adada6", TRACK = "#e9e9e4", ACC = "#edef5c";
+const INK = "#0d0d0d", FAINT = "#adadad", TRACK = "#e9e9e9", ACC = "#d4d4d4";
 let reduce = false;
 export function setReduced(v: boolean) { reduce = v; }
 var cl=function(x){return x<0?0:x>1?1:x},eo=function(t){t=cl(t);return 1-Math.pow(1-t,4)},

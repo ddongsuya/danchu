@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./look-site.css";
 import { SITE_DESC, SITE_KEYWORDS, SITE_TITLE, SITE_URL, shareMeta } from "@/lib/share-meta";
 
 const TITLE = SITE_TITLE;

@@ -11,8 +11,8 @@
 .a .rqk:focus-visible{outline-offset:6px}
 .a .rqk canvas{display:block;width:min(100%,340px,calc((var(--vhpx,100svh) - 340px) * 17 / 13));aspect-ratio:17/13}
 .a .rqk .t{display:flex;flex-direction:column;align-items:center;gap:8px}
-.a .rqk b{font-size:clamp(32px,3.4vw,48px);font-weight:500;letter-spacing:-.03em;line-height:1}
-.a .rqk small{font-size:15px;color:var(--muted)}
+.a .rqk b{font-size:clamp(36px,3.4vw,48px);font-weight:500;letter-spacing:-.03em;line-height:1}
+.a .rqk small{font-size:16px;color:var(--muted)}
 @media (hover:hover) and (pointer:fine){ .a .rqk:hover b{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:8px} }
 /* 고른 뒤 다음 화면이 열리기 전까지 화면을 덮는 바탕. 그래픽이 퍼지는 동안 가운데에서 원으로 열린다 */
 .rqcover{position:fixed;inset:0;z-index:var(--z-overlay);background:var(--paper);clip-path:circle(0 at 50% 50%);visibility:hidden;pointer-events:none}
@@ -29,12 +29,12 @@
  /* 휴대폰: 엄지로 누르기 쉬운 2×2 타일. 그래픽이 타일 위를 채우고 이름은 아래 왼쪽 */
  .a .rqf{padding:24px 0 32px}
  .a.onescreen main > .rqf:first-child{padding-top:24px}
- .a .rqf h1{margin-bottom:20px;font-size:30px}
+ .a .rqf h1{margin-bottom:20px;font-size:28px}
  .a .rqfork{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
- .a .rqk{align-items:flex-start;gap:4px;padding:12px 12px 14px;background:var(--band);border-radius:2px;height:100%}
+ .a .rqk{align-items:flex-start;gap:4px;padding:12px 12px 12px;background:var(--band);border-radius:var(--r-sm);height:100%}
  .a .rqk canvas{width:min(100%,calc((var(--vhpx,100svh) - 60px - 230px) / 2 * 17 / 13));margin:0 auto 4px}
  .a .rqk .t{align-items:flex-start;gap:2px}
- .a .rqk b{font-size:26px}
+ .a .rqk b{font-size:28px}
  .a .rqk small{font-size:13px}
 }
 
@@ -42,7 +42,7 @@
    네 갈래 화면과 같은 결: 상자·구분선 없이 큰 글씨 두 갈래. 머리 오른쪽에 Tox 그래픽을 두어 앞 화면과 잇는다 */
 .a .tx{padding:40px 0 64px}
 .a .txhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:start;margin-bottom:56px}
-.a .rqback{display:inline-flex;gap:8px;margin-bottom:24px;font-size:15px;color:var(--muted);text-decoration:none}
+.a .rqback{display:inline-flex;gap:8px;margin-bottom:24px;font-size:16px;color:var(--muted);text-decoration:none}
 .a .rqback:hover{color:var(--ink)}
 .a .tx .lead{margin:20px 0 0;color:var(--muted);font-size:18px;line-height:1.6}
 .a .txmark{display:block;width:min(240px,calc((var(--vhpx,100svh) - 560px) * 17 / 13));aspect-ratio:17/13}
@@ -50,22 +50,22 @@
 .a .txpick > li{min-width:0}
 .a .txpick a{display:grid;gap:12px;color:var(--ink);text-decoration:none;transition:transform 160ms var(--eo)}
 .a .txpick a:active{transform:scale(.98)}
-.a .txpick h2{display:flex;align-items:baseline;gap:16px;font-size:clamp(32px,3.4vw,48px);font-weight:500;letter-spacing:-.03em;line-height:1.15;margin:0;text-wrap:balance}
+.a .txpick h2{display:flex;align-items:baseline;gap:16px;font-size:clamp(36px,3.4vw,48px);font-weight:500;letter-spacing:-.03em;line-height:1.15;margin:0;text-wrap:balance}
 .a .txpick .ar{display:inline-block;font-size:.7em;transition:transform 200ms var(--eo)}
-.a .txpick p{margin:0;color:var(--ink2);font-size:17px;line-height:1.6;max-width:34em}
-.a .txpick .ex{margin-top:8px;color:var(--muted);font-size:15px;line-height:1.75;text-wrap:pretty}
+.a .txpick p{margin:0;color:var(--ink2);font-size:18px;line-height:1.6;max-width:34em}
+.a .txpick .ex{margin-top:8px;color:var(--muted);font-size:16px;line-height:1.75;text-wrap:pretty}
 .a .txpick .ex span + span::before{content:" · "}
 .a .txtabs,.a .txcta{display:none}
 .a .txpick.one{grid-template-columns:minmax(0,1fr)}
 .a .txpick.one p{max-width:44em}
 /* 다른 갈래가 맞는 경우: 한 줄에 셋 */
 .a .txelse{margin-top:56px}
-.a .txelse .h{margin:0 0 12px;font-size:15px;font-weight:500;color:var(--ink)}
+.a .txelse .h{margin:0 0 12px;font-size:16px;font-weight:500;color:var(--ink)}
 .a .txelse ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 32px;list-style:none;margin:0;padding:0}
-.a .txelse a{display:flex;justify-content:flex-start;align-items:baseline;gap:12px;padding:12px 0;color:var(--muted);font-size:15px;text-decoration:none}
-.a .txelse a b{color:var(--ink);font-weight:500;white-space:nowrap;display:inline-flex;gap:6px}
+.a .txelse a{display:flex;justify-content:flex-start;align-items:baseline;gap:12px;padding:12px 0;color:var(--muted);font-size:16px;text-decoration:none}
+.a .txelse a b{color:var(--ink);font-weight:500;white-space:nowrap;display:inline-flex;gap:4px}
 .a .txelse a .ar{transition:transform 200ms var(--eo)}
-.a .txfoot{margin:40px 0 0;color:var(--muted);font-size:15px}
+.a .txfoot{margin:40px 0 0;color:var(--muted);font-size:16px}
 .a .txfoot a{color:var(--ink);text-underline-offset:4px;margin-left:8px;white-space:nowrap}
 @media (hover:hover) and (pointer:fine){
  .a .txpick a:hover h2{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:8px}
@@ -78,28 +78,28 @@
  .a.onescreen main > .tx:first-child{padding-top:16px}
  .a .tx.hascta{padding-bottom:96px}
  /* 네 갈래 탭: 지금 갈래는 채움 */
- .a .txtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:24px;border:1px solid var(--line);border-radius:2px;overflow:hidden}
- .a .txtabs a{display:flex;align-items:center;justify-content:center;height:44px;font-size:15px;font-weight:500;color:var(--ink2);text-decoration:none;transition:background-color 160ms ease}
+ .a .txtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:24px;border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden}
+ .a .txtabs a{display:flex;align-items:center;justify-content:center;height:44px;font-size:16px;font-weight:500;color:var(--ink2);text-decoration:none;transition:background-color 160ms ease}
  .a .txtabs a + a{border-left:1px solid var(--line)}
  .a .txtabs a[aria-current="page"]{background:var(--ink);color:var(--paper)}
  .a .txtabs a:active{background:var(--band)}
  .a .rqback{display:none}
  .a .txhead{grid-template-columns:minmax(0,1fr);margin-bottom:20px}
  .a .txmark{display:none}
- .a .tx h1{font-size:32px}
- .a .tx .lead{margin-top:8px;font-size:15px;line-height:1.55}
+ .a .tx h1{font-size:36px}
+ .a .tx .lead{margin-top:8px;font-size:16px;line-height:1.55}
  .a .txpick{grid-template-columns:minmax(0,1fr);gap:0}
  /* Tox 두 갈래: 화살표가 오른쪽 끝에 붙은 큰 줄 */
  .a .txpick{gap:8px}
- .a .txpick a{gap:4px;padding:16px;background:var(--band);border-radius:2px}
- .a .txpick h2{font-size:24px;justify-content:space-between}
+ .a .txpick a{gap:4px;padding:16px;background:var(--band);border-radius:var(--r-sm)}
+ .a .txpick h2{font-size:22px;justify-content:space-between}
  .a .txpick p{font-size:14px;line-height:1.5}
  .a .txpick .ex{display:none}
  /* 한 갈래(PD·PK·Other): 제목은 아래 고정 버튼이 맡고, 여기선 들어가는 항목을 칩으로 */
  .a .txpick.one a{padding:0;background:none;pointer-events:none}
  .a .txpick.one h2{display:none}
- .a .txpick.one .ex{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
- .a .txpick.one .ex span{display:inline-flex;align-items:center;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:2px;font-size:13px;color:var(--ink2);white-space:nowrap}
+ .a .txpick.one .ex{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+ .a .txpick.one .ex span{display:inline-flex;align-items:center;height:28px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:13px;color:var(--ink2);white-space:nowrap}
  .a .txpick .ex span + span::before{content:none}
  .a .txelse{margin-top:24px}
  .a .txelse .h{font-size:14px;margin-bottom:4px}
@@ -109,10 +109,10 @@
  .a .hascta .txfoot{display:none}
  .a .txfoot a{display:inline-block;margin:4px 0 0}
  /* 아래 고정 버튼: 엄지 닿는 자리, 홈 표시줄 위로 */
- .a .txcta{display:block;position:fixed;left:0;right:0;bottom:0;z-index:var(--z-nav);padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--paper);box-shadow:0 -8px 24px rgba(27,27,25,.06)}
+ .a .txcta{display:block;position:fixed;left:0;right:0;bottom:0;z-index:var(--z-nav);padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--paper);box-shadow:0 -8px 24px rgba(27,27,27,.06)}
  .a .txcta .btn{width:100%;height:52px;font-size:16px}
 }
 
 /* 사전예약 기간 안내 (lib/prereg.ts). 요청서는 둘러볼 수 있고, 새 계정의 보내기는 API 가 막는다 */
-.a .rq-pre{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 24px;padding:12px 16px;border-radius:2px;background:var(--band);font-size:14.5px;line-height:1.5;color:var(--ink2)}
+.a .rq-pre{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 24px;padding:12px 16px;border-radius:var(--r-sm);background:var(--band);font-size:14px;line-height:1.5;color:var(--ink2)}
 .a .rq-pre a{font-weight:600;color:var(--ink);text-underline-offset:3px}
