@@ -23,7 +23,7 @@ export function earlyDoneMail(v: EarlyMailInput, at: Date = new Date()): { subje
   ];
   const td = "border-top:1px solid #e3e3dd;padding:8px 0;vertical-align:top";
   const table = rows
-    .map(([k, val]) => `<tr><td style="${td};color:#61615c;width:96px;padding-right:12px">${esc(k)}</td><td style="${td}">${esc(val)}</td></tr>`)
+    .map(([k, val]) => `<tr><td style="${td};color:#5d5d5d;width:96px;padding-right:12px">${esc(k)}</td><td style="${td}">${esc(val)}</td></tr>`)
     .join("");
   return {
     subject: "[단추] 사전예약 완료",

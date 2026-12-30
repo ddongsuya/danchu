@@ -62,7 +62,7 @@ export function ContractPages({ draft }: { draft: ContractDraft }) {
         )}
 
         <section className="ct__art">
-          <h2>별표. 시험 목록</h2>
+          <h2>별표. 시험 목록과 시험 조건</h2>
           <table className="ct__tbl">
             <thead>
               <tr>
@@ -98,6 +98,16 @@ export function ContractPages({ draft }: { draft: ContractDraft }) {
               </tr>
             </tfoot>
           </table>
+          {d.conditions.map((c) => (
+            <table key={c.category} className="ct__tbl">
+              <thead>
+                <tr><th colSpan={2}>{c.category} 조건</th></tr>
+              </thead>
+              <tbody>
+                {c.rows.map(([k, v]) => <tr key={k}><td>{k}</td><td>{v}</td></tr>)}
+              </tbody>
+            </table>
+          ))}
         </section>
 
         {/* 맺음말·날짜·서명란은 한 쪽에 함께 (인쇄에서 서명란만 다음 쪽으로 넘어가지 않게) */}

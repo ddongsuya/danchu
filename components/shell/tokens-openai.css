@@ -8,40 +8,41 @@
    랜딩(.a)은 그대로 둔다(사용자 11-26, 랜딩은 시안 보고 정함). */
 
 .pt {
-  --brand: #1b1b19;
-  --brand-dark: #33332f;
-  --brand-tint: #efefea;   /* 고른 것·바뀐 칸의 옅은 바탕 */
-  --brand-line: #d2d2ca;
-  --acc-fill: #e4e4de;     /* 예전 형광펜 진하게 → 선 색. 글자 바탕으로만 남은 곳용 */
+  --brand: #0d0d0d;
+  --brand-dark: #2b2b2b;
+  --brand-tint: #efefef;   /* 고른 것·바뀐 칸의 옅은 바탕 */
+  --brand-line: #d4d4d4;
+  --acc-fill: #e6e6e6;     /* 예전 형광펜 진하게 → 선 색. 글자 바탕으로만 남은 곳용 */
 
-  --ink: #1b1b19;
-  --ink-2: #33332f;
-  --body: #33332f;
-  --muted: #64645d;
-  --placeholder: #6a6a63;
-  --faint: #a8a8a0;
+  --ink: #0d0d0d;
+  --ink-2: #2b2b2b;
+  --body: #2b2b2b;
+  --muted: #5d5d5d;
+  --placeholder: #6b6b6b;
+  --faint: #a7a7a7;
 
-  --input-line: #c9c9c0;
-  --card-line: #e4e4de;
-  --dash: #d2d2ca;
-  --track: #ecece8;
+  --input-line: #8a8a8a;
+  --card-line: #e6e6e6;
+  --dash: #d4d4d4;
+  --track: #ececec;
 
-  --surface: #ecece8;      /* 바깥 캔버스 */
-  --white: #fdfdfb;        /* 본문 패널 */
-  --band: #f3f3ef;
-  --on-brand: #fdfdfb;
+  --surface: #f3f3f3;      /* 바깥 캔버스 */
+  --white: #fdfdfd;        /* 본문 패널 */
+  --band: #ececec;
+  --on-brand: #fdfdfd;
 
   --error-bg: #f8e7e3;
   --error-fg: #a3382c;
   --ok-bg: #e3f0e8;
   --ok-fg: #2c6a4c;
-  --warn-bg: #f3f3ef;      /* 주의는 색 없이 */
-  --warn-fg: #1b1b19;
+  --warn-bg: #f3f3f3;      /* 주의는 색 없이 */
+  --warn-fg: #0d0d0d;
   --ok: var(--ok-fg);      /* portal.css 의 "완료도 잉크" 덮어쓰기를 되돌린다 (A: 완료는 초록) */
 
   --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 14px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
   --r-pill: 999px;
 
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
@@ -52,35 +53,35 @@
 }
 
 :root[data-theme="dark"] .pt {
-  --brand: #ececE6;
-  --brand-dark: #cfcfc8;
-  --brand-tint: #2b2b27;
-  --brand-line: #45453f;
-  --acc-fill: #3a3a35;
+  --brand: #ececec;
+  --brand-dark: #cfcfcf;
+  --brand-tint: #2b2b2b;
+  --brand-line: #454545;
+  --acc-fill: #3a3a3a;
 
-  --ink: #ececE6;
-  --ink-2: #cfcfc8;
-  --body: #cfcfc8;
-  --muted: #a3a39b;
-  --placeholder: #9a9a92;
-  --faint: #6a6a63;
+  --ink: #ececec;
+  --ink-2: #cfcfcf;
+  --body: #cfcfcf;
+  --muted: #a2a2a2;
+  --placeholder: #999999;
+  --faint: #6b6b6b;
 
-  --input-line: #4a4a44;
-  --card-line: #2f2f2b;
-  --dash: #4a4a44;
-  --track: #2a2a26;
+  --input-line: #4a4a4a;
+  --card-line: #2f2f2f;
+  --dash: #4a4a4a;
+  --track: #2a2a2a;
 
-  --surface: #151513;
-  --white: #1f1f1c;
-  --band: #272723;
-  --on-brand: #151513;
+  --surface: #151515;
+  --white: #1f1f1f;
+  --band: #272727;
+  --on-brand: #151515;
 
   --error-bg: #3a201c;
   --error-fg: #eba297;
   --ok-bg: #1b3126;
   --ok-fg: #94cfab;
-  --warn-bg: #272723;
-  --warn-fg: #ececE6;
+  --warn-bg: #272727;
+  --warn-fg: #ececec;
 }
 
 .pt ::selection { background: var(--ink); color: var(--white); }

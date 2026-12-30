@@ -6,7 +6,7 @@
 .a .lk{font-size:13px;color:var(--muted);margin:0 0 8px}
 .a .lk + .lf,.a .lk + .lt{margin-bottom:28px}
 .a .lf,.a .lt{display:grid;gap:2px}
-.a .lf label,.a .lt a{padding:6px 0 6px 16px;border-left:2px solid var(--line);color:var(--muted);font-size:15px;cursor:pointer;text-decoration:none;transition:color 160ms ease,border-color 160ms ease}
+.a .lf label,.a .lt a{padding:4px 0 4px 16px;border-left:2px solid var(--line);color:var(--muted);font-size:16px;cursor:pointer;text-decoration:none;transition:color 160ms ease,border-color 160ms ease}
 .a #p-all:checked ~ .lside label[for=p-all],.a #p-drug:checked ~ .lside label[for=p-drug],.a #p-bio:checked ~ .lside label[for=p-bio],.a #p-cgt:checked ~ .lside label[for=p-cgt],.a #p-hf:checked ~ .lside label[for=p-hf],.a #p-cos:checked ~ .lside label[for=p-cos],.a #p-dev:checked ~ .lside label[for=p-dev],.a #p-chem:checked ~ .lside label[for=p-chem]{color:var(--ink);font-weight:500;border-left-color:var(--ink)}
 .a #p-all:focus-visible ~ .lside label[for=p-all],.a #p-drug:focus-visible ~ .lside label[for=p-drug],.a #p-bio:focus-visible ~ .lside label[for=p-bio],.a #p-cgt:focus-visible ~ .lside label[for=p-cgt],.a #p-hf:focus-visible ~ .lside label[for=p-hf],.a #p-cos:focus-visible ~ .lside label[for=p-cos],.a #p-dev:focus-visible ~ .lside label[for=p-dev],.a #p-chem:focus-visible ~ .lside label[for=p-chem]{outline:2px solid var(--acc);outline-offset:2px}
 .a .lt a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -24,13 +24,13 @@
 /* 마지막 주제도 목차를 누르면 화면 위까지 올라오도록 목록 아래에 여유를 둔다(넓은 화면만) */
 @media (min-width:861px){.a .lbody{padding-bottom:max(0px,calc(100svh - 300px))}}
 .a .ltopic + .ltopic{margin-top:56px}
-.a .ltopic h2{font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.3;margin:0 0 14px;text-wrap:balance}
+.a .ltopic h2{font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.3;margin:0 0 12px;text-wrap:balance}
 .a .ltopic ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
-.a .ldoc{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) auto;gap:8px 24px;align-items:baseline;padding:18px 0;border-bottom:1px solid var(--line)}
-.a .ldoc b{font-weight:600;font-size:16.5px;letter-spacing:-.01em}
-.a .ldoc p{margin:0;font-size:15.5px;line-height:1.65;color:var(--ink2);max-width:40em}
+.a .ldoc{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) auto;gap:8px 24px;align-items:baseline;padding:16px 0;border-bottom:1px solid var(--line)}
+.a .ldoc b{font-weight:600;font-size:16px;letter-spacing:-.01em}
+.a .ldoc p{margin:0;font-size:16px;line-height:1.65;color:var(--ink2);max-width:40em}
 .a .ldoc small{display:block;margin-top:4px;font-size:13px;line-height:1.5;color:var(--muted)}
-.a .ldoc > a{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:14.5px;font-weight:500;color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;white-space:nowrap;transition:transform 160ms var(--eo)}
+.a .ldoc > a{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:14px;font-weight:500;color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;white-space:nowrap;transition:transform 160ms var(--eo)}
 .a .ldoc > a:active{transform:scale(.97)}
 .a .ldoc > a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .a .ldisc{margin:40px 0 0;font-size:14px;line-height:1.7;color:var(--muted);max-width:46em}
@@ -45,11 +45,11 @@
  .a .lt,.a #lk-t{display:none}
  .a .lk + .lf{margin-bottom:0}
  .a .lf{display:flex;flex-wrap:wrap;gap:8px}
- .a .lf label{border:1px solid var(--line);border-radius:2px;padding:0 12px;height:36px;display:inline-flex;align-items:center;white-space:nowrap}
+ .a .lf label{border:1px solid var(--line);border-radius:var(--r-sm);padding:0 12px;height:36px;display:inline-flex;align-items:center;white-space:nowrap}
  .a .lib #p-all:checked ~ .lside label[for=p-all],.a .lib #p-drug:checked ~ .lside label[for=p-drug],.a .lib #p-bio:checked ~ .lside label[for=p-bio],.a .lib #p-cgt:checked ~ .lside label[for=p-cgt],.a .lib #p-hf:checked ~ .lside label[for=p-hf],.a .lib #p-cos:checked ~ .lside label[for=p-cos],.a .lib #p-dev:checked ~ .lside label[for=p-dev],.a .lib #p-chem:checked ~ .lside label[for=p-chem]{border-color:var(--ink)}
  .a .ldoc{grid-template-columns:1fr;gap:4px;padding:16px 0}
  .a .ldoc > a{justify-self:start;min-height:40px}
  .a .ltopic + .ltopic{margin-top:40px}
- .a .ltopic h2{font-size:19px}
+ .a .ltopic h2{font-size:18px}
 }
 .a .lib{scroll-margin-top:72px}

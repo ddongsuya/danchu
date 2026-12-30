@@ -33,7 +33,7 @@ export function about(cv: HTMLDivElement, P: boolean): Tl {
     const p = document.createElementNS(svgNS, "path");
     const a = { x: cli.x + cli.w / 2, y: cli.y + cli.h }, b = { x: x + orgW / 2, y: orgY };
     p.setAttribute("d", `M${a.x} ${a.y} C${a.x} ${(a.y + b.y) / 2} ${b.x} ${(a.y + b.y) / 2} ${b.x} ${b.y}`);
-    p.setAttribute("fill", "none"); p.setAttribute("stroke", "#ADADA6"); p.setAttribute("stroke-width", "1.5");
+    p.setAttribute("fill", "none"); p.setAttribute("stroke", "#adadad"); p.setAttribute("stroke-width", "1.5");
     p.setAttribute("pathLength", "1"); p.setAttribute("stroke-dasharray", "1"); p.setAttribute("stroke-dashoffset", "1");
     svg.appendChild(p);
     return p;
@@ -52,15 +52,15 @@ export function about(cv: HTMLDivElement, P: boolean): Tl {
   const replies = KS.map((k, i) => {
     const d = sheet(world, orgX[i] + (orgW - dw) / 2, orgY - dh - 20, dw, dh);
     if (k === "A") {
-      el(d, "", null, { left: "0", right: "0", top: "0", height: "30px", background: "#2B2B28" });
-      box(el(d, "rl-mono", "견적서.pdf", { color: "#F4F4F0", fontSize: "12px" }), 12, 8);
+      el(d, "", null, { left: "0", right: "0", top: "0", height: "30px", background: "#2b2b2b" });
+      box(el(d, "rl-mono", "견적서.pdf", { color: "#f4f4f4", fontSize: "12px" }), 12, 8);
       bars(d, 14, [46, 64, 82], [dw - 60, dw - 90, dw - 70], 7);
       box(el(d, "rl-num", "합계 312,000,000원", { fontSize: px(P ? 13 : 14), fontWeight: "650" }), 14, dh - 34);
     } else if (k === "B") {
-      box(el(d, "rl-mono", "회신.xlsx", { fontSize: "12px", color: "#61615C" }), 12, 10);
-      const g = box(el(d, "", null, { borderTop: "1px solid #D9D9D3", borderLeft: "1px solid #D9D9D3" }), 10, 32, dw - 20, dh - 44);
+      box(el(d, "rl-mono", "회신.xlsx", { fontSize: "12px", color: "#5d5d5d" }), 12, 10);
+      const g = box(el(d, "", null, { borderTop: "1px solid #d9d9d9", borderLeft: "1px solid #d9d9d9" }), 10, 32, dw - 20, dh - 44);
       const cw = (dw - 20) / 3, ch = (dh - 44) / 4;
-      for (let r = 0; r < 4; r++) for (let q = 0; q < 3; q++) box(el(g, "", null, { borderRight: "1px solid #D9D9D3", borderBottom: "1px solid #D9D9D3" }), q * cw, r * ch, cw, ch);
+      for (let r = 0; r < 4; r++) for (let q = 0; q < 3; q++) box(el(g, "", null, { borderRight: "1px solid #d9d9d9", borderBottom: "1px solid #d9d9d9" }), q * cw, r * ch, cw, ch);
       box(el(g, "rl-mono", "2.98억", { fontSize: "13px", fontWeight: "600", textAlign: "right" }), cw * 2, ch * 3 + ch / 2 - 9, cw - 6);
     } else {
       box(el(d, "rl-hd", "RE: 견적 회신드립니다", { fontSize: px(P ? 13 : 14) }), 12, 12);
@@ -85,7 +85,7 @@ export function about(cv: HTMLDivElement, P: boolean): Tl {
   const reqMk = box(el(req, "rl-mk", null, { zIndex: "-1" }), 18, P ? 40 : 36, P ? 128 : 118, P ? 14 : 13);
   box(el(req, "rl-sm", "반복투여독성 4주 · 설치류"), 22, P ? 60 : 56);
   bars(req, 24, [100, 124, 148, 184, 208, 232], [180, 140, 170, 120, 190, 150]);
-  box(el(req, "rl-mono", "A-101", { fontSize: "12px", border: "1px solid #1B1B19", padding: "1px 6px" }), sw - 74, sh - 34);
+  box(el(req, "rl-mono", "A-101", { fontSize: "12px", border: "1px solid #0d0d0d", padding: "1px 6px" }), sw - 74, sh - 34);
 
   // 3. 사본 → 같은 양식 회신 (앞: 요청서, 뒤: 견적서)
   const cw2 = P ? 176 : 210, ch2 = P ? 200 : 178;
@@ -114,14 +114,14 @@ export function about(cv: HTMLDivElement, P: boolean): Tl {
   const lw = P ? 150 : 220, colW = (tw - lw) / 3, rh = P ? 70 : 64, tfs = P ? 23 : 22;
   const tbl = box(el(world), tx, ty, tw, rh * 6);
   const heads = KS.map((k, i) => box(el(tbl, "rl-hd", `기관 ${k}`, { fontSize: px(tfs), textAlign: "right" }), lw + i * colW, 8, colW - 8));
-  const topRule = box(el(tbl, "", null, { background: "#1B1B19", height: "2px", transformOrigin: "0 50%" }), 0, rh - 12, tw, 2);
+  const topRule = box(el(tbl, "", null, { background: "#0d0d0d", height: "2px", transformOrigin: "0 50%" }), 0, rh - 12, tw, 2);
   const rowLabels: HTMLElement[] = [], rules: HTMLElement[] = [];
   const cells: Record<string, HTMLElement[]> = { A: [], B: [], C: [] };
   const rowMk = box(el(tbl, "rl-mk", null, { opacity: "0.5" }), -12, rh * 4 - 4, tw + 24, rh - 14);
   const bMk = box(el(tbl, "rl-mk"), lw + colW * 2 - 8 - (P ? 66 : 70), rh * 4 + (P ? 4 : 2), P ? 66 : 70, rh - 30);
   ITEMS.concat(["합계"]).forEach((n, r) => {
     const y = rh * (r + 1);
-    rowLabels.push(box(el(tbl, "", n, { fontSize: px(tfs), fontWeight: r === 4 ? "700" : "500", color: r === 4 ? "#1B1B19" : "#33332F", whiteSpace: "nowrap" }), 0, y + 4));
+    rowLabels.push(box(el(tbl, "", n, { fontSize: px(tfs), fontWeight: r === 4 ? "700" : "500", color: r === 4 ? "#0d0d0d" : "#2b2b2b", whiteSpace: "nowrap" }), 0, y + 4));
     if (r < 4) rules.push(box(el(tbl, "rl-rule", null, { transformOrigin: "0 50%" }), 0, y + rh - 14, tw));
     KS.forEach((k, i) => {
       const v = r < 4 ? V[k][r] : T(k);
@@ -175,7 +175,7 @@ export function about(cv: HTMLDivElement, P: boolean): Tl {
   tl.to(lines, { attr: { "stroke-dashoffset": 1 }, duration: 0.5, ease: "power2.inOut" }, c1 + 0.4);
   cam.to(tl, c1 + 0.6, P ? 300 : 600, P ? 300 : 250, P ? 1.25 : 1.35, 1.1);
   // 합계 위치가 제각각인 곳을 짚는다
-  tl.fromTo(pileTotals, { backgroundColor: "rgba(237,239,92,0)" }, { backgroundColor: "rgba(237,239,92,1)", duration: 0.25, stagger: 0.18 }, c1 + 1.7);
+  tl.fromTo(pileTotals, { backgroundColor: "rgba(209,209,209,0)" }, { backgroundColor: "rgba(209,209,209,1)", duration: 0.25, stagger: 0.18 }, c1 + 1.7);
 
   // ---------- 2. 치우고 요청서 한 장 ----------
   const c2 = C[2];

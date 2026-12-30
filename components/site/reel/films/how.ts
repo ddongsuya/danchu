@@ -60,8 +60,8 @@ export function how(cv: HTMLDivElement, P: boolean): Tl {
   const choice = KS.map((k, i) => {
     const wrap = box(el(cv), lx(i) + 8, chY, LW - 16, chH);
     const half = (LW - 16 - 6) / 2;
-    const yes = box(el(wrap, "rl-chip", "참여", { fontSize: px(P ? 16 : 16), borderColor: "#ADADA6" }), 0, 0, half, chH);
-    const no = box(el(wrap, "rl-chip", "불참", { fontSize: px(P ? 16 : 16), borderColor: "#ADADA6" }), half + 6, 0, half, chH);
+    const yes = box(el(wrap, "rl-chip", "참여", { fontSize: px(P ? 16 : 16), borderColor: "#adadad" }), 0, 0, half, chH);
+    const no = box(el(wrap, "rl-chip", "불참", { fontSize: px(P ? 16 : 16), borderColor: "#adadad" }), half + 6, 0, half, chH);
     return { wrap, yes, no, pick: k === "C" ? no : yes };
   });
 
@@ -77,7 +77,7 @@ export function how(cv: HTMLDivElement, P: boolean): Tl {
     });
     return c;
   });
-  const cOff = box(el(cv, "rl-hd", "불참", { fontSize: px(P ? 20 : 20), color: "#61615C", textAlign: "center" }), lx(2), detY + 30, LW);
+  const cOff = box(el(cv, "rl-hd", "불참", { fontSize: px(P ? 20 : 20), color: "#5d5d5d", textAlign: "center" }), lx(2), detY + 30, LW);
 
   // 4. 견적서 회신 (A·B)
   const qY = P ? detY + detH + 14 : detY + detH + 12, qRow = P ? 46 : 30, qH = P ? 48 + qRow * 4 : 40 + qRow * 4;
@@ -91,7 +91,7 @@ export function how(cv: HTMLDivElement, P: boolean): Tl {
       vals.push(v);
     });
     const yT = (P ? 42 : 40) + 3 * qRow;
-    names.push(box(el(c, "rl-sm", "합계", { fontSize: px(P ? 15 : 13), color: "#1B1B19", fontWeight: "650" }), 12, yT));
+    names.push(box(el(c, "rl-sm", "합계", { fontSize: px(P ? 15 : 13), color: "#0d0d0d", fontWeight: "650" }), 12, yT));
     const tot = box(el(c, "rl-num", won(T(k)), { fontSize: px(P ? 19 : 16), textAlign: "right", fontWeight: "700" }), 0, P ? yT + 16 : yT - 2, LW - 16 - 12);
     return { c, names, vals, tot };
   });
@@ -101,7 +101,7 @@ export function how(cv: HTMLDivElement, P: boolean): Tl {
   const gls = ITEMS.concat(["합계"]).map((n, r) => box(el(cv, "", n, { fontSize: px(P ? 17 : 18), fontWeight: r === 3 ? "700" : "550", whiteSpace: P ? "normal" : "nowrap", width: px(G - 14), lineHeight: "1.2" }), P ? 10 : M, tY + 44 + r * tRow));
   const tTitle = box(el(cv, "rl-hd", "비교 견적", { fontSize: px(P ? 22 : 22) }), P ? 10 : M, tY - 2);
   const tMk = box(el(cv, "rl-mk", null, { zIndex: "0" }), (P ? 10 : M) - 4, tY + 14, P ? 92 : 98, 12);
-  const cCol = box(el(cv, "rl-num", "불참", { fontSize: px(P ? 17 : 18), color: "#61615C", textAlign: "center" }), lx(2), tY + 44 + 1.5 * tRow - 10, LW);
+  const cCol = box(el(cv, "rl-num", "불참", { fontSize: px(P ? 17 : 18), color: "#5d5d5d", textAlign: "center" }), lx(2), tY + 44 + 1.5 * tRow - 10, LW);
 
   // 6. 의뢰자에게 전달
   const rw = P ? 380 : 400, rh = P ? 330 : 290;
@@ -113,7 +113,7 @@ export function how(cv: HTMLDivElement, P: boolean): Tl {
     const y = 128 + i * (P ? 56 : 46);
     box(el(recv, "rl-rule"), 24, y - 10, rw - 48);
     const a = box(el(recv, "", `기관 ${k}`, { fontSize: "18px", whiteSpace: "nowrap" }), 24, y);
-    const b = box(el(recv, "rl-num", k === "C" ? "불참" : won(T(k)), { fontSize: "19px", fontWeight: k === "C" ? "500" : "700", color: k === "C" ? "#61615C" : "", textAlign: "right" }), 0, y, rw - 24);
+    const b = box(el(recv, "rl-num", k === "C" ? "불참" : won(T(k)), { fontSize: "19px", fontWeight: k === "C" ? "500" : "700", color: k === "C" ? "#5d5d5d" : "", textAlign: "right" }), 0, y, rw - 24);
     return [a, b];
   });
   void rTag;
@@ -159,7 +159,7 @@ export function how(cv: HTMLDivElement, P: boolean): Tl {
   choice.forEach((c, i) => {
     const t = c2 + 0.8 + [0, 0.45, 0.9][i];
     const isNo = c.pick === c.no;
-    tl.to(c.pick, { backgroundColor: isNo ? "#1B1B19" : "#EDEF5C", color: isNo ? "#F4F4F0" : "#1B1B19", borderColor: isNo ? "#1B1B19" : "#1B1B19", scale: 0.95, duration: 0.12 }, t)
+    tl.to(c.pick, { backgroundColor: isNo ? "#0d0d0d" : "#d4d4d4", color: isNo ? "#f4f4f4" : "#0d0d0d", borderColor: isNo ? "#0d0d0d" : "#0d0d0d", scale: 0.95, duration: 0.12 }, t)
       .to(c.pick, { scale: 1, duration: 0.25, ease: "back.out(3)" }, t + 0.12);
   });
   tl.to([lanes[2], heads[2], sums[2], choice[2].wrap], { autoAlpha: 0.38, duration: 0.4 }, c2 + 2.1);
@@ -168,7 +168,7 @@ export function how(cv: HTMLDivElement, P: boolean): Tl {
   const c3 = C[3];
   dets.forEach((d, i) => tl.fromTo(d, { autoAlpha: 0, clipPath: "inset(0 0 100% 0)", y: -10 }, { autoAlpha: 1, clipPath: "inset(0 0 0% 0)", y: 0, duration: 0.7, ease: "expo.out" }, c3 + 0.3 + i * 0.12));
   tl.fromTo(cOff, { autoAlpha: 0 }, { autoAlpha: 0.7, duration: 0.3 }, c3 + 0.5);
-  tl.to(sums.slice(0, 2), { backgroundColor: "#F5F6B4", duration: 0.25 }, c3 + 0.2).to(sums.slice(0, 2), { backgroundColor: "#FBFBF8", duration: 0.5 }, c3 + 1.2);
+  tl.to(sums.slice(0, 2), { backgroundColor: "#e6e6e6", duration: 0.25 }, c3 + 0.2).to(sums.slice(0, 2), { backgroundColor: "#fbfbfb", duration: 0.5 }, c3 + 1.2);
 
   // 4. 견적서 회신
   const c4 = C[4];
@@ -188,7 +188,7 @@ export function how(cv: HTMLDivElement, P: boolean): Tl {
     // 카드 안 줄 간격을 표 줄에 맞춘다
     q.names.forEach((n) => tl.to(n, { autoAlpha: 0, duration: 0.25 }, c5 + 0.3));
     q.vals.concat([q.tot]).forEach((v, r) => tl.to(v, { top: 44 + r * tRow + (P ? 2 : 0), duration: 0.8, ease: "expo.inOut" }, c5 + 0.25 + i * 0.06));
-    tl.to(q.c, { height: 44 + 4 * tRow, boxShadow: "0 0 0 rgba(0,0,0,0)", backgroundColor: "rgba(251,251,248,0)", duration: 0.8, ease: "expo.inOut" }, c5 + 0.25 + i * 0.06);
+    tl.to(q.c, { height: 44 + 4 * tRow, boxShadow: "0 0 0 rgba(0,0,0,0)", backgroundColor: "rgba(251,251,251,0)", duration: 0.8, ease: "expo.inOut" }, c5 + 0.25 + i * 0.06);
   });
   tl.fromTo(gls, { autoAlpha: 0, x: -14 }, { autoAlpha: 1, x: 0, duration: 0.45, ease: "expo.out", stagger: 0.06 }, c5 + 0.8);
   tl.fromTo(cCol, { autoAlpha: 0 }, { autoAlpha: 0.8, duration: 0.3 }, c5 + 1.0);

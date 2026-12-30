@@ -69,7 +69,7 @@ export function CompareBoard({ no, cols, rows, canSelect }: { no: string; cols: 
   // 휴대폰에서 3곳 이상이면 고른 2곳만 나란히. 차이도 그 2곳 사이에서 센다
   const twoUp = narrow && sorted.length > 2;
   const shown = useMemo(() => (twoUp ? pickCols(sorted, u.pick) : sorted), [twoUp, sorted, u.pick]);
-  const conds = useMemo(() => condRows(shown), [shown]);
+  const conds = useMemo(() => condRows(shown, rows), [shown, rows]);
   const diff = conds.filter((r) => !r.same);
   const same = conds.filter((r) => r.same);
   const many = sorted.length > 1;

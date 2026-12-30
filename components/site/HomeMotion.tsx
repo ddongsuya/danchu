@@ -67,9 +67,9 @@ export function HomeMotion() {
       const tl = gsap.timeline({ paused: true, defaults: { ease: "expo.out" } });
       const steps = $$(".gm-steps li", s), prog = $(".gm-steps .prog", s);
       const stepTo = (i: number, at: number) =>
-        tl.to(steps, { color: (k: number) => (k <= i ? "#1B1B19" : "#ADADA6"), duration: 0.3, ease: "power2.out" }, at)
+        tl.to(steps, { color: (k: number) => (k <= i ? "#0d0d0d" : "#adadad"), duration: 0.3, ease: "power2.out" }, at)
           .to(prog, { scaleX: (i + 1) / 3, duration: 0.6, ease: "power3.inOut" }, at);
-      tl.set(steps, { color: "#ADADA6" }, 0).set(prog, { scaleX: 0 }, 0);
+      tl.set(steps, { color: "#adadad" }, 0).set(prog, { scaleX: 0 }, 0);
       if (!W) paths.forEach((p) => gsap.set(p, { strokeDasharray: "none" }));
       tl.fromTo(doc, { y: 24, opacity: 0, rotation: -1.5 }, { y: 0, opacity: 1, rotation: 0, duration: 0.7 }, 0)
         .fromTo($$(".gm-doc dl div", s), { opacity: 0, x: -8 }, { opacity: 1, x: 0, duration: 0.4, stagger: 0.07 }, 0.25)
@@ -87,7 +87,7 @@ export function HomeMotion() {
         ride(tl, c, paths[i], at, 0.75, 44, 56);
         tl.to(c, { opacity: 0, scale: 0.6, duration: 0.2, ease: "power2.out" }, at + 0.72)
           .to(orgs[i], { opacity: 1, duration: 0.2, ease: "power2.out" }, at + 0.72)
-          .fromTo(orgs[i], { backgroundColor: "#E9E9E4" }, { backgroundColor: "#F4F4F0", duration: 0.6, ease: "power2.out", immediateRender: false }, at + 0.72);
+          .fromTo(orgs[i], { backgroundColor: "#e9e9e9" }, { backgroundColor: "#f4f4f4", duration: 0.6, ease: "power2.out", immediateRender: false }, at + 0.72);
       });
       const t2 = 2.0;
       stepTo(1, t2);
@@ -115,9 +115,9 @@ export function HomeMotion() {
     function ev(s: HTMLElement) {
       const tl = gsap.timeline({ paused: true, defaults: { ease: "expo.out" } });
       const chips = $$(".g-chip", s), rows = $$(".g-sr", s);
-      tl.fromTo(chips, { opacity: 0, y: 10, scale: 0.92, backgroundColor: "#E9E9E4", color: "#1B1B19" },
+      tl.fromTo(chips, { opacity: 0, y: 10, scale: 0.92, backgroundColor: "#e9e9e9", color: "#0d0d0d" },
         { opacity: 1, y: 0, scale: 1, duration: 0.45, stagger: 0.09, ease: "back.out(2)" }, 0.05)
-        .to(chips, { backgroundColor: "#1B1B19", color: "#F4F4F0", duration: 0.2, stagger: 0.09, ease: "power2.out" }, 0.3);
+        .to(chips, { backgroundColor: "#0d0d0d", color: "#f4f4f4", duration: 0.2, stagger: 0.09, ease: "power2.out" }, 0.3);
       rows.forEach((r, i) => {
         const at = 0.75 + i * 0.5;
         tl.fromTo(r, { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.6, ease: "power3.out" }, at)

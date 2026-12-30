@@ -93,23 +93,23 @@ export function invoiceMail(inv: BillingInvoiceRow, kind: MailKind): { subject: 
     overdue: `${m} 이용료 납부 기한(${dayLabel(inv.due_date)})이 지났어요. 확인 후 입금해 주세요. 이미 보내셨다면 입금일을 회신해 주세요.`,
   }[kind];
   const rows = invoiceItems(inv)
-    .map((i) => `<tr><td style="padding:8px 10px;border-bottom:1px solid #e9e9e4">${esc(i.label)}<br><span style="font-size:12px;color:#61615c">${esc(i.note)}</span></td><td style="padding:8px 10px;border-bottom:1px solid #e9e9e4;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap">${won(i.amount)}</td></tr>`)
+    .map((i) => `<tr><td style="padding:8px 10px;border-bottom:1px solid #e6e6e6">${esc(i.label)}<br><span style="font-size:12px;color:#5d5d5d">${esc(i.note)}</span></td><td style="padding:8px 10px;border-bottom:1px solid #e6e6e6;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap">${won(i.amount)}</td></tr>`)
     .join("");
   const total = `
-    <tr><td style="padding:8px 10px;color:#61615c">공급가액</td><td style="padding:8px 10px;text-align:right;font-variant-numeric:tabular-nums">${won(inv.supply_amount)}</td></tr>
-    <tr><td style="padding:8px 10px;color:#61615c">부가세 (10%)</td><td style="padding:8px 10px;text-align:right;font-variant-numeric:tabular-nums">${won(inv.vat)}</td></tr>
-    <tr><td style="padding:10px;font-weight:700;border-top:2px solid #1b1b19">합계</td><td style="padding:10px;text-align:right;font-weight:700;border-top:2px solid #1b1b19;font-variant-numeric:tabular-nums">${won(inv.total)}</td></tr>`;
+    <tr><td style="padding:8px 10px;color:#5d5d5d">공급가액</td><td style="padding:8px 10px;text-align:right;font-variant-numeric:tabular-nums">${won(inv.supply_amount)}</td></tr>
+    <tr><td style="padding:8px 10px;color:#5d5d5d">부가세 (10%)</td><td style="padding:8px 10px;text-align:right;font-variant-numeric:tabular-nums">${won(inv.vat)}</td></tr>
+    <tr><td style="padding:10px;font-weight:700;border-top:2px solid #0d0d0d">합계</td><td style="padding:10px;text-align:right;font-weight:700;border-top:2px solid #0d0d0d;font-variant-numeric:tabular-nums">${won(inv.total)}</td></tr>`;
   const pay = bank
     ? `<p style="margin:16px 0 0">입금 계좌: <b>${esc(bank.bank)} ${esc(bank.account)}</b> (예금주 ${esc(bank.holder)})<br>입금자명에 청구서 번호 <b>${esc(inv.invoice_no)}</b>를 적어 주세요.</p>`
     : `<p style="margin:16px 0 0">입금 계좌는 운영자가 이 메일 회신으로 따로 알려요.</p>`;
   const html = mailWrap(`
     <h2 style="margin:0 0 12px;font-size:20px">${m} 이용료 청구서</h2>
     <p>${lead}</p>
-    <p style="font-size:13px;color:#61615c;margin:0 0 8px">청구서 번호 ${esc(inv.invoice_no)} · 납부 기한 ${dayLabel(inv.due_date)}</p>
+    <p style="font-size:13px;color:#5d5d5d;margin:0 0 8px">청구서 번호 ${esc(inv.invoice_no)} · 납부 기한 ${dayLabel(inv.due_date)}</p>
     <table style="border-collapse:collapse;font-size:14px;width:100%;margin:8px 0">${rows}${total}</table>
     ${pay}
-    <p style="margin:24px 0"><a href="${esc(link)}" style="display:inline-block;background:#1b1b19;color:#f4f4f0;text-decoration:none;padding:13px 22px;border-radius:2px;font-weight:600;font-size:15px">청구서 보기</a></p>
-    <p style="font-size:13px;color:#61615c">견적별 내역은 청구서 화면에서 볼 수 있고, PDF로 저장할 수 있어요. 금액이 맞지 않으면 이 메일에 회신해 주세요.</p>`);
+    <p style="margin:24px 0"><a href="${esc(link)}" style="display:inline-block;background:#0d0d0d;color:#fdfdfd;text-decoration:none;padding:13px 22px;border-radius:8px;font-weight:600;font-size:15px">청구서 보기</a></p>
+    <p style="font-size:13px;color:#5d5d5d">견적별 내역은 청구서 화면에서 볼 수 있고, PDF로 저장할 수 있어요. 금액이 맞지 않으면 이 메일에 회신해 주세요.</p>`);
   return { subject, html };
 }
 

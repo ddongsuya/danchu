@@ -7,7 +7,7 @@ import { ArrowLeft, CaretLeft, CaretRight, X } from "@phosphor-icons/react";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
 import { DelayedSkeleton } from "@/components/ui/DelayedSkeleton";
-import { CONDS, itemOf, totalOf, weeksOf, second, type CompareCol, type CompareRowDef } from "@/lib/compare-board";
+import { condsFor, itemOf, totalOf, weeksOf, second, type CompareCol, type CompareRowDef } from "@/lib/compare-board";
 import { QUOTE_CHANGED_MESSAGE } from "@/lib/rpc";
 import { eulReul, gwaWa } from "@/lib/josa";
 import { md, payTerms } from "@/lib/format";
@@ -15,7 +15,6 @@ import { SELECTED_FLAG } from "./SelectedBanner";
 
 const full = (n: number | null | undefined) => (n ? n.toLocaleString("ko-KR") : "미입력");
 /** 패널 "조건"에서 뺄 줄: 금액·메모는 따로 보여 준다 */
-const PANEL_CONDS = CONDS.filter((c) => c.label !== "별도 비용" && c.label !== "결제 조건");
 
 /** 선정 확인창 본문. 동의 칸은 확인창이 실행할 때 읽는다 */
 function SelectBody({ col, onAgree }: { col: CompareCol; onAgree: (v: boolean) => void }) {
@@ -30,7 +29,7 @@ function SelectBody({ col, onAgree }: { col: CompareCol; onAgree: (v: boolean) =
       </dl>
       <label className="qp-agree">
         <input type="checkbox" onChange={(e) => onAgree(e.currentTarget.checked)} />
-        <span>견적서 원본(PDF)을 확인했고, 이 기관과 회사명·담당자 연락처를 계약 협의 목적으로 서로 주고받는 것에 동의합니다</span>
+        <span>{col.hasPdf ? "견적서 원본(PDF)을 확인했고" : "견적 내용을 확인했고"}, 이 기관과 회사명·담당자 연락처를 계약 협의 목적으로 서로 주고받는 것에 동의합니다</span>
       </label>
     </>
   );
@@ -151,7 +150,7 @@ export function QuotePanel({ no, col, rows, canSelect, modal, onClose, onPrev, o
           <section>
             <h3>조건</h3>
             <dl className="qp-props">
-              {PANEL_CONDS.map((c) => <div key={c.label}><dt>{c.label}</dt><dd>{c.val(col)}{c.sub?.(col) && <small>{c.sub(col)}</small>}</dd></div>)}
+              {condsFor(rows).filter((c) => c.label !== "별도 비용" && c.label !== "결제 조건").map((c) => <div key={c.label}><dt>{c.label}</dt><dd>{c.val(col)}{c.sub?.(col) && <small>{c.sub(col)}</small>}</dd></div>)}
             </dl>
           </section>
           <section>

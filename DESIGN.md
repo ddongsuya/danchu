@@ -2,37 +2,40 @@
 name: Danchu Research Workspace
 description: 비임상 시험의 요청과 견적 비교를 위한 차분한 연구 워크스페이스
 colors:
-  primary: "#1b1b19"
-  primary-deep: "#33332f"
-  accent: "#edef5c"
-  accent-tint: "#f5f6b4"
-  accent-line: "#e4e58e"
-  background: "#f4f4f0"
-  surface: "#fbfbf8"
-  text: "#1b1b19"
-  secondary: "#61615c"
-  border: "#d9d9d3"
-  dark-primary: "#efefea"
-  dark-background: "#191916"
-  dark-surface: "#222220"
+  primary: "#0d0d0d"
+  primary-deep: "#2b2b2b"
+  background: "#f3f3f3"
+  surface: "#fdfdfd"
+  control: "#ececec"
+  text: "#0d0d0d"
+  body: "#2b2b2b"
+  secondary: "#5d5d5d"
+  border: "#e6e6e6"
+  input-border: "#8a8a8a"
+  dark-primary: "#ececec"
+  dark-background: "#151515"
+  dark-surface: "#1f1f1f"
 typography:
+  scale: "12 13 14 16 18 22 28 36 48 56"
+  weights: "400 500 600"
   display:
-    fontFamily: "Host Grotesk, Pretendard Variable"
+    fontFamily: "Pretendard Variable"
     fontSize: "clamp(36px, 4.05vw, 56px)"
     fontWeight: 600
-    lineHeight: 1.27
     letterSpacing: "-0.04em"
   body:
-    fontFamily: "Host Grotesk, Pretendard Variable"
+    fontFamily: "Pretendard Variable"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.7
 rounded:
-  sm: "2px"
-  md: "2px"
-  lg: "4px"
+  sm: "6px"
+  md: "8px"
+  lg: "12px"
+  xl: "16px"
   pill: "999px"
 spacing:
+  base: "4px"
   sm: "8px"
   md: "16px"
   lg: "24px"
@@ -51,25 +54,31 @@ components:
 
 랜딩은 Persuade, 안내는 Read, 포털은 Operate. 연구를 시작하는 사람에게는 간결한 출발점을, 업무 중인 사람에게는 명확한 상태와 다음 행동을 제공한다. 제품 사실과 중립 원칙은 PRODUCT.md를 따른다. 스타일은 일반 CSS이며 Tailwind를 추가하지 않는다.
 
-## 로그인 뒤 화면: 방향 A "조용한 작업대" (2026-11-30)
+## 네 곳 공통 기준: 오픈AI 디자인 시스템 (2026-12-28 사용자 선택)
 
-의뢰자(/app)·기관(/cro)·운영자(/admin)·토큰 회신(/q)은 아래 규칙이 위 Colors·Typography·Shapes보다 우선한다. 랜딩(.a)은 그대로다(랜딩은 시안 보고 따로 정함).
-값은 `components/shell/tokens-openai.css`, 부품 모양은 `components/shell/look-a.css`. 시안: https://claude.ai/artifact/7aRj8TBgkWTKPfdZPppjgt
+랜딩(.a), 로그인 뒤 화면(.pt), 휴대폰, 에이전트 앱(danchuai)이 같은 값을 쓴다. 한 곳만 바꾸지 않는다.
+값은 공개 화면 `app/globals.css`, 로그인 뒤 `components/shell/tokens-openai.css`, 에이전트 `apps/mobile/src/constants/theme.ts`. 부품 모양은 `app/look-site.css`와 `components/shell/look-a.css`.
+비교 화면: https://claude.ai/artifact/3HYnLFc4JGYumqiBeNT6tn
 
-- 색: 따뜻한 중립 회색(바탕 #ecece8, 패널 #fdfdfb) + 잉크 #1b1b19 하나. 상태색은 실패(빨강)·완료(초록)에만. 주의는 색 없이 테두리. 노랑은 쓰지 않는다.
-- 글꼴: Pretendard 하나. 숫자·요청 번호도 같은 글꼴 + tabular-nums.
-- 모서리: 카드·패널 14, 입력 10, 작은 표시 6. 버튼·칩·세그먼트·상태 배지·아이콘 버튼은 알약.
+- 색: 무채색만. 글자·주 버튼 #0d0d0d, 본문 #2b2b2b, 보조 글자 #5d5d5d, 바깥 바탕 #f3f3f3, 본문 면 #fdfdfd, 회색 버튼 #ececec, 선 #e6e6e6, 입력 테두리 #8a8a8a. 노랑과 파랑은 쓰지 않는다. 상태색은 실패(빨강)·완료(초록)에만.
+- 대비: 글자 4.5:1 이상, 입력 테두리 3:1 이상. 누를 수 없는 버튼도 흐리게 하지 않고 옅은 바탕 + 보조 글자색.
+- 글꼴: Pretendard 하나, 굵기 400·500·600. 숫자·요청 번호는 tabular-nums.
+- 글자 크기: 12·13·14·16·18·22·28·36·48·56. 화면 제목은 PC 28, 휴대폰 22.
+- 간격: 4의 배수.
+- 모서리: 버튼·입력 8, 카드·패널 12, 창·시트 16. 필터·칩·세그먼트·상태 표시·아이콘 버튼만 알약.
+- 버튼: 주 버튼은 검정 바탕, 보조 버튼은 회색 바탕에 테두리 없음.
 - 표: 세로선 없음, 가로선 하나, 머리는 바탕 없이 회색 글자, 줄 높이 50 안팎.
 - 차이·강조: 바탕색이 아니라 값 앞 점 + 굵게.
 - 상세 열기: 넓은 화면은 오른쪽 드로어(바깥 흐림), 휴대폰은 아래에서 올라오는 시트(끌어 내려 닫기).
+- 확인: `node scripts/unify-scale.mjs --check`
 
 ## Colors
 
-모든 색의 실제 정의는 `app/globals.css`. 종이색 바탕(--surface)에 흑연 단색(--brand, --ink)을 쓰고, 형광펜 노랑(--acc-fill, --brand-tint)은 "차이"를 보여 줄 때만 쓴다. 예전 녹색(#246457 계열)은 2026-11-03에 메일 버튼까지 모두 걷어냈다. 메일처럼 CSS 변수를 못 쓰는 곳은 같은 값을 인라인으로 적는다(버튼 #1b1b19 바탕, #f4f4f0 글자, 모서리 2px). 공개·인증·포털·토큰 회신은 같은 토큰을 공유한다. 다크 모드는 `data-theme`의 CSS 변수로만 바꾼다. 성공·경고·오류 색은 의미가 있는 상태에 한해 사용한다. 꼬리말도 같은 테마를 유지한다.
+다크 모드는 로그인 뒤 화면만 `data-theme`의 CSS 변수로 바꾼다. 메일처럼 CSS 변수를 못 쓰는 곳은 같은 값을 인라인으로 적는다(버튼 #0d0d0d 바탕, #fdfdfd 글자, 모서리 8px).
 
 ## Typography
 
-라틴은 Host Grotesk, 한글은 셀프호스트 Pretendard Variable, 숫자·코드는 IBM Plex Mono(--font-sans, --font-mono). 한글은 keep-all, 긴 사용자 입력은 overflow-wrap으로 보호한다. 큰 제목은 56px 이내, -0.04em보다 좁게 하지 않는다. 포털 제목은 29px, 행 제목은 16px, 보조 정보는 12~14px. 요청 번호·금액·기간은 tabular-nums를 사용한다.
+한글은 keep-all, 긴 사용자 입력은 overflow-wrap으로 보호한다. 큰 제목은 56px 이내, -0.04em보다 좁게 하지 않는다. 요청 번호·금액·기간은 tabular-nums를 사용한다.
 
 ## Layout
 
@@ -83,11 +92,11 @@ components:
 
 ## Shapes
 
-모서리는 거의 각지게: 입력·버튼·알림 2px(--r-sm, --r-md), 큰 표면 4px(--r-lg). pill은 필터와 짧은 태그에 한한다. 네 구멍의 단추 마크를 공개와 포털에서 공통으로 사용한다. 아이콘은 Phosphor regular; 기존 양식의 SVG 아이콘은 기능을 보존한다.
+모서리 값은 위 공통 기준을 따른다. 네 구멍의 단추 마크를 공개와 포털에서 공통으로 사용한다. 아이콘은 Phosphor regular; 기존 양식의 SVG 아이콘은 기능을 보존한다.
 
 ## Components
 
-- 기본 행동은 채운 버튼, 보조 행동은 테두리 버튼, 문서 이동은 텍스트 링크.
+- 기본 행동은 채운 버튼, 보조 행동은 회색 바탕 버튼, 문서 이동은 텍스트 링크.
 - 시험 분야 필터는 aria-pressed, 상세 항목은 aria-expanded. 검색 결과 개수는 status로 안내.
 - 모바일 메뉴는 native dialog로 포커스를 가두고 Escape와 닫기 버튼을 제공한다.
 - 시험 제안은 기존 규칙을 그대로 사용한다. 네이티브 select가 상태 변경 때 재마운트되지 않도록 컴포넌트를 바깥에 정의한다.

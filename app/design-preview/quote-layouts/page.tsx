@@ -40,7 +40,7 @@ export default async function QuoteLayoutsPreview({ searchParams }: { searchPara
     );
   }
   return (
-    <div className="qprint" style={{ padding: "24px 0", background: "#e9e9e4" }}>
+    <div className="qprint" style={{ padding: "24px 0", background: "#e9e9e9" }}>
       <DocPages head={{ ...head, validUntil: "2026-12-07" }} data={data} style={style} />
     </div>
   );

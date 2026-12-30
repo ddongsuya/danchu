@@ -718,7 +718,7 @@ export function GuidePage({ head, items, part, parts, style, i, total, data }: {
 }
 
 export function brandVars(style: QuoteStyle): React.CSSProperties {
-  const c = style.brandColor && /^#[0-9a-f]{6}$/i.test(style.brandColor) ? style.brandColor : "#1b1b19";
+  const c = style.brandColor && /^#[0-9a-f]{6}$/i.test(style.brandColor) ? style.brandColor : "#0d0d0d";
   return { ["--qd-brand" as string]: c, ["--qd-on" as string]: inkOn(c) };
 }
 
