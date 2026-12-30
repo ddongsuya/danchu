@@ -30,16 +30,16 @@ export function guideWeeks(cv: HTMLDivElement, P: boolean): Tl {
   const names = ["임상 투여", "설치류", "비설치류"];
   const rows = names.map((n, r) => {
     const y = rowY[r];
-    const lab = box(el(cv, "", n, { fontSize: px(lblFs), fontWeight: "550", color: r ? "#33332F" : "#1B1B19", whiteSpace: "nowrap" }), M, P ? y - 36 : y + barH / 2 - lblFs * 0.65);
-    const bar = box(el(cv, "", null, { background: r ? "#EDEF5C" : "#1B1B19", transformOrigin: "0 50%", borderRadius: "1px" }), x0, y, maxW, barH);
-    const arrow = r === 0 ? box(el(cv, "", "→", { fontSize: px(barH * 0.8), color: "#F4F4F0", fontWeight: "600" }), 0, y + barH * 0.02) : null;
+    const lab = box(el(cv, "", n, { fontSize: px(lblFs), fontWeight: "550", color: r ? "#2b2b2b" : "#0d0d0d", whiteSpace: "nowrap" }), M, P ? y - 36 : y + barH / 2 - lblFs * 0.65);
+    const bar = box(el(cv, "", null, { background: r ? "#d4d4d4" : "#0d0d0d", transformOrigin: "0 50%", borderRadius: "1px" }), x0, y, maxW, barH);
+    const arrow = r === 0 ? box(el(cv, "", "→", { fontSize: px(barH * 0.8), color: "#f4f4f4", fontWeight: "600" }), 0, y + barH * 0.02) : null;
     // 값 글자: 장면마다 하나, 슬롯처럼 바뀐다
     const vm = box(el(cv, "rl-mask"), 0, y + barH / 2 - valFs * 0.7, P ? 150 : 220, valFs * 1.4);
     const vals = SCENES.map((s) => box(el(vm, "rl-num", (r === 0 ? s.clin : r === 1 ? s.rod : s.non)[1], { fontSize: px(valFs), fontWeight: "650", letterSpacing: "-.03em" }), 0, 0));
     return { lab, bar, arrow, vm, vals };
   });
   const sep = box(el(cv, "rl-rule"), M, (rowY[0] + rowY[1]) / 2 + barH / 2 - (P ? 14 : 0), W - M * 2);
-  const notes = box(el(cv, "rl-chip", "임상과 같게", { fontSize: px(P ? 19 : 20), background: "#F5F6B4", borderColor: "#1B1B19", fontWeight: "600" }), 0, (rowY[1] + rowY[2]) / 2 + barH / 2 - 22, P ? 140 : 150, 44);
+  const notes = box(el(cv, "rl-chip", "임상과 같게", { fontSize: px(P ? 19 : 20), background: "#e6e6e6", borderColor: "#0d0d0d", fontWeight: "600" }), 0, (rowY[1] + rowY[2]) / 2 + barH / 2 - 22, P ? 140 : 150, 44);
   const diffMk = box(el(cv, "rl-mk", null, { zIndex: "0" }), 0, rowY[2] + barH - 2, P ? 76 : 92, 10);
   const reqY = P ? 590 : 450;
   const reqMask = box(el(cv, "rl-mask"), M, reqY, W - M * 2, 52);
@@ -111,17 +111,17 @@ export function guideInd(cv: HTMLDivElement, P: boolean): Tl {
     const h = box(el(cv), lx(i), headY, LW, 64);
     box(el(h, "rl-hd", P ? t.replace(" (저분자·경구)", "") : t, { fontSize: px(P ? 24 : 20) }), 6, 4);
     box(el(h, "rl-sm", P && i === 0 ? "저분자·경구 · 임상 1상 전" : "임상 1상 전", { fontSize: px(P ? 17 : 14) }), 6, P ? 36 : 34);
-    box(el(h, "", null, { background: "#1B1B19", height: "2px" }), 0, P ? 70 : 60, LW);
+    box(el(h, "", null, { background: "#0d0d0d", height: "2px" }), 0, P ? 70 : 60, LW);
     return h;
   });
   const cells: (HTMLElement | null)[][] = [[], []];
   const holes: HTMLElement[] = [];
   IND.forEach((row, r) => row.forEach((c, i) => {
     const y = rowY0 + r * step;
-    if (!c) { const h = box(el(cv, "", null, { border: "1.5px dashed #ADADA6", borderRadius: "2px" }), lx(i), y, LW, cellH); holes.push(h); cells[i].push(null); return; }
+    if (!c) { const h = box(el(cv, "", null, { border: "1.5px dashed #adadad", borderRadius: "2px" }), lx(i), y, LW, cellH); holes.push(h); cells[i].push(null); return; }
     const d = sheet(cv, lx(i), y, LW, cellH);
     box(el(d, "rl-hd", c[0], { fontSize: px(c[0].length > 12 && P ? tFs - 3 : tFs) }), 12, P ? 10 : 7);
-    box(el(d, "", c[1], { fontSize: px(sFs), color: "#61615C", whiteSpace: P ? "normal" : "nowrap", width: px(LW - 24), lineHeight: "1.25" }), 12, P ? 40 : 30);
+    box(el(d, "", c[1], { fontSize: px(sFs), color: "#5d5d5d", whiteSpace: P ? "normal" : "nowrap", width: px(LW - 24), lineHeight: "1.25" }), 12, P ? 40 : 30);
     cells[i].push(d);
   }));
   const genMk = box(el(cv, "rl-mk", null, { zIndex: "0" }), lx(1) - 6, rowY0 + 4 * step - 6, LW + 12, cellH + 12);
@@ -135,7 +135,7 @@ export function guideInd(cv: HTMLDivElement, P: boolean): Tl {
     list.forEach((t) => {
       const cw = t.length * (P ? 16.5 : 13) + 22;
       if (x + cw > LW) { x = 0; y += P ? 44 : 38; }
-      chips.push(box(el(w, "rl-chip", t, { fontSize: px(P ? 16 : 13), borderColor: "#ADADA6", color: "#33332F", height: px(P ? 36 : 30) }), x, y + (P ? 4 : 0), Math.min(cw, LW), P ? 36 : 30));
+      chips.push(box(el(w, "rl-chip", t, { fontSize: px(P ? 16 : 13), borderColor: "#adadad", color: "#2b2b2b", height: px(P ? 36 : 30) }), x, y + (P ? 4 : 0), Math.min(cw, LW), P ? 36 : 30));
       x += cw + 8;
     });
     return { w, chips };
@@ -179,7 +179,7 @@ export function guideTests(cv: HTMLDivElement, P: boolean): Tl {
   const names = [...TESTS.map((x) => x.t), ...OFF];
   const list = names.map((n, i) => {
     const pos = P ? [16 + (i % 3) * 192, 16 + Math.floor(i / 3) * 46] : [36, 60 + i * 64];
-    return box(el(cv, "", n, { fontSize: px(P ? 19 : 24), fontWeight: "600", letterSpacing: "-.02em", whiteSpace: "nowrap", color: i < TESTS.length ? "#ADADA6" : "#D9D9D3" }), pos[0], pos[1]);
+    return box(el(cv, "", n, { fontSize: px(P ? 19 : 24), fontWeight: "600", letterSpacing: "-.02em", whiteSpace: "nowrap", color: i < TESTS.length ? "#adadad" : "#d9d9d9" }), pos[0], pos[1]);
   });
   const listMk = box(el(cv, "rl-mk", null, { zIndex: "0" }), 0, 0, 10, P ? 10 : 12);
   cv.insertBefore(listMk, cv.firstChild);
@@ -193,11 +193,11 @@ export function guideTests(cv: HTMLDivElement, P: boolean): Tl {
   const sMask = box(el(card, "rl-mask"), pad, pad + big * 1.3, cw - pad * 2, 34);
   const scenes = TESTS.map((x) => {
     const t = box(el(tMask, "rl-big", x.t, { fontSize: px(big) }), 0, 0);
-    const s = box(el(sMask, "", x.s, { fontSize: px(P ? 19 : 20), color: "#61615C", whiteSpace: "nowrap" }), 0, 2);
+    const s = box(el(sMask, "", x.s, { fontSize: px(P ? 19 : 20), color: "#5d5d5d", whiteSpace: "nowrap" }), 0, 2);
     const rows = x.rows.map(([k, v], r) => {
       const y = (P ? 170 : 160) + r * (P ? 92 : 62);
       const m = box(el(card, "rl-mask"), pad, y, cw - pad * 2, P ? 80 : 50);
-      const dk = box(el(m, "", k, { fontSize: px(P ? 19 : 17), color: "#61615C", whiteSpace: "nowrap" }), 0, 8);
+      const dk = box(el(m, "", k, { fontSize: px(P ? 19 : 17), color: "#5d5d5d", whiteSpace: "nowrap" }), 0, 8);
       const dv = box(el(m, "", `<span style="position:relative">${v}</span>`, { fontSize: px(P ? 21 : 21), fontWeight: "600", whiteSpace: P ? "normal" : "nowrap", width: px(P ? cw - pad * 2 : cw - pad * 2 - 150), lineHeight: "1.3", letterSpacing: "-.02em" }), P ? 0 : 150, P ? 32 : 5);
       return { m, dk, dv, y };
     });
@@ -229,11 +229,11 @@ export function guideTests(cv: HTMLDivElement, P: boolean): Tl {
       tl.to(p.s, { y: -40, duration: 0.25, ease: "power3.in" }, t - 0.08);
       p.rows.forEach((r, k) => tl.to([r.dk, r.dv], { y: -(P ? 90 : 60), duration: 0.25, ease: "power3.in" }, t - 0.06 + k * 0.03));
       tl.to(p.b, { autoAlpha: 0, duration: 0.15 }, t - 0.1);
-      tl.to(list[i - 1], { color: "#ADADA6", duration: 0.2 }, t);
+      tl.to(list[i - 1], { color: "#adadad", duration: 0.2 }, t);
       tl.to(keyMk, { scaleX: 0, duration: 0.15 }, t - 0.1);
       tl.to(listMk, { scaleX: 0, duration: 0.15 }, t - 0.1);
     }
-    tl.to(list[i], { color: "#1B1B19", duration: 0.2 }, t);
+    tl.to(list[i], { color: "#0d0d0d", duration: 0.2 }, t);
     tl.to(s.t, { y: 0, duration: 0.5, ease: "expo.out" }, t + 0.15);
     tl.to(s.s, { y: 0, duration: 0.45, ease: "expo.out" }, t + 0.25);
     s.rows.forEach((r, k) => tl.to([r.dk, r.dv], { y: 0, duration: 0.45, ease: "expo.out" }, t + 0.35 + k * 0.08));

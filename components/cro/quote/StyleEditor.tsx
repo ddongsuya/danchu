@@ -9,7 +9,7 @@ import { Cover, QuotePage, pageCount } from "./DocPages";
 import { PayScheduleField } from "@/components/cro/PayScheduleField";
 import { useLeaveGuard } from "@/components/cro/leave-guard";
 
-const SWATCHES = ["#1b1b19", "#23395b", "#1f4e46", "#5b2333", "#4a3f6b", "#6b4a1f"];
+const SWATCHES = ["#0d0d0d", "#23395b", "#1f4e46", "#5b2333", "#4a3f6b", "#6b4a1f"];
 const STEPS = [
   { key: "received", label: "접수" },
   { key: "making", label: "제작 중" },
@@ -52,7 +52,7 @@ export function StyleEditor({ initial, sample, sampleIsReal, requests, readOnly 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const toast = useToast();
-  const [hex, setHex] = useState(initial.brandColor ?? "#1b1b19");
+  const [hex, setHex] = useState(initial.brandColor ?? "#0d0d0d");
   const logoRef = useRef<HTMLInputElement>(null);
 
   // 저장하지 않고 화면 안 링크로 나가면 확인 창, 새로고침·탭 닫기는 브라우저 경고 (시안 c-style leave)
@@ -82,7 +82,7 @@ export function StyleEditor({ initial, sample, sampleIsReal, requests, readOnly 
     router.refresh();
   };
 
-  const color = st.brandColor ?? "#1b1b19";
+  const color = st.brandColor ?? "#0d0d0d";
   // 직접 입력한 색 코드가 #RRGGBB 가 아니면 칸 아래 오류. 저장되는 색은 마지막으로 맞게 적은 색이다
   const hexOk = /^#[0-9a-f]{6}$/i.test(hex) || hex.length < 2;
   return (
@@ -130,7 +130,7 @@ export function StyleEditor({ initial, sample, sampleIsReal, requests, readOnly 
               <input aria-label="색 직접 입력" className="inp qsty__hex tnum" value={hex} maxLength={7} disabled={readOnly} aria-invalid={!hexOk || undefined} aria-describedby={hexOk ? undefined : "hex-err"} onChange={(e) => { const v = e.target.value.trim(); setHex(v); if (/^#[0-9a-f]{6}$/i.test(v)) set({ brandColor: v.toLowerCase() }); }} />
             </div>
             {!hexOk && <p className="fld__err" id="hex-err" role="alert">색 코드를 확인해 주세요.</p>}
-            <p className="fld__help">표 머리글과 제목에 쓰여요. 글자색은 읽기 쉬운 색으로 자동 조정돼요{inkOn(color) === "#1b1b19" ? " (지금은 먹색 글자)" : ""}.</p>
+            <p className="fld__help">표 머리글과 제목에 쓰여요. 글자색은 읽기 쉬운 색으로 자동 조정돼요{inkOn(color) === "#0d0d0d" ? " (지금은 먹색 글자)" : ""}.</p>
           </div>
         </section>
 

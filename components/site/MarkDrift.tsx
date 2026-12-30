@@ -29,7 +29,7 @@ export function MarkDrift() {
     const cv = ref.current;
     const ctx = cv?.getContext("2d");
     if (!cv || !ctx) return;
-    let W = 0, H = 0, dpr = 1, raf = 0, ink = "#1B1B19", onScreen = true;
+    let W = 0, H = 0, dpr = 1, raf = 0, ink = "#0d0d0d", onScreen = true;
     const t0 = performance.now();
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
 
