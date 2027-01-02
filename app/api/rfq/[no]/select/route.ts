@@ -43,6 +43,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ no: string }> 
   const sel = await selectQuote(rfq.id, quoteId, s.userId, revision);
   if (!sel.ok) {
     const e = SELECT_QUOTE_ERRORS[sel.code];
+    // 이미 선정한 요청이면 같은 견적인지 알린다. 응답을 못 받고 다시 누른 선정은 화면이 성공으로 처리한다
+    if (sel.code === "already_selected") {
+      const { data: now } = await sb.from("rfq_requests").select("selected_quote_id").eq("id", rfq.id).maybeSingle();
+      return NextResponse.json({ error: e.message, code: sel.code, sameQuote: now?.selected_quote_id === quoteId }, { status: e.status });
+    }
     return NextResponse.json({ error: e?.message ?? "선택을 저장하지 못했어요.", code: sel.code }, { status: e?.status ?? 500 });
   }
   const award = { id: sel.award_id };

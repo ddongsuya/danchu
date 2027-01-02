@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { GuestContact } from "@/components/app/AppState";
 import type { Values } from "@/lib/rfq-schema";
 import { uploadToSigned, type UploadTicket } from "@/lib/upload";
+import { failureText } from "@/components/ui/toast-queue";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RESEND_AFTER = 60;
@@ -145,7 +146,7 @@ export function GuestVerify({
       if (!d.mailed) setError("인증번호 메일을 보내지 못했어요. 잠시 뒤 번호 다시 받기를 눌러 주세요.");
       startUploads(d.uploads ?? []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "인증번호를 보내지 못했어요.");
+      setError(failureText(e, "인증번호를 보내지 못했어요."));
     } finally {
       setBusy("");
     }
@@ -168,7 +169,7 @@ export function GuestVerify({
       }
       finish(d.rfqNo);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "확인하지 못했어요.");
+      setError(failureText(e, "확인하지 못했어요."));
       setBusy("");
       codeInput.current?.focus();
     }
@@ -189,7 +190,7 @@ export function GuestVerify({
       setResendIn(RESEND_AFTER);
       codeInput.current?.focus();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "다시 보내지 못했어요.");
+      setError(failureText(e, "다시 보내지 못했어요."));
     } finally {
       setBusy("");
     }

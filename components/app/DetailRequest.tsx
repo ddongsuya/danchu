@@ -8,6 +8,7 @@ import type { Cat } from "@/lib/rfq-schema";
 import { addBusinessDays, nowSeoul } from "@/lib/dates";
 import { uploadToSigned } from "@/lib/upload";
 import { md, won } from "@/lib/format";
+import { postJson } from "@/components/ui/send-result";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ChatShell, Composer, Opt, type Said } from "@/components/ChatShell";
 
@@ -115,18 +116,20 @@ export function DetailRequest({
   const send = async () => {
     setError("");
     const count = ["", "한", "두", "세"][names.length] ?? String(names.length);
+    // 응답을 못 받은 뒤 다시 눌렀을 때 "이미 요청함"이면 앞서 보낸 것이 도착한 것이다
+    let unsure = false;
     const ok = await confirm({
       title: `상세 조건을 ${names.join(", ")}에 보낼까요?`,
       body: `보내면 ${count} 기관에 2차 견적 요청이 가고, 2차 회신 기한은 ${md(replyBy)}입니다. 상세 조건은 이 요청에서 한 번만 보낼 수 있습니다.`,
       confirmLabel: "보내기",
       pendingLabel: "보내는 중",
       action: async () => {
-        const r = await fetch(`/api/rfq/${no}/detail`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ quoteIds: targets, detail: vals, replyBy, note }),
-        }).catch(() => null);
-        if (!r?.ok) throw new Error("상세 조건을 보내지 못했어요. 입력한 내용은 그대로 있어요.");
+        const r = await postJson(`/api/rfq/${no}/detail`, { quoteIds: targets, detail: vals, replyBy, note });
+        if (!r.ok && !(unsure && r.data.code === "exists")) {
+          unsure ||= r.unknown;
+          if (r.unknown) throw new Error("상세 조건을 보냈는지 확인하지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.");
+          throw new Error(r.status < 500 && r.data.error ? r.data.error : "상세 조건을 보내지 못했어요. 입력한 내용은 그대로 있어요.");
+        }
         const bad: string[] = [];
         for (const f of files) if (!(await uploadDetailFile(no, f).catch(() => false))) bad.push(f.name);
         setFailed(bad);

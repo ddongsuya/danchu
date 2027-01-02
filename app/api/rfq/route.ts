@@ -41,11 +41,13 @@ export async function POST(req: Request) {
 
   let values: Values;
   let files: FileMeta[] = [];
+  let key = "";
   try {
-    const body = (await req.json()) as { payload?: unknown; files?: unknown };
+    const body = (await req.json()) as { payload?: unknown; files?: unknown; key?: unknown };
     if (!body.payload || typeof body.payload !== "object") throw new Error("payload");
     values = body.payload as Values;
     files = cleanFiles(body.files);
+    if (typeof body.key === "string" && /^[0-9a-f-]{36}$/.test(body.key)) key = body.key;
   } catch {
     return NextResponse.json({ error: "요청 형식이 올바르지 않아요." }, { status: 400 });
   }
@@ -74,6 +76,12 @@ export async function POST(req: Request) {
 
   // 같은 요청서가 잇달아 두 번 들어오면(버튼 두 번, 응답을 못 받은 재시도) 한 건만 만든다
   const sb = getSupabaseAdmin()!;
+  // 응답을 못 받고 다시 보낸 요청서: 시간이 얼마나 지났든 같은 열쇠로 접수한 건이 있으면 그 번호를 돌려준다
+  if (key) {
+    const { data: ev } = await sb.from("rfq_events").select("rfq_id").eq("actor_id", sess.userId).eq("kind", "received").eq("meta->>sendKey", key).limit(1).maybeSingle();
+    const { data: made } = ev ? await sb.from("rfq_requests").select("rfq_no").eq("id", ev.rfq_id).eq("user_id", sess.userId).maybeSingle() : { data: null };
+    if (made?.rfq_no) return NextResponse.json({ rfqNo: made.rfq_no, persisted: true, uploads: [], duplicate: true });
+  }
   if (await rateLimited("rfq:same", `${sess.userId}:${payloadKey(values)}`, 1, 30)) {
     const { data: prev } = await sb.from("rfq_requests").select("rfq_no").eq("user_id", sess.userId).eq("substance", String(values.substance ?? "").trim()).gte("created_at", new Date(Date.now() - 60_000).toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (prev?.rfq_no) return NextResponse.json({ rfqNo: prev.rfq_no, persisted: true, uploads: [], duplicate: true });
@@ -81,7 +89,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { rfqNo, uploads } = await createRfq({ values, files, user: { id: sess.userId, email: sess.email }, ip, ua: req.headers.get("user-agent") });
+    const { rfqNo, uploads } = await createRfq({ values, files, user: { id: sess.userId, email: sess.email }, ip, ua: req.headers.get("user-agent"), key });
     return NextResponse.json({ rfqNo, persisted: true, uploads });
   } catch (e) {
     console.error("supabase", e);

@@ -77,6 +77,8 @@ export type CreateInput = {
   ua: string | null;
   /** false 면 서명 업로드 URL을 만들지 않는다 (임시 요청서에서 옮겨 오는 경우) */
   tickets?: boolean;
+  /** 화면이 만든 보내기 열쇠. 접수 기록에만 남긴다 (payload 의 모르는 칸은 기관 화면에 보인다) */
+  key?: string;
 };
 
 export async function createRfq(input: CreateInput): Promise<{ rfqId: string; rfqNo: string; uploads: UploadTicket[] }> {
@@ -151,7 +153,7 @@ export async function createRfq(input: CreateInput): Promise<{ rfqId: string; rf
     }
   }
   const cats = Array.isArray(values.categories) ? (values.categories as string[]).join(" · ") : "";
-  await logEvent(rfqId, "received", "접수", `${cats}${files.length ? ` · 첨부 ${files.length}건` : ""}`, user.id);
+  await logEvent(rfqId, "received", "접수", `${cats}${files.length ? ` · 첨부 ${files.length}건` : ""}`, user.id, input.key ? { sendKey: input.key } : undefined);
   return { rfqId, rfqNo, uploads };
 }
 

@@ -11,6 +11,7 @@ import { condsFor, itemOf, totalOf, weeksOf, second, type CompareCol, type Compa
 import { QUOTE_CHANGED_MESSAGE } from "@/lib/rpc";
 import { eulReul, gwaWa } from "@/lib/josa";
 import { md, payTerms } from "@/lib/format";
+import { postJson } from "@/components/ui/send-result";
 import { SELECTED_FLAG } from "./SelectedBanner";
 
 const full = (n: number | null | undefined) => (n ? n.toLocaleString("ko-KR") : "미입력");
@@ -65,14 +66,20 @@ export function QuotePanel({ no, col, rows, canSelect, modal, onClose, onPrev, o
       pendingLabel: "선정하는 중",
       action: async () => {
         if (!agree.current) throw new Error("동의 문장을 확인한 뒤 선정해 주세요.");
-        const res = await fetch(`/api/rfq/${no}/select`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quoteId: col.id, revision }) });
-        const d = (await res.json().catch(() => ({}))) as { code?: string };
-        if (res.status === 409 && d.code === "quote_changed") {
+        const { ok: done, status, data: d, unknown } = await postJson<{ sameQuote?: boolean }>(`/api/rfq/${no}/select`, { quoteId: col.id, revision });
+        // 앞서 누른 선정이 이미 저장됐다 (응답만 못 받은 경우). 성공과 같다
+        if (done || (d.code === "already_selected" && d.sameQuote)) return;
+        if (unknown) throw new Error("선정됐는지 확인하지 못했어요. 인터넷 연결을 확인하고 다시 선정해 주세요.");
+        if (d.code === "already_selected") {
+          router.refresh();
+          throw new Error("이미 다른 기관을 선정한 요청이에요.");
+        }
+        if (d.code === "quote_changed") {
           // 창을 연 사이 기관이 견적을 고쳤다. 패널은 새 내용으로 바뀌고, 이 창은 예전 판이라 다시 눌러도 막힌다
           router.refresh();
           throw new Error(QUOTE_CHANGED_MESSAGE);
         }
-        if (!res.ok) throw new Error("선정을 저장하지 못했어요. 선정 상태는 바뀌지 않았어요.");
+        throw new Error(status < 500 && d.error ? d.error : "선정을 저장하지 못했어요. 잠시 후 다시 선정해 주세요.");
       },
     });
     if (!ok) return;

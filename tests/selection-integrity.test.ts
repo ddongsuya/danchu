@@ -291,12 +291,20 @@ describe("선정은 확인 화면이 본 견적 판으로만 (#7)", () => {
     expect((await r.json()).code).toBe("already_selected");
     expect(fx.notifyUsers).not.toHaveBeenCalled();
   });
+  it("이미 선정한 요청이면 같은 견적인지 알린다 (응답을 못 받고 다시 누른 경우)", async () => {
+    for (const [picked, same] of [[QID, true], ["other", false]] as const) {
+      fx.tables.rfq_requests = [rfqRow({ selected_quote_id: picked })];
+      fx.selectQuote.mockResolvedValueOnce({ ok: false, code: "already_selected" });
+      const r = await selectRoute(req({ quoteId: QID, revision: 4 }), ctx);
+      expect(await r.json()).toMatchObject({ code: "already_selected", sameQuote: same });
+    }
+  });
   it("비교 보고서 패널이 본 판으로만 선정하고, 바뀌었으면 확인창 안에서 막는다", () => {
     // 비교표가 각 견적의 판을 패널에 넘기고, 패널의 확인창은 그 판을 보낸다 (지금 판을 다시 읽지 않는다)
     expect(readFileSync("app/app/r/[no]/compare/page.tsx", "utf8")).toMatch(/revision: q\.revision/);
     const panel = readFileSync("components/app/QuotePanel.tsx", "utf8");
     expect(panel).toMatch(/const revision = col\.revision \?\? 0;/);
-    expect(panel).toMatch(/JSON\.stringify\(\{ quoteId: col\.id, revision \}\)/);
+    expect(panel).toMatch(/\/select`, \{ quoteId: col\.id, revision \}\)/);
     expect(panel).toMatch(/quote_changed/);
     // 예전 선정 화면 주소는 패널로 보낸다
     expect(readFileSync("app/app/r/[no]/q/[quoteId]/select/page.tsx", "utf8")).toMatch(/compare#q-/);

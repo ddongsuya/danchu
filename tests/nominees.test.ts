@@ -58,7 +58,7 @@ import { cleanNominees, joinDeadline } from "@/lib/request-policy";
 import { DEFAULT_VALUES, WIZ, validateRequired } from "@/lib/rfq-schema";
 import { POST as intake } from "@/app/api/rfq/route";
 import { autoDistribute, distributeTo } from "@/lib/distribute";
-import { notifyUsers } from "@/lib/notify";
+import { logEvent, notifyUsers } from "@/lib/notify";
 import type { RfqRow } from "@/lib/data";
 
 beforeEach(() => {
@@ -119,6 +119,17 @@ describe("POST /api/rfq 는 참여 결정 기한과 '지명 기관에만 안내'
       if (q.table === "rfq_requests" && q.op === "insert") return { data: { id: "rfq-new" }, error: null };
       return { data: null, error: null };
     };
+  });
+  it("같은 열쇠로 접수한 건이 있으면 새로 만들지 않고 그 번호를 돌려준다", async () => {
+    const key = "00000000-0000-4000-8000-0000000000aa";
+    const send = () => intake(new Request("https://danchu.kr/api/rfq", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ payload: base, key }) }));
+    await send();
+    expect(logEvent).toHaveBeenLastCalledWith("rfq-new", "received", "접수", expect.any(String), "sponsor-1", { sendKey: key });
+    expect(JSON.stringify(inserted())).not.toContain(key);
+    fx.calls = [];
+    fx.respond = (q) => ({ data: q.table === "rfq_events" ? { rfq_id: "rfq-old" } : q.table === "rfq_requests" ? { rfq_no: "DC-2026-0099" } : null, error: null });
+    expect(await (await send()).json()).toMatchObject({ rfqNo: "DC-2026-0099", duplicate: true });
+    expect(inserted()).toBeUndefined();
   });
   it("join_by 는 오늘부터 2영업일 (회신 기한이 멀 때)", async () => {
     const r = await post(base);
