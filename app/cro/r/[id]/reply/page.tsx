@@ -47,7 +47,7 @@ export default async function CroReply({ params, searchParams }: { params: Promi
     if (got && got.head.inviteId === inv.id) {
       docFill = {
         docNo: got.head.docNo, auto: !sp.doc, href: `/cro/docs/${got.head.id}`, printHref: `/cro/docs/${got.head.id}/print`,
-        lines: got.data.tests.filter((t) => typeof t.rfqSeq === "number").map((t) => ({ seq: t.rfqSeq as number, amount: testLines(t).total, weeks: t.weeks, extra: replyExtra(t) })),
+        lines: got.data.tests.filter((t) => typeof t.rfqSeq === "number").map((t) => ({ seq: t.rfqSeq as number, amount: testLines(t, got.data.rules).total, weeks: t.weeks, extra: replyExtra(t) })),
       };
       docLink = { href: `/cro/docs/${got.head.id}`, label: `견적서 ${got.head.docNo} 열기` };
     }

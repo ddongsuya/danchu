@@ -17,7 +17,7 @@ import type { PriceItem } from "@/lib/price-book";
 import { animalPriceFor } from "@/lib/tox-price";
 import { useToast } from "@/components/ui/Toast";
 import type { Cat, Values } from "@/lib/rfq-schema";
-import { CondPick, CondPrices, DesignFields, IncludesField, Int, MethodField, Money, OptionsField, RateRow, baseLabel, multi, postJson, priceOf } from "./TestList";
+import { CondPick, CondPrices, DesignFields, IncludesField, Int, MethodField, Money, NonGlpPrice, OptionsField, RateRow, baseLabel, multi, postJson, priceOf } from "./TestList";
 import { TIn } from "./ModelStandard";
 import { useLeaveGuard } from "@/components/cro/leave-guard";
 
@@ -274,6 +274,7 @@ export function ToxStandard({ row: initial, siblings, rates, book, readOnly = fa
         <aside className="ms__led tx__led" aria-labelledby="tx-led">
           <div className="ms__lh"><span id="tx-led">표준가</span><span className="ms__mut">부가세 별도</span></div>
           <Money id={`${k}-price`} label={multi(d) ? `${baseLabel(d)} 기준` : perSample ? "검체당 단가" : "이 설계 금액"} value={d.std_price ?? null} onChange={(v) => set({ std_price: v })} help={multi(d) ? "다른 조건 금액은 조건 아래에 적어요" : "이 설계 그대로일 때 금액"} />
+          <NonGlpPrice row={d} onChange={set} k={k} />
           <Int id={`${k}-wk`} label="소요 기간" value={d.weeks} onChange={(v) => set({ weeks: v })} unit="주" max={200} />
           <dl className="tx__sum">
             <div><dt>군</dt><dd className="ms__num">{hasGroups ? `${groups.length}군` : "-"}</dd></div>

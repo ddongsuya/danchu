@@ -208,7 +208,7 @@ function CoverTests({ data }: { data: DocData }) {
     <table className="qd__ctests">
       <thead><tr><th>시험</th><th className="r">기간</th>{amt && <th className="r">금액 (원)</th>}</tr></thead>
       <tbody>{data.tests.map((t) => (
-        <tr key={t.uid}><td><b>{t.title}</b>{condLine(t) && <small>{condLine(t)}</small>}</td><td className="r">{t.weeks ? `${t.weeks}주` : ""}</td>{amt && <td className="r qd__num">{n(testLines(t).total)}</td>}</tr>
+        <tr key={t.uid}><td><b>{t.title}</b>{condLine(t) && <small>{condLine(t)}</small>}</td><td className="r">{t.weeks ? `${t.weeks}주` : ""}</td>{amt && <td className="r qd__num">{n(testLines(t, data.rules).total)}</td>}</tr>
       ))}</tbody>
     </table>
   );
@@ -372,8 +372,8 @@ function Items({ data }: { data: DocData }) {
     <table className="qd__items">
       <thead><tr><th className="qd__no">No</th><th>시험</th><th>조건</th><th className="r">기간</th>{v.perTest && <th className="r">금액</th>}</tr></thead>
       {data.tests.map((x, idx) => {
-        const c = testLines(x);
-        const rows = kindRows(x);
+        const c = testLines(x, data.rules);
+        const rows = kindRows(x, data.rules);
         const showAdj = v.perTest && v.adjust && (rows ? rows.length > 0 : c.lines.length > 0);
         return (
           <tbody key={x.uid}>
@@ -407,7 +407,9 @@ function Totals({ data, basic = false }: { data: DocData; basic?: boolean }) {
   const t = docTotals(data);
   return (
     <dl className="qd__totals">
-      {t.discount > 0 && <><div><dt>시험 금액 합계</dt><dd className="qd__num">{n(t.sum)}</dd></div><div><dt>할인</dt><dd className="qd__num">- {n(t.discount)}</dd></div></>}
+      {(t.discount > 0 || t.rounding !== 0) && <div><dt>시험 금액 합계</dt><dd className="qd__num">{n(t.sum)}</dd></div>}
+      {t.discount > 0 && <div><dt>할인</dt><dd className="qd__num">- {n(t.discount)}</dd></div>}
+      {t.rounding !== 0 && <div><dt>단수 정리</dt><dd className="qd__num">{t.rounding < 0 ? `- ${n(-t.rounding)}` : `+ ${n(t.rounding)}`}</dd></div>}
       <div><dt>공급가액</dt><dd className="qd__num">{n(t.supply)}</dd></div>
       <div><dt>{basic ? "부가세 (10%)" : "부가가치세 10%"}</dt><dd className="qd__num">{n(t.vat)}</dd></div>
       <div className="qd__grand"><dt>{basic ? "합계금액" : "견적 총액"}</dt><dd className="qd__num">{n(t.grand)}</dd></div>
@@ -614,7 +616,7 @@ export const COND_LABEL: [keyof DocTest["cond"], string][] = [["species", "실�
 /** 시험 한 건의 머리 숫자: 금액(시험별 금액을 보일 때만) · 구성(독성 군·마리, 효력 군·마리, 약동학 군·시점·검체, 개별 분석 검체) · 기간 · 시험 기준 */
 function testFacts(t: DocTest, data?: DocData): [string, React.ReactNode][] {
   const out: [string, React.ReactNode][] = [];
-  if (data?.visible.perTest) out.push(["시험 금액", <span key="a" className="qd__num">{n(testLines(t).total)}원</span>]);
+  if (data?.visible.perTest) out.push(["시험 금액", <span key="a" className="qd__num">{n(testLines(t, data?.rules).total)}원</span>]);
   const g = groupLine(t);
   if (g) out.push(["구성", g]);
   if (t.weeks) out.push(["기간", `${t.weeks}주`]);

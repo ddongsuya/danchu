@@ -110,5 +110,5 @@ begin
   insert into public.cro_crm_companies (org_id, name) values (o, '선호 연락 고객사') returning id into c;
   insert into public.cro_crm_contacts (org_id, company_id, name, preferred) values (o, c, '담당자', '메일 후 통화') returning id into p;
   perform pg_temp.t_eq((select preferred from public.cro_crm_contacts where id = p), '메일 후 통화', '선호 연락 저장');
-  perform pg_temp.t_eq(public.danchu_schema_version(), 54, '판 54');
+  perform pg_temp.t_eq(public.danchu_schema_version() >= 54, true, '판 54 이상');
 end $$;

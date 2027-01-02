@@ -1,6 +1,7 @@
 import { catalogItems, itemKey, newVariant, type CatalogRow } from "@/lib/catalog";
 import { DEFAULT_VISIBLE, EMPTY_SUPPLIER, testFromCatalog, type DocData, type DocHead, type QuoteStyle, type Rate } from "@/lib/quote-doc";
 import { kindOfCategory } from "@/lib/kind-design";
+import type { QuoteRules } from "@/lib/quote-rules";
 import { kindRows } from "./kind-fixtures";
 
 /** 화면 설명용 예시. 금액은 실제 기관 값이 아니다 */
@@ -27,6 +28,20 @@ export function sample(): { rows: CatalogRow[]; rates: Record<string, Rate[]> } 
 }
 
 /** 견적서 예시 한 부: kind 없으면 독성, pd·pk·other 면 받은 요청에서 만든 그 갈래 견적서 (/design-preview/quote-fill, quote-layouts) */
+/** ?rules=1 검토용 계산 규칙 (가상의 값) */
+export const PREVIEW_RULES: QuoteRules = {
+  nonGlp: { method: "rate", pct: 15, items: [] },
+  adjust: { tox: 5, pk: 0, other: 0 },
+  discountLimit: 10,
+  round: { unit: 100_000, mode: "floor", at: "test" },
+};
+
+/** 규칙을 켠 견적서: 첫 독성시험을 Non-GLP 로 바꾸고 할인을 한도 위로 */
+export function withPreviewRules(s: ReturnType<typeof quoteSample>) {
+  const tests = s.data.tests.map((t, i) => (i === 0 ? { ...t, cond: { ...t.cond, glp: "Non-GLP" } } : t));
+  return { ...s, style: { ...s.style, rules: PREVIEW_RULES }, data: { ...s.data, tests, rules: PREVIEW_RULES, discount: 30_000_000 } };
+}
+
 export function quoteSample(kindParam?: string) {
   const { rows, rates } = sample();
   const style: QuoteStyle = { brandColor: null, logo: null, logoPos: "left", supplier: { ...EMPTY_SUPPLIER, name: "테스트기관" }, terms: { pay: "계약 시 50%, 최종 보고서 제출 시 50%", extra: "", note: "" } };

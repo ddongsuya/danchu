@@ -339,6 +339,25 @@ function Pick({ items, rows, orgCategories, first, readOnly, onBack, onAdd }: {
 
 /* ── 공통 입력 ──────────────────────────────────────────── */
 
+/**
+ * 비GLP 표준가 (0055). GLP·Non-GLP 모두 받는 총액 시험만 보인다.
+ * 견적서 계산 규칙이 "별도 가격"일 때, 견적서에서 이 시험을 Non-GLP 로 바꾸면 표준가와의 차액을 뺀다
+ */
+export function NonGlpPrice({ row, onChange, k }: { row: CatalogRow; onChange: (p: Partial<CatalogRow>) => void; k: string }) {
+  if (row.glp !== "both" || row.unit === "per_sample") return null;
+  const ng = row.std_price_nonglp ?? null;
+  const bad = ng != null && row.std_price != null && ng >= row.std_price;
+  return (
+    <Money
+      id={`${k}-ngp`}
+      label="비GLP 표준가 (선택)"
+      value={ng}
+      onChange={(v) => onChange({ std_price_nonglp: v })}
+      help={bad ? "표준가보다 낮아야 해요. 같거나 높으면 저장할 때 비워져요" : "견적서에서 Non-GLP로 바꿀 때 쓰는 금액이에요. 견적서 계산 규칙이 별도 가격일 때만 써요"}
+    />
+  );
+}
+
 export function Money({ id, label, value, onChange, unit = "원", help, big }: { id: string; label: string; value: number | null; onChange: (v: number | null) => void; unit?: string; help?: string; big?: boolean }) {
   return (
     <div className="fld">
@@ -688,6 +707,7 @@ function Drawer({ row, rates, readOnly, onClose, onSave, onRemove }: {
                 <span className="fld__help">동물 입고부터 보고서(안)까지</span>
               </div>
             </div>
+            <NonGlpPrice row={d} onChange={set} k={k} />
             <CondPrices row={d} onChange={set} k={k} perSample={perSample} />
           </section>
           )}

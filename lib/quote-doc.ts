@@ -13,6 +13,7 @@ import {
   type Kind, type KindDesign, type Orig,
 } from "./kind-design";
 import { BUCKET_SHORT, cleanPriceSnap, pdBuckets, pdQuote, type PriceSnap } from "./pd-quote";
+import { adjustAmount, cleanRules, isEmptyRules, nonGlpDeduction, overDiscountLimit, roundWon, type QuoteRules } from "./quote-rules";
 
 /* ── 추가 비용 단가 ─────────────────────────────────── */
 
@@ -133,7 +134,11 @@ export type DocTest = {
   title: string;
   subtitle: string;
   /** 표준가와 표준 설계 (카탈로그 사본). price 는 지금 cond 의 동물종·경로일 때 표준가 */
-  std: { price: number | null; groups: DocGroup[]; cond: TestCond; evals: string[]; summary: string; choices?: Choices; kd?: KindDesign };
+  std: {
+    price: number | null; groups: DocGroup[]; cond: TestCond; evals: string[]; summary: string; choices?: Choices; kd?: KindDesign;
+    /** 비GLP 표준가 (0055). 계산 규칙이 "별도 가격"일 때 비GLP 전환 금액을 여기서 정한다 */
+    nonGlpPrice?: number | null;
+  };
   /** 갈래 (2026-11-07). 없으면 대분류로 정한다 (testKind) */
   kind?: Kind;
   /** 갈래별 설계 (효력·약동학·개별 분석). std.kd 가 시험 목록 사본 */
@@ -173,7 +178,13 @@ export type Choices = { species: string[]; routes: string[]; repPrice: number | 
 export type DocVisible = { perTest: boolean; adjust: boolean; formula: boolean; guide?: boolean };
 export type DocTerms = { pay: string; extra: string; note: string };
 /** layout: 이 견적서만 다른 판 (없으면 기관 기본 판, 2026-11-13) */
-export type DocData = { tests: DocTest[]; visible: DocVisible; discount: number; terms: DocTerms; glp: string; layout?: QuoteLayout | null };
+export type DocData = {
+  tests: DocTest[]; visible: DocVisible; discount: number; terms: DocTerms; glp: string; layout?: QuoteLayout | null;
+  /** 만들 때의 계산 규칙 사본 (0055). 없으면 규칙 없이 계산한다 (이전 견적서) */
+  rules?: QuoteRules | null;
+  /** 할인이 한도를 넘었을 때 적는 사유 (기관 내부. 의뢰자에게는 보이지 않는다) */
+  discountReason?: string;
+};
 
 export const EMPTY_TERMS: DocTerms = { pay: "", extra: "", note: "" };
 export const DEFAULT_VISIBLE: DocVisible = { perTest: true, adjust: true, formula: false, guide: true };
@@ -285,7 +296,7 @@ export function testFromCatalog(c: CatalogRow, rates: Rate[], full: CatalogRow =
     // 효력은 질환 영역보다 모델 이름이 시험을 가린다 ("대장염(DSS) 효력시험")
     title: kindOfCategory(c.category) === "pd" ? `${c.method || c.item} 효력시험` : c.dosing ? `${c.item} (${c.dosing})` : c.item,
     subtitle,
-    std: { price: stdPrice, groups: groups.map((g) => ({ ...g })), cond: { ...cond }, evals: [...c.includes], summary: stdSummary(groups, c.recovery_weeks), ...choicesOf(full), ...(kd ? { kd } : {}) },
+    std: { price: stdPrice, groups: groups.map((g) => ({ ...g })), cond: { ...cond }, evals: [...c.includes], summary: stdSummary(groups, c.recovery_weeks), ...choicesOf(full), ...(kd ? { kd } : {}), ...(c.std_price_nonglp != null ? { nonGlpPrice: c.std_price_nonglp } : {}) },
     // 효력은 군을 kd.pd.groups 로 센다. 독성 군 구성·단가는 쓰지 않는다
     cond, groups: kind === "pd" ? [] : groups, evals, qty: {}, extras: [], rates: kind === "tox" ? allRates : allRates.filter((r) => r.kind === "flat" || r.kind === "qty"),
     description: c.note ?? "",
@@ -370,7 +381,8 @@ export type Line = {
   /** 계산식 (금액 장부·"단가와 계산식"을 켰을 때) */
   formula: string;
   amount: number;
-  kind: RateKind | "extra";
+  /** nonglp: 계산 규칙의 비GLP 전환 (0055) */
+  kind: RateKind | "extra" | "nonglp";
 };
 
 const n0 = (v: number) => (Number.isFinite(v) ? v : 0);
@@ -408,7 +420,42 @@ function evalLines(t: DocTest): Line[] {
  * - 동물 수: 실제 본시험 동물 − 표준 마릿수로 계산한 동물 (새 군은 표준 군당 마릿수로 본다)
  * - 회복군: 회복 동물 차이 (표준에 있던 군은 표준 회복 마릿수, 새 군은 0 기준)
  */
-export function testLines(t: DocTest): { base: number; lines: Line[]; total: number; changes: number } {
+export type TestAmount = {
+  base: number; lines: Line[]; total: number; changes: number;
+  /** 조정률로 기준가에 녹인 금액과 % (기관 내부 메모용. 의뢰자 견적서에는 줄로 보이지 않는다) */
+  adjust?: { pct: number; amount: number };
+  /** 시험마다 절사했을 때 달라진 금액 */
+  rounded?: number;
+};
+
+/**
+ * 시험 한 줄의 금액. rules 가 있으면 계산 규칙(비GLP 전환 → 조정률 → 시험별 절사)까지 반영한다 (0055).
+ * 규칙이 없거나 비어 있으면 규칙 전과 같다. 견적서 안에서는 꼭 data.rules 를 넘긴다
+ */
+export function testLines(t: DocTest, rules?: QuoteRules | null): TestAmount {
+  const raw = rawTestLines(t);
+  return !rules || isEmptyRules(rules) ? raw : withRules(t, raw, rules);
+}
+
+function withRules(t: DocTest, raw: TestAmount, rules: QuoteRules): TestAmount {
+  const lines = [...raw.lines];
+  let sub = raw.total;
+  // 1) 비GLP 전환: 표준이 GLP 인 시험을 이 견적서에서 Non-GLP 로 바꿨을 때만
+  if (t.cond.glp === "Non-GLP" && t.std.cond.glp !== "Non-GLP") {
+    const d = nonGlpDeduction(rules, { subtotal: sub, base: raw.base, stdPrice: t.std.choices?.repPrice ?? t.std.price, nonGlpPrice: t.std.nonGlpPrice });
+    if (d) { lines.push({ label: d.label, formula: d.formula, amount: -d.amount, kind: "nonglp" }); sub -= d.amount; }
+  }
+  // 2) 조정률: 줄을 만들지 않고 기준가에 녹인다 (효력은 0)
+  const adjust = adjustAmount(rules, testKind(t), sub);
+  let total = Math.max(0, sub + adjust.amount);
+  // 3) 시험마다 절사
+  let rounded = 0;
+  if (rules.round.unit && rules.round.at === "test") { const r = roundWon(total, rules.round.unit, rules.round.mode); rounded = r - total; total = r; }
+  const base = total - lines.reduce((a, l) => a + l.amount, 0);
+  return { base, lines, total, changes: raw.changes, ...(adjust.amount ? { adjust } : {}), ...(rounded ? { rounded } : {}) };
+}
+
+function rawTestLines(t: DocTest): TestAmount {
   const k = testKind(t);
   if (k !== "tox" && t.kd) return kindLines(t, k);
   const base = t.std.price ?? 0;
@@ -476,7 +523,7 @@ export function testLines(t: DocTest): { base: number; lines: Line[]; total: num
  * - 약동학: 동물 실험 + 보고서 + 검체 수 × 검체당 단가 + 분석법 개발
  * - 개별 분석: 접수 + 보고서 + 검체 수 × 검체당 단가
  */
-function kindLines(t: DocTest, k: Kind): { base: number; lines: Line[]; total: number; changes: number } {
+function kindLines(t: DocTest, k: Kind): TestAmount {
   const lines: Line[] = [];
   let base = 0;
   const q = k === "pd" ? pdQuote(t) : null;
@@ -534,7 +581,7 @@ function sampleChanged(t: DocTest, k: Kind): boolean {
 }
 
 export type KindRow = { label: string; note: string; amount: number; changed: boolean };
-export function kindRows(t: DocTest): KindRow[] | null {
+export function kindRows(t: DocTest, rules?: QuoteRules | null): KindRow[] | null {
   const k = testKind(t);
   if (k === "tox" || !t.kd) return null;
   const rows: KindRow[] = [];
@@ -554,8 +601,25 @@ export function kindRows(t: DocTest): KindRow[] | null {
     if (o.setup != null) rows.push({ label: o.perSample === 0 ? "분석 (1식)" : "시료 접수·보관", note: "", amount: o.setup, changed: false });
     if (o.report != null) rows.push({ label: "결과 보고서", note: "", amount: o.report, changed: false });
   }
-  for (const l of testLines(t).lines) if (l.kind === "flat" && !(k === "pk" && l.label.startsWith("분석법 개발")) || l.kind === "extra") rows.push({ label: l.label, note: "", amount: l.amount, changed: true });
+  const amt = testLines(t, rules);
+  for (const l of amt.lines) if (l.kind === "flat" && !(k === "pk" && l.label.startsWith("분석법 개발")) || l.kind === "extra" || l.kind === "nonglp") rows.push({ label: l.label, note: l.kind === "nonglp" ? l.formula : "", amount: l.amount, changed: true });
+  spreadAdjust(rows, amt.total);
   return rows.filter((r) => r.amount || r.label);
+}
+
+/**
+ * 계산 규칙의 조정률·시험별 절사는 줄로 보이지 않는다 (0055). 칸 금액에 비례해 나눠 넣어 칸 합계가 testLines 합계와 같게 한다.
+ * 비GLP 전환 줄은 건드리지 않는다. 나머지 원 단위는 가장 큰 칸이 받는다
+ */
+function spreadAdjust(rows: KindRow[], total: number): void {
+  const diff = total - rows.reduce((a, r) => a + r.amount, 0);
+  const own = rows.filter((r) => r.amount > 0 && !r.label.startsWith("비GLP 전환"));
+  const base = own.reduce((a, r) => a + r.amount, 0);
+  if (!diff || base <= 0) return;
+  let left = diff;
+  for (const r of own) { const d = Math.trunc((diff * r.amount) / base); r.amount += d; left -= d; }
+  const big = own.reduce((a, r) => (r.amount > a.amount ? r : a), own[0]);
+  big.amount += left;
 }
 
 /** 갈래별 한 줄 요약 (견적서 조건 칸): "5군, 40마리" · "48검체" */
@@ -597,16 +661,28 @@ export function condChanges(t: DocTest): (keyof TestCond)[] {
   return (Object.keys(t.cond) as (keyof TestCond)[]).filter((k) => (t.std.cond[k] ?? "") !== (t.cond[k] ?? "") && t.catalogId);
 }
 
-export type DocTotals = { tests: { uid: string; total: number }[]; sum: number; discount: number; supply: number; vat: number; grand: number };
+export type DocTotals = {
+  tests: { uid: string; total: number }[]; sum: number; discount: number; supply: number; vat: number; grand: number;
+  /** 합계에서 절사한 금액 (공급가액 − (합계 − 할인)). 0 이면 줄을 보이지 않는다 (0055) */
+  rounding: number;
+  /** 할인이 계산 규칙의 할인 한도를 넘었다 (막지 않는다. 편집 화면이 경고하고 사유를 받는다) */
+  overLimit: boolean;
+};
 
-/** 견적서 전체. 공급가액 = 시험 합계 − 할인, 부가세 10% (원 미만 버림) */
+/**
+ * 견적서 전체. 공급가액 = 시험 합계 − 할인 (± 합계 절사), 부가세 10% (원 미만 버림).
+ * 계산 규칙은 견적서에 담긴 사본(d.rules)을 쓴다
+ */
 export function docTotals(d: DocData): DocTotals {
-  const tests = d.tests.map((t) => ({ uid: t.uid, total: testLines(t).total }));
+  const rules = d.rules ?? null;
+  const tests = d.tests.map((t) => ({ uid: t.uid, total: testLines(t, rules).total }));
   const sum = tests.reduce((a, t) => a + t.total, 0);
   const discount = Math.min(sum, Math.max(0, Math.round(n0(d.discount))));
-  const supply = sum - discount;
+  let supply = sum - discount;
+  let rounding = 0;
+  if (rules?.round.unit && rules.round.at === "total") { const r = roundWon(supply, rules.round.unit, rules.round.mode); rounding = r - supply; supply = r; }
   const vat = Math.floor(supply / 10);
-  return { tests, sum, discount, supply, vat, grand: supply + vat };
+  return { tests, sum, discount, supply, vat, grand: supply + vat, rounding, overLimit: overDiscountLimit(rules, sum, discount) };
 }
 
 /** 전체 일정 길이 (주) */
@@ -688,6 +764,7 @@ export function cleanDocData(raw: unknown): DocData {
         summary: text(std.summary, 200),
         ...cleanChoices(std.choices),
         ...(cleanKd(std.kd) ? { kd: cleanKd(std.kd) } : {}),
+        ...(int(std.nonGlpPrice, MAX_WON) != null ? { nonGlpPrice: int(std.nonGlpPrice, MAX_WON) } : {}),
       },
       ...(KIND_IDS.includes(x.kind as Kind) ? { kind: x.kind as Kind } : {}),
       ...(cleanKd(x.kd) ? { kd: cleanKd(x.kd) } : {}),
@@ -726,6 +803,9 @@ export function cleanDocData(raw: unknown): DocData {
     terms: { pay: text(terms.pay, 300), extra: text(terms.extra, 300), note: text(terms.note, 600) },
     glp: text(o.glp, 20),
     ...(isLayout(o.layout) ? { layout: o.layout } : {}),
+    // 계산 규칙 사본 (0055). 없던 견적서는 규칙 없이 계산한다
+    ...(o.rules && typeof o.rules === "object" ? { rules: cleanRules(o.rules) } : {}),
+    ...(text(o.discountReason, 300) ? { discountReason: text(o.discountReason, 300) } : {}),
   };
 }
 
@@ -764,7 +844,11 @@ export const LAYOUTS: { key: QuoteLayout; name: string }[] = [
 export const isLayout = (v: unknown): v is QuoteLayout => typeof v === "string" && LAYOUTS.some((l) => l.key === v);
 export const layoutName = (k: QuoteLayout | null | undefined) => LAYOUTS.find((l) => l.key === k)?.name ?? LAYOUTS[0].name;
 
-export type QuoteStyle = { brandColor: string | null; logo: string | null; logoPos: "left" | "right"; supplier: Supplier; terms: DocTerms; layout?: QuoteLayout };
+export type QuoteStyle = {
+  brandColor: string | null; logo: string | null; logoPos: "left" | "right"; supplier: Supplier; terms: DocTerms; layout?: QuoteLayout;
+  /** 기관의 견적서 계산 규칙 (0055). 새 견적서가 사본으로 담는다 */
+  rules?: QuoteRules;
+};
 
 /** 이 견적서에 쓰는 양식: 견적서에 판을 따로 골랐으면 그 판, 아니면 기관 기본 판 */
 export function docStyle(style: QuoteStyle, d: Pick<DocData, "layout">): QuoteStyle {
@@ -831,7 +915,7 @@ export function priceOf(data: DocData, rows: { seq: number; name: string }[], ch
     const t = data.tests.find((x) => x.rfqSeq === r.seq);
     if (!t) return { seq: r.seq, name: r.name, kind: null, amount: null, changes: 0, priced: false, why: "no_match", checks: [] };
     const k = testKind(t);
-    const l = testLines(t);
+    const l = testLines(t, data.rules);
     const q = k === "pd" ? pdQuote(t) : null;
     // 독성은 요청 조건(회복군·TK 등)을 견적서 설계에 자동으로 옮기지 않는다. 다르면 표준가를 그대로 쓰지 않는다
     const ck = k === "tox" ? (checks?.get(r.seq) ?? []) : [];
@@ -855,7 +939,7 @@ export function searchDocs(rows: DocSearchRow[], q: string, limit = 10): DocHit[
     if (words.length && !words.every((w) => hay.includes(w))) continue;
     hits.push({
       id: r.id, docNo: r.doc_no, title: r.title, client: r.client, substance: r.substance, rfqNo: r.rfq_no, issuedOn: r.issued_on, supply: r.supply,
-      tests: data.tests.slice(0, 8).map((t) => ({ name: t.title || t.item, total: testLines(t).total })),
+      tests: data.tests.slice(0, 8).map((t) => ({ name: t.title || t.item, total: testLines(t, data.rules).total })),
     });
     if (hits.length >= limit) break;
   }
@@ -869,12 +953,14 @@ export function searchDocs(rows: DocSearchRow[], q: string, limit = 10): DocHit[
  */
 export function docMatchesQuote(data: DocData, items: { seq: number; avail: string | null; amount: number | string | null }[]): boolean {
   if (n0(Number(data.discount)) > 0) return false;
+  // 합계 절사(0055)도 할인처럼 행 금액과 견적서 합계를 어긋나게 한다
+  if (docTotals(data).rounding !== 0) return false;
   const want = items.filter((i) => i.avail && i.avail !== "불가");
   if (!want.length || data.tests.length !== want.length) return false;
   return want.every((i) => {
     const t = data.tests.find((x) => x.rfqSeq === i.seq);
     const amount = i.amount == null || i.amount === "" ? NaN : Number(i.amount);
-    return !!t && Number.isFinite(amount) && testLines(t).total === Math.round(amount);
+    return !!t && Number.isFinite(amount) && testLines(t, data.rules).total === Math.round(amount);
   });
 }
 
