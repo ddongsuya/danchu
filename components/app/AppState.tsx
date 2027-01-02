@@ -1,6 +1,7 @@
 "use client";
 
 import { isKind, type Kind } from "@/lib/study-kinds";
+import type { SendKey } from "@/components/ui/send-result";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 type Settings = { theme: "light" | "dark" | "system"; push: boolean; mail: boolean };
@@ -82,6 +83,8 @@ export type Draft = {
   values: Record<string, string | string[] | boolean | undefined>;
   files: { name: string; size: number }[];
   pendingNo?: string;
+  /** 접수 응답을 못 받고 다시 보낼 때 같은 요청서인지 서버가 알아보는 열쇠 (components/ui/send-result.ts) */
+  sendKey?: SendKey;
   /** 네 갈래 중 고른 갈래 (tox·pd·pk·other). 이 값이 없던 예전 초안은 갈래를 모른다 */
   kind?: Kind;
   /** 로그인 전 요청서: 보내기 직전 확인 창에서 받은 담당자 정보 */

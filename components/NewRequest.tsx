@@ -41,6 +41,7 @@ import { KINDS, isKind, type Kind } from "@/lib/study-kinds";
 import { Ban } from "@/components/cro/CroStory";
 import { useLeaveGuard } from "@/components/cro/leave-guard";
 import { hm } from "@/lib/cro-due";
+import { postJson, sendKeyFor, type SendKey } from "@/components/ui/send-result";
 
 const KIND_ORDER: Kind[] = ["tox", "pd", "pk", "other"];
 /** 갈래 탭 이름 (홈 칩과 같은 말, 시안 r-new seg) */
@@ -124,6 +125,7 @@ export function NewRequest({
   const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [pendingNo, setPendingNo] = useState<string>();
+  const sendKey = useRef<SendKey | undefined>(undefined);
   const [preset, setPreset] = useState("");
   const [undo, setUndo] = useState<Values | null>(null);
   const [editingReview, setEditingReview] = useState(false);
@@ -179,6 +181,7 @@ export function NewRequest({
         ...files.map(({ name, size }) => ({ name, size })),
       ],
       pendingNo,
+      sendKey: sendKey.current,
       ...(kind ? { kind } : {}),
       ...(guest ? { contact: guestContact, pendingToken } : {}),
       updatedAt: new Date().toISOString(),
@@ -401,18 +404,18 @@ export function NewRequest({
     try {
       let no = pendingNo;
       if (!no) {
-        const r = await fetch("/api/rfq", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          // 첨부는 아래에서 한 개씩 올리고, 다 올린 뒤 finish() 가 참여 안내를 시작한다
-          body: JSON.stringify({ payload, files: [] }),
-        });
-        const d = await r.json();
-        if (!r.ok || !d.rfqNo)
+        // 보내기 전에 열쇠를 초안에 남긴다. 응답을 못 받고 새로고침해도 같은 요청서로 다시 보낸다
+        sendKey.current = sendKeyFor(sendKey.current, payload);
+        const draft = loadDraft(userId);
+        if (draft) saveDraft(userId, { ...draft, sendKey: sendKey.current });
+        // 첨부는 아래에서 한 개씩 올리고, 다 올린 뒤 finish() 가 참여 안내를 시작한다
+        const { ok, data: d, unknown } = await postJson<{ rfqNo?: string }>("/api/rfq", { payload, files: [], key: sendKey.current.key });
+        if (unknown) throw new Error("요청서가 접수됐는지 확인하지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.");
+        if (!ok || !d.rfqNo)
           throw new Error(
             d.error || "요청서를 접수하지 못했어요. 잠시 후 다시 보내 주세요.",
           );
-        no = d.rfqNo as string;
+        no = d.rfqNo;
         setPendingNo(no);
         saveDraft(userId, {
           version: 2,
@@ -539,6 +542,7 @@ export function NewRequest({
                   setValues(resume.values);
                   setStep(resume.q);
                   setPendingNo(guest ? undefined : resume.pendingNo);
+                  sendKey.current = resume.sendKey;
                   setMissingFiles(resume.files);
                   setKind(resume.kind ?? null);
                   if (guest) {
